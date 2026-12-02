@@ -14,6 +14,12 @@ apiClient.interceptors.request.use(async (config) => {
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  // NUEVO (multigrupo): se manda el grupo seleccionado para que la API sepa en qué grupo trabajar
+  const grupoActivo = await SecureStore.getItemAsync('grupo_activo_id');
+  if (grupoActivo && config.headers) {
+    config.headers['X-Grupo-Id'] = grupoActivo;
+  }
   return config;
 });
 

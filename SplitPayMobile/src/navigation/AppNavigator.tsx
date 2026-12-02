@@ -1,44 +1,66 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { createNativeStackNavigator, NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
+import { colors } from '../theme/ios';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
 import ExpensesListScreen from '../screens/ExpensesListScreen';
 import CreateExpenseScreen from '../screens/CreateExpenseScreen';
+// NUEVO
+import GroupsScreen from '../screens/GroupsScreen';
+import RecurringPaymentsScreen from '../screens/RecurringPaymentsScreen';
+import CreateRecurringScreen from '../screens/CreateRecurringScreen';
+import AccountStatementScreen from '../screens/AccountStatementScreen';
 
 const Stack = createNativeStackNavigator();
+
+// CAMBIO (iOS): tema de navegación con colores de sistema iOS
+const iosTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: colors.blue,
+    background: colors.groupedBackground,
+    card: colors.groupedBackground,
+    text: colors.label,
+    border: colors.separator,
+  },
+};
+
+// Pantallas principales: título grande que se encoge al hacer scroll (Large Title de iOS)
+const largeTitle: NativeStackNavigationOptions = {
+  headerLargeTitle: true,
+  headerLargeTitleShadowVisible: false,
+  headerShadowVisible: false,
+  headerStyle: { backgroundColor: colors.groupedBackground },
+};
+
+// Formularios: se abren como hoja modal (sheet) igual que en las apps nativas de iOS
+const modalSheet: NativeStackNavigationOptions = {
+  presentation: 'modal',
+  headerShadowVisible: false,
+  headerStyle: { backgroundColor: colors.groupedBackground },
+};
 
 export default function AppNavigator() {
   const { user } = useAuth();
 
   return (
-    <NavigationContainer>
-      <Stack.Navigator>
+    <NavigationContainer theme={iosTheme}>
+      <Stack.Navigator screenOptions={{ headerTintColor: colors.blue, headerBackTitle: 'Atrás' }}>
         {user ? (
           <>
-            <Stack.Screen
-              name="Home"
-              component={HomeScreen}
-              options={{ title: 'SplitPay - Inicio' }}
-            />
-            <Stack.Screen
-              name="ExpensesList"
-              component={ExpensesListScreen}
-              options={{ title: 'Gastos del Grupo' }}
-            />
-            <Stack.Screen
-              name="CreateExpense"
-              component={CreateExpenseScreen}
-              options={{ title: 'Nuevo Gasto Común' }}
-            />
+            <Stack.Screen name="Home" component={HomeScreen} options={{ ...largeTitle, title: 'SplitPay' }} />
+            <Stack.Screen name="ExpensesList" component={ExpensesListScreen} options={{ ...largeTitle, title: 'Gastos' }} />
+            <Stack.Screen name="CreateExpense" component={CreateExpenseScreen} options={{ ...modalSheet, title: 'Nuevo gasto' }} />
+            <Stack.Screen name="Groups" component={GroupsScreen} options={{ ...largeTitle, title: 'Mis grupos' }} />
+            <Stack.Screen name="Recurring" component={RecurringPaymentsScreen} options={{ ...largeTitle, title: 'Pagos periódicos' }} />
+            <Stack.Screen name="CreateRecurring" component={CreateRecurringScreen} options={{ ...modalSheet, title: 'Nuevo pago periódico' }} />
+            <Stack.Screen name="Statement" component={AccountStatementScreen} options={{ ...largeTitle, title: 'Estado de cuenta' }} />
           </>
         ) : (
-          <Stack.Screen
-            name="Login"
-            component={LoginScreen}
-            options={{ headerShown: false }}
-          />
+          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
         )}
       </Stack.Navigator>
     </NavigationContainer>

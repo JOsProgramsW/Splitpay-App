@@ -1,0 +1,29 @@
+// NUEVO: utilidades de fechas sencillas (sin librerías externas). Formato AAAA-MM-DD.
+
+const dosDigitos = (n: number) => (n < 10 ? '0' + n : String(n));
+
+export const aISO = (d: Date) => `${d.getFullYear()}-${dosDigitos(d.getMonth() + 1)}-${dosDigitos(d.getDate())}`;
+
+export const hoyISO = () => aISO(new Date());
+
+export const esFechaValida = (texto: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(texto) && !isNaN(new Date(texto + 'T00:00:00').getTime());
+
+// Rangos rápidos para el estado de cuenta
+export const rangoEsteMes = () => {
+  const hoy = new Date();
+  return { desde: aISO(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), hasta: aISO(hoy) };
+};
+
+export const rangoMesPasado = () => {
+  const hoy = new Date();
+  return {
+    desde: aISO(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)),
+    hasta: aISO(new Date(hoy.getFullYear(), hoy.getMonth(), 0)), // día 0 = último día del mes anterior
+  };
+};
+
+export const rangoUltimos3Meses = () => {
+  const hoy = new Date();
+  return { desde: aISO(new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1)), hasta: aISO(hoy) };
+};

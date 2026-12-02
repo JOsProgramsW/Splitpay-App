@@ -1,0 +1,28 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace SplitPay.API.DTOs;
+
+// NUEVO (multigrupo)
+public class MiGrupoDto
+{
+    public int GrupoId { get; set; }
+    public string NombreGrupo { get; set; } = string.Empty;
+    public string CodigoInvitacion { get; set; } = string.Empty;
+    public string Rol { get; set; } = string.Empty;
+    public int TotalMiembros { get; set; }
+    public decimal DeudaPendiente { get; set; }
+}
+
+public class CrearGrupoDto
+{
+    [Required(ErrorMessage = "El nombre del grupo es obligatorio.")]
+    [MaxLength(100)]
+    public string NombreGrupo { get; set; } = string.Empty;
+}
+
+public class UnirseGrupoDto
+{
+    [Required(ErrorMessage = "El código de invitación es obligatorio.")]
+    [MaxLength(10)]
+    public string CodigoInvitacion { get; set; } = string.Empty;
+}

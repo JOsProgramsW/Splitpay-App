@@ -1,19 +1,13 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
-  ScrollView,
-} from 'react-native';
+import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { gastoService } from '../services/gastoService';
+import { Section, Field, Button } from '../components/IOS';
+import { colors, type, formatMoney } from '../theme/ios';
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
 
+// CAMBIO (iOS): formulario agrupado; la lógica de guardado es la misma.
 export default function CreateExpenseScreen({ navigation, route }: Props) {
   const totalMiembros: number = route.params?.totalMiembros || 1;
 
@@ -42,7 +36,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         descripcion: descripcion.trim() || undefined,
         montoTotal: montoNumerico,
       });
-      Alert.alert('Éxito', 'Gasto registrado y cuotas asignadas equitativamente.', [
+      Alert.alert('Listo', 'Gasto registrado y cuotas asignadas equitativamente.', [
         { text: 'Aceptar', onPress: () => navigation.goBack() },
       ]);
     } catch (error: any) {
@@ -53,88 +47,30 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 30 }}>
-      <Text style={styles.label}>Concepto *</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Ej. Recibo de Luz CFE"
-        value={concepto}
-        onChangeText={setConcepto}
-      />
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
+      <Section title="Gasto">
+        <Field label="Concepto" placeholder="Ej. Recibo de luz CFE" value={concepto} onChangeText={setConcepto} />
+        <Field label="Monto" placeholder="$0.00" keyboardType="decimal-pad" value={montoTotal} onChangeText={setMontoTotal} />
+        <Field label="Notas" placeholder="Opcional" multiline value={descripcion} onChangeText={setDescripcion} />
+      </Section>
 
-      <Text style={styles.label}>Descripción (Opcional)</Text>
-      <TextInput
-        style={[styles.input, styles.textArea]}
-        placeholder="Detalles del gasto..."
-        multiline
-        numberOfLines={3}
-        value={descripcion}
-        onChangeText={setDescripcion}
-      />
+      <Section title="Prorrateo automático" footer={`Se dividirá entre ${totalMiembros} ${totalMiembros === 1 ? 'miembro' : 'miembros'}.`}>
+        <View style={styles.preview}>
+          <Text style={styles.previewMonto}>{formatMoney(cuotaEstimada)}</Text>
+          <Text style={styles.previewDetalle}>por persona</Text>
+        </View>
+      </Section>
 
-      <Text style={styles.label}>Monto Total ($) *</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="0.00"
-        keyboardType="decimal-pad"
-        value={montoTotal}
-        onChangeText={setMontoTotal}
-      />
-
-      <View style={styles.previewBox}>
-        <Text style={styles.previewTitulo}>Vista previa de prorrateo automático</Text>
-        <Text style={styles.previewDetalle}>
-          Se dividirá entre {totalMiembros} {totalMiembros === 1 ? 'miembro' : 'miembros'}:
-        </Text>
-        <Text style={styles.previewMonto}>${cuotaEstimada.toFixed(2)} c/u</Text>
+      <View style={{ paddingHorizontal: 16 }}>
+        <Button title="Guardar y asignar cuotas" onPress={handleGuardar} loading={guardando} />
       </View>
-
-      <TouchableOpacity
-        style={[styles.botonGuardar, guardando && { opacity: 0.7 }]}
-        onPress={handleGuardar}
-        disabled={guardando}
-      >
-        {guardando ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.botonTexto}>Guardar y Asignar Cuotas</Text>
-        )}
-      </TouchableOpacity>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC', padding: 20 },
-  label: { fontSize: 14, fontWeight: '700', color: '#1E293B', marginBottom: 6, marginTop: 12 },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 16,
-    color: '#0F172A',
-  },
-  textArea: { height: 80, textAlignVertical: 'top' },
-  previewBox: {
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: 12,
-    padding: 16,
-    marginTop: 20,
-    alignItems: 'center',
-  },
-  previewTitulo: { fontSize: 13, fontWeight: '700', color: '#1D4ED8' },
-  previewDetalle: { fontSize: 14, color: '#1E3A8A', marginTop: 4 },
-  previewMonto: { fontSize: 22, fontWeight: '800', color: '#1E40AF', marginTop: 4 },
-  botonGuardar: {
-    backgroundColor: '#0F172A',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  botonTexto: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  container: { flex: 1, backgroundColor: colors.groupedBackground },
+  preview: { alignItems: 'center', paddingVertical: 18 },
+  previewMonto: { fontSize: 34, fontWeight: '700', color: colors.blue, fontVariant: ['tabular-nums'] },
+  previewDetalle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
 });

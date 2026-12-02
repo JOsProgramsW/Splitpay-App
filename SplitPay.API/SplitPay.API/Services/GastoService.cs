@@ -20,6 +20,7 @@ public class GastoService : IGastoService
 
         var miembros = await _repo.ObtenerMiembrosGrupoAsync(grupoId);
         var cuotasGrupo = await _repo.ObtenerCuotasPorGrupoAsync(grupoId);
+        var membresias = await _repo.ObtenerMembresiasGrupoAsync(grupoId); // NUEVO: el rol depende del grupo
 
         var deudaIndividual = cuotasGrupo
             .Where(c => c.UsuarioId == usuarioId && c.EstadoPago != "Pagado")
@@ -47,12 +48,12 @@ public class GastoService : IGastoService
                 UsuarioId = m.UsuarioId,
                 NombreCompleto = m.NombreCompleto,
                 Email = m.Email,
-                Rol = m.Rol
+                Rol = membresias.FirstOrDefault(x => x.UsuarioId == m.UsuarioId)?.Rol ?? "Miembro"
             }).ToList()
         };
     }
 
-    public async Task<GastoResponseDto> CrearGastoConProrrateoAsync(int grupoId, int creadoPorId, CreateGastoDto dto)
+    public async Task<GastoResponseDto> CrearGastoConProrrateoAsync(int grupoId, int creadoPorId, CreateGastoDto dto, DateTime? fecha = null)
     {
         var miembros = await _repo.ObtenerMiembrosGrupoAsync(grupoId);
         if (miembros.Count == 0)
@@ -69,7 +70,7 @@ public class GastoService : IGastoService
             Concepto = dto.Concepto.Trim(),
             Descripcion = dto.Descripcion?.Trim(),
             MontoTotal = dto.MontoTotal,
-            FechaGasto = DateTime.Now
+            FechaGasto = fecha ?? DateTime.Now
         };
 
         var cuotas = new List<CuotaIndividual>();

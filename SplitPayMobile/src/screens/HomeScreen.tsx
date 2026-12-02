@@ -1,21 +1,16 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-  RefreshControl,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { gastoService } from '../services/gastoService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
+import { Section, Row } from '../components/IOS';
+import { colors, type, formatMoney, softShadow } from '../theme/ios';
 
+// CAMBIO (iOS + multigrupo): tarjeta de saldo, selector de grupo activo y menú de acciones en lista agrupada.
 export default function HomeScreen() {
-  const { user, signOut } = useAuth();
+  const { user, grupoActivo, esAdmin, signOut } = useAuth();
   const navigation = useNavigation<any>();
 
   const [resumen, setResumen] = useState<GrupoResumen | null>(null);
@@ -38,140 +33,107 @@ export default function HomeScreen() {
     }
   };
 
+  // Se recarga al volver a la pantalla y cuando cambia el grupo activo
   useFocusEffect(
     useCallback(() => {
       cargarDashboard();
-    }, [])
+    }, [grupoActivo?.grupoId])
   );
+
+  const confirmarCerrarSesion = () =>
+    Alert.alert('Cerrar sesión', '¿Seguro que quieres salir?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Cerrar sesión', style: 'destructive', onPress: signOut },
+    ]);
 
   return (
     <ScrollView
       style={styles.container}
+      contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargarDashboard} />}
     >
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.saludo}>Hola, {user?.nombreCompleto}</Text>
-          <View style={styles.badgeGrupo}>
-            <Text style={styles.badgeTexto}>
-              Grupo: {resumen?.nombreGrupo || user?.nombreGrupo} | COD:{' '}
-              {resumen?.codigoInvitacion || user?.codigoInvitacion} | Rol: {user?.rol}
-            </Text>
-          </View>
-        </View>
-      </View>
+      <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
 
-      {cargando && !resumen ? (
-        <ActivityIndicator size="large" color="#0F172A" style={{ marginVertical: 30 }} />
-      ) : (
-        <View style={styles.cardBalance}>
-          <Text style={styles.balanceLabel}>Tu Deuda Pendiente</Text>
-          <Text style={styles.balanceMonto}>
-            ${(resumen?.deudaPendienteIndividual ?? 0).toFixed(2)}
-          </Text>
+      {/* Selector de grupo (multigrupo) */}
+      <Section>
+        <Row
+          icon="👥"
+          iconBg={colors.indigo}
+          title={grupoActivo?.nombreGrupo ?? 'Sin grupo'}
+          subtitle={`${grupoActivo?.rol ?? ''} · Código ${grupoActivo?.codigoInvitacion ?? ''} · ${resumen?.totalMiembros ?? 0} miembros`}
+          onPress={() => navigation.navigate('Groups')}
+        />
+      </Section>
 
-          {user?.rol === 'Admin' && (
-            <View style={styles.adminRow}>
-              <Text style={styles.adminTexto}>
-                Por Recaudar (Grupo): ${(resumen?.totalPorRecaudarGrupo ?? 0).toFixed(2)}
+      {/* Tarjeta de saldo */}
+      <View style={styles.cardBalance}>
+        <Text style={styles.balanceLabel}>Tu deuda pendiente</Text>
+        <Text style={styles.balanceMonto}>{formatMoney(resumen?.deudaPendienteIndividual ?? 0)}</Text>
+        {esAdmin && (
+          <View style={styles.adminRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.adminLabel}>Por recaudar</Text>
+              <Text style={styles.adminValor}>{formatMoney(resumen?.totalPorRecaudarGrupo ?? 0)}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.adminLabel}>Recaudado</Text>
+              <Text style={[styles.adminValor, { color: colors.green }]}>
+                {formatMoney(resumen?.totalRecaudadoGrupo ?? 0)}
               </Text>
             </View>
-          )}
-        </View>
-      )}
-
-      <View style={styles.accionesRow}>
-        <TouchableOpacity
-          style={styles.btnSecundario}
-          onPress={() => navigation.navigate('ExpensesList')}
-        >
-          <Text style={styles.btnSecundarioTexto}>Ver Gastos</Text>
-        </TouchableOpacity>
-
-        {user?.rol === 'Admin' && (
-          <TouchableOpacity
-            style={styles.btnPrimario}
-            onPress={() =>
-              navigation.navigate('CreateExpense', {
-                totalMiembros: resumen?.totalMiembros ?? 1,
-              })
-            }
-          >
-            <Text style={styles.btnPrimarioTexto}>+ Nuevo Gasto</Text>
-          </TouchableOpacity>
+          </View>
         )}
       </View>
 
-      <Text style={styles.seccionTitulo}>Últimos Movimientos</Text>
-      {ultimosGastos.length === 0 ? (
-        <Text style={styles.sinMovimientos}>Aún no hay gastos registrados en el grupo.</Text>
-      ) : (
-        ultimosGastos.map((g) => <ExpenseCard key={g.gastoId} gasto={g} />)
-      )}
+      <Section title="Acciones">
+        <Row icon="≡" iconBg={colors.blue} title="Gastos del grupo" onPress={() => navigation.navigate('ExpensesList')} />
+        {esAdmin ? (
+          <Row
+            icon="+"
+            iconBg={colors.green}
+            title="Nuevo gasto"
+            onPress={() => navigation.navigate('CreateExpense', { totalMiembros: resumen?.totalMiembros ?? 1 })}
+          />
+        ) : null}
+        <Row icon="↻" iconBg={colors.orange} title="Pagos periódicos" onPress={() => navigation.navigate('Recurring')} />
+        <Row icon="📄" iconBg={colors.teal} title="Estado de cuenta" onPress={() => navigation.navigate('Statement')} />
+        <Row icon="⇄" iconBg={colors.indigo} title="Mis grupos" onPress={() => navigation.navigate('Groups')} />
+      </Section>
 
-      <TouchableOpacity style={styles.btnCerrar} onPress={signOut}>
-        <Text style={styles.btnCerrarTexto}>Cerrar Sesión</Text>
-      </TouchableOpacity>
+      <Section title="Últimos movimientos" footer={ultimosGastos.length === 0 ? 'Aún no hay gastos registrados en el grupo.' : undefined}>
+        {ultimosGastos.map((g) => (
+          <ExpenseCard key={g.gastoId} gasto={g} />
+        ))}
+      </Section>
+
+      <Section>
+        <Row title="Cerrar sesión" destructive chevron={false} onPress={confirmarCerrarSesion} />
+      </Section>
+      <View style={{ height: 30 }} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC', padding: 18 },
-  header: { marginBottom: 16, marginTop: 8 },
-  saludo: { fontSize: 22, fontWeight: '800', color: '#0F172A' },
-  badgeGrupo: {
-    backgroundColor: '#E2E8F0',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginTop: 6,
-    alignSelf: 'flex-start',
-  },
-  badgeTexto: { fontSize: 12, fontWeight: '600', color: '#334155' },
+  container: { flex: 1, backgroundColor: colors.groupedBackground },
+  saludo: { ...type.title3, color: colors.secondaryLabel, marginHorizontal: 20, marginTop: 8, marginBottom: 12 },
   cardBalance: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.card,
     borderRadius: 16,
     padding: 20,
-    marginBottom: 16,
+    marginHorizontal: 16,
+    marginBottom: 24,
+    ...softShadow,
   },
-  balanceLabel: { color: '#94A3B8', fontSize: 13, fontWeight: '600' },
-  balanceMonto: { color: '#FFFFFF', fontSize: 32, fontWeight: '800', marginTop: 4 },
+  balanceLabel: { ...type.subhead, color: colors.secondaryLabel },
+  balanceMonto: { fontSize: 40, fontWeight: '700', color: colors.label, marginTop: 4, fontVariant: ['tabular-nums'] },
   adminRow: {
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#334155',
+    flexDirection: 'row',
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.separator,
   },
-  adminTexto: { color: '#38BDF8', fontSize: 13, fontWeight: '700' },
-  accionesRow: { flexDirection: 'row', gap: 12, marginBottom: 22 },
-  btnPrimario: {
-    flex: 1,
-    backgroundColor: '#0F172A',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  btnPrimarioTexto: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
-  btnSecundario: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  btnSecundarioTexto: { color: '#0F172A', fontWeight: '700', fontSize: 15 },
-  seccionTitulo: { fontSize: 17, fontWeight: '800', color: '#0F172A', marginBottom: 12 },
-  sinMovimientos: { color: '#64748B', textAlign: 'center', marginVertical: 20 },
-  btnCerrar: {
-    backgroundColor: '#DC2626',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 20,
-    marginBottom: 40,
-  },
-  btnCerrarTexto: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  adminLabel: { ...type.footnote, color: colors.secondaryLabel },
+  adminValor: { ...type.headline, color: colors.blue, marginTop: 2, fontVariant: ['tabular-nums'] },
 });

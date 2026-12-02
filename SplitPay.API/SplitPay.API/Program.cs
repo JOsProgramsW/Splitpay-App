@@ -16,6 +16,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IGastoRepository, GastoRepository>();
 builder.Services.AddScoped<IGastoService, GastoService>();
+// NUEVO
+builder.Services.AddScoped<IGrupoService, GrupoService>();
+builder.Services.AddScoped<IRecurrenteService, RecurrenteService>();
+builder.Services.AddScoped<IEstadoCuentaService, EstadoCuentaService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

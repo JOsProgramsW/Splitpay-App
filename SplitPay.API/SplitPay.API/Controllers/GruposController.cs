@@ -1,6 +1,6 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SplitPay.API.DTOs;
 using SplitPay.API.Services;
 
 namespace SplitPay.API.Controllers;
@@ -8,34 +8,62 @@ namespace SplitPay.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class GruposController : ControllerBase
+public class GruposController : GrupoControllerBase
 {
     private readonly IGastoService _gastoService;
+    private readonly IGrupoService _grupoService;
+    private readonly IRecurrenteService _recurrenteService;
 
-    public GruposController(IGastoService gastoService)
+    public GruposController(IGastoService gastoService, IGrupoService grupoService, IRecurrenteService recurrenteService)
     {
         _gastoService = gastoService;
+        _grupoService = grupoService;
+        _recurrenteService = recurrenteService;
     }
 
     [HttpGet("resumen")]
     public async Task<IActionResult> ObtenerResumen()
     {
         var usuarioId = ObtenerUsuarioIdDesdeToken();
-        var grupoId = ObtenerGrupoIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
+        if (membresia == null) return SinAcceso();
 
-        var resumen = await _gastoService.ObtenerResumenGrupoAsync(grupoId, usuarioId);
+        await _recurrenteService.GenerarGastosPendientesAsync(membresia.GrupoId); // NUEVO
+
+        var resumen = await _gastoService.ObtenerResumenGrupoAsync(membresia.GrupoId, usuarioId);
         return Ok(resumen);
     }
 
-    private int ObtenerUsuarioIdDesdeToken()
+    // ===== NUEVO (multigrupo) =====
+
+    /// <summary>Lista todos los grupos del usuario con su rol y deuda en cada uno.</summary>
+    [HttpGet("mis-grupos")]
+    public async Task<IActionResult> MisGrupos()
     {
-        var claim = User.FindFirst(ClaimTypes.NameIdentifier) ?? User.FindFirst("sub");
-        return int.Parse(claim!.Value);
+        var grupos = await _grupoService.ListarMisGruposAsync(ObtenerUsuarioIdDesdeToken());
+        return Ok(grupos);
     }
 
-    private int ObtenerGrupoIdDesdeToken()
+    /// <summary>Crea un grupo nuevo; el usuario queda como Admin.</summary>
+    [HttpPost]
+    public async Task<IActionResult> CrearGrupo([FromBody] CrearGrupoDto dto)
     {
-        var claim = User.FindFirst("GrupoId");
-        return int.Parse(claim!.Value);
+        var grupo = await _grupoService.CrearGrupoAsync(ObtenerUsuarioIdDesdeToken(), dto);
+        return Ok(grupo);
+    }
+
+    /// <summary>Se une a un grupo existente con su código de invitación.</summary>
+    [HttpPost("unirse")]
+    public async Task<IActionResult> Unirse([FromBody] UnirseGrupoDto dto)
+    {
+        try
+        {
+            var grupo = await _grupoService.UnirseGrupoAsync(ObtenerUsuarioIdDesdeToken(), dto);
+            return Ok(grupo);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
     }
 }

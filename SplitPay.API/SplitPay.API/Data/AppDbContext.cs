@@ -11,4 +11,8 @@ public class AppDbContext : DbContext
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<GastoComun> GastosComunes { get; set; }
     public DbSet<CuotaIndividual> CuotasIndividuales { get; set; }
+
+    // NUEVO
+    public DbSet<UsuarioGrupo> UsuarioGrupos { get; set; }
+    public DbSet<GastoRecurrente> GastosRecurrentes { get; set; }
 }

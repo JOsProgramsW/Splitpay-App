@@ -1,17 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { gastoService } from '../services/gastoService';
 import { GastoResponse } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
+import { Section, Segmented } from '../components/IOS';
+import { colors, type } from '../theme/ios';
 
+// CAMBIO (iOS): filtros con control segmentado y lista agrupada.
 export default function ExpensesListScreen() {
   const [gastos, setGastos] = useState<GastoResponse[]>([]);
   const [filtro, setFiltro] = useState<'Todos' | 'Pendientes'>('Todos');
@@ -36,49 +32,32 @@ export default function ExpensesListScreen() {
   );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.filtrosRow}>
-        {(['Todos', 'Pendientes'] as const).map((item) => (
-          <TouchableOpacity
-            key={item}
-            style={[styles.pill, filtro === item && styles.pillActiva]}
-            onPress={() => setFiltro(item)}
-          >
-            <Text style={[styles.pillTexto, filtro === item && styles.pillTextoActivo]}>
-              {item}
-            </Text>
-          </TouchableOpacity>
-        ))}
+    <ScrollView
+      style={styles.container}
+      contentInsetAdjustmentBehavior="automatic"
+      refreshControl={<RefreshControl refreshing={cargando && gastos.length > 0} onRefresh={cargarGastos} />}
+    >
+      <View style={styles.filtros}>
+        <Segmented options={['Todos', 'Pendientes'] as const} value={filtro} onChange={setFiltro} />
       </View>
 
-      {cargando ? (
-        <ActivityIndicator size="large" color="#0F172A" style={{ marginTop: 40 }} />
+      {cargando && gastos.length === 0 ? (
+        <ActivityIndicator style={{ marginTop: 40 }} />
+      ) : gastos.length === 0 ? (
+        <Text style={styles.vacio}>No hay gastos registrados en esta categoría.</Text>
       ) : (
-        <FlatList
-          data={gastos}
-          keyExtractor={(item) => item.gastoId.toString()}
-          renderItem={({ item }) => <ExpenseCard gasto={item} />}
-          ListEmptyComponent={
-            <Text style={styles.vacio}>No hay gastos registrados en esta categoría.</Text>
-          }
-          contentContainerStyle={{ paddingBottom: 24 }}
-        />
+        <Section footer={`${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}`}>
+          {gastos.map((g) => (
+            <ExpenseCard key={g.gastoId} gasto={g} />
+          ))}
+        </Section>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC', padding: 16 },
-  filtrosRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  pill: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#E2E8F0',
-  },
-  pillActiva: { backgroundColor: '#0F172A' },
-  pillTexto: { fontWeight: '600', color: '#334155' },
-  pillTextoActivo: { color: '#FFFFFF' },
-  vacio: { textAlign: 'center', color: '#64748B', marginTop: 40, fontSize: 15 },
+  container: { flex: 1, backgroundColor: colors.groupedBackground },
+  filtros: { marginHorizontal: 16, marginVertical: 12 },
+  vacio: { ...type.subhead, textAlign: 'center', color: colors.secondaryLabel, marginTop: 40 },
 });

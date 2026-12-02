@@ -6,6 +6,7 @@ public interface IGastoRepository
 {
     Task<Grupo?> ObtenerGrupoConMiembrosAsync(int grupoId);
     Task<List<Usuario>> ObtenerMiembrosGrupoAsync(int grupoId);
+    Task<List<UsuarioGrupo>> ObtenerMembresiasGrupoAsync(int grupoId); // NUEVO (multigrupo)
     Task<GastoComun> CrearGastoConCuotasTransaccionalAsync(GastoComun gasto, List<CuotaIndividual> cuotas);
     Task<List<GastoComun>> ObtenerGastosPorGrupoAsync(int grupoId);
     Task<GastoComun?> ObtenerGastoDetalleAsync(int gastoId, int grupoId);

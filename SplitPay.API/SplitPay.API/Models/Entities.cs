@@ -50,3 +50,36 @@ public class CuotaIndividual
     public decimal MontoAsignado { get; set; }
     public string EstadoPago { get; set; } = "Pendiente";
 }
+// ===== NUEVO: Gestión multigrupo =====
+// Un usuario puede pertenecer a varios grupos y tener un rol distinto en cada uno.
+[Table("UsuarioGrupos")]
+public class UsuarioGrupo
+{
+    [Key]
+    public int UsuarioGrupoId { get; set; }
+    public int UsuarioId { get; set; }
+    public int GrupoId { get; set; }
+    [Required, MaxLength(20)] public string Rol { get; set; } = "Miembro"; // "Admin" o "Miembro"
+    public DateTime FechaUnion { get; set; } = DateTime.Now;
+}
+
+// ===== NUEVO: Pagos periódicos (gastos recurrentes) =====
+// Plantilla de un gasto que se repite (renta, internet, luz...).
+// Cada vez que llega la ProximaFecha se genera un GastoComun normal con su prorrateo.
+[Table("GastosRecurrentes")]
+public class GastoRecurrente
+{
+    [Key]
+    public int RecurrenteId { get; set; }
+    public int GrupoId { get; set; }
+    public int CreadoPorId { get; set; }
+    [Required, MaxLength(100)] public string Concepto { get; set; } = string.Empty;
+    [MaxLength(300)] public string? Descripcion { get; set; }
+
+    [Column(TypeName = "decimal(10,2)")]
+    public decimal MontoTotal { get; set; }
+
+    [Required, MaxLength(20)] public string Frecuencia { get; set; } = "Mensual"; // "Semanal", "Quincenal" o "Mensual"
+    public DateTime ProximaFecha { get; set; }
+    public bool Activo { get; set; } = true;
+}

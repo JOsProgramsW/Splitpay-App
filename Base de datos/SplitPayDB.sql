@@ -47,3 +47,28 @@ CREATE TABLE PagosRegistrados (
     EstadoValidacion VARCHAR(20) NOT NULL DEFAULT 'Pendiente' CHECK (EstadoValidacion IN ('Pendiente', 'Aprobado', 'Rechazado')),
     FechaRegistro DATETIME NOT NULL DEFAULT GETDATE()
 );
+
+-- ===== NUEVO: Gestión multigrupo =====
+-- Un usuario puede estar en varios grupos, con un rol distinto en cada uno.
+-- Usuarios.GrupoId se conserva como "grupo principal" (el del registro).
+CREATE TABLE UsuarioGrupos (
+    UsuarioGrupoId INT PRIMARY KEY IDENTITY(1,1),
+    UsuarioId INT NOT NULL FOREIGN KEY REFERENCES Usuarios(UsuarioId),
+    GrupoId INT NOT NULL FOREIGN KEY REFERENCES Grupos(GrupoId),
+    Rol VARCHAR(20) NOT NULL CHECK (Rol IN ('Admin', 'Miembro')),
+    FechaUnion DATETIME NOT NULL DEFAULT GETDATE(),
+    CONSTRAINT UQ_UsuarioGrupo UNIQUE (UsuarioId, GrupoId)
+);
+
+-- ===== NUEVO: Pagos periódicos =====
+CREATE TABLE GastosRecurrentes (
+    RecurrenteId INT PRIMARY KEY IDENTITY(1,1),
+    GrupoId INT NOT NULL FOREIGN KEY REFERENCES Grupos(GrupoId),
+    CreadoPorId INT NOT NULL FOREIGN KEY REFERENCES Usuarios(UsuarioId),
+    Concepto VARCHAR(100) NOT NULL,
+    Descripcion VARCHAR(300) NULL,
+    MontoTotal DECIMAL(10,2) NOT NULL CHECK (MontoTotal > 0),
+    Frecuencia VARCHAR(20) NOT NULL CHECK (Frecuencia IN ('Semanal', 'Quincenal', 'Mensual')),
+    ProximaFecha DATETIME NOT NULL,
+    Activo BIT NOT NULL DEFAULT 1
+);

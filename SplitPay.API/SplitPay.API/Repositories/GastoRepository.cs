@@ -21,9 +21,21 @@ public class GastoRepository : IGastoRepository
 
     public async Task<List<Usuario>> ObtenerMiembrosGrupoAsync(int grupoId)
     {
+        // CAMBIO (multigrupo): los miembros salen de la tabla UsuarioGrupos, no de Usuarios.GrupoId
+        var usuarioIds = _context.UsuarioGrupos
+            .Where(m => m.GrupoId == grupoId)
+            .Select(m => m.UsuarioId);
+
         return await _context.Usuarios
-            .Where(u => u.GrupoId == grupoId)
+            .Where(u => usuarioIds.Contains(u.UsuarioId))
             .OrderBy(u => u.UsuarioId)
+            .ToListAsync();
+    }
+
+    public async Task<List<UsuarioGrupo>> ObtenerMembresiasGrupoAsync(int grupoId)
+    {
+        return await _context.UsuarioGrupos
+            .Where(m => m.GrupoId == grupoId)
             .ToListAsync();
     }
 

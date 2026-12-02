@@ -70,6 +70,10 @@ public class AuthService : IAuthService
         _context.Usuarios.Add(usuario);
         await _context.SaveChangesAsync();
 
+        // NUEVO (multigrupo): se registra también la membresía con su rol en ese grupo
+        _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuario.UsuarioId, GrupoId = grupo.GrupoId, Rol = rolAsignado });
+        await _context.SaveChangesAsync();
+
         return GenerarRespuestaConToken(usuario, grupo);
     }
 
@@ -81,6 +85,13 @@ public class AuthService : IAuthService
 
         if (usuario == null || !BCrypt.Net.BCrypt.Verify(dto.Password, usuario.PasswordHash))
             throw new Exception("Credenciales incorrectas.");
+
+        // NUEVO (multigrupo): usuarios creados antes de este cambio no tienen membresía; se crea al vuelo.
+        if (!await _context.UsuarioGrupos.AnyAsync(m => m.UsuarioId == usuario.UsuarioId && m.GrupoId == usuario.GrupoId))
+        {
+            _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuario.UsuarioId, GrupoId = usuario.GrupoId, Rol = usuario.Rol });
+            await _context.SaveChangesAsync();
+        }
 
         return GenerarRespuestaConToken(usuario, usuario.Grupo!);
     }

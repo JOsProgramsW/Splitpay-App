@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
+import { Section, Field, Button, Segmented } from '../components/IOS';
+import { colors, type } from '../theme/ios';
 
+// CAMBIO (iOS): mismo flujo de login/registro, rediseñado con control segmentado y formulario agrupado.
 export default function LoginScreen() {
   const { signIn } = useAuth();
-  const [isRegister, setIsRegister] = useState(false);
+  const [modo, setModo] = useState<'Entrar' | 'Registro'>('Entrar');
   const [tipoRegistro, setTipoRegistro] = useState<'CrearGrupo' | 'UnirseGrupo'>('CrearGrupo');
   const [loading, setLoading] = useState(false);
 
@@ -14,6 +17,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [nombreGrupo, setNombreGrupo] = useState('');
   const [codigoInvitacion, setCodigoInvitacion] = useState('');
+
+  const isRegister = modo === 'Registro';
 
   const handleSubmit = async () => {
     if (!email || !password || (isRegister && !nombreCompleto)) {
@@ -39,107 +44,86 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.logo}>SPLITPAY</Text>
-      <Text style={styles.subtitle}>Control de Gastos Compartidos</Text>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <View style={styles.logoBox}>
+          <Text style={styles.logoIcon}>÷</Text>
+        </View>
+        <Text style={styles.logo}>SplitPay</Text>
+        <Text style={styles.subtitle}>Gastos compartidos, sin complicaciones</Text>
 
-      <View style={styles.toggleRow}>
-        <TouchableOpacity
-          style={[styles.toggleBtn, !isRegister && styles.toggleActive]}
-          onPress={() => setIsRegister(false)}
-        >
-          <Text style={[styles.toggleText, !isRegister && styles.textWhite]}>Iniciar Sesión</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.toggleBtn, isRegister && styles.toggleActive]}
-          onPress={() => setIsRegister(true)}
-        >
-          <Text style={[styles.toggleText, isRegister && styles.textWhite]}>Registrarse</Text>
-        </TouchableOpacity>
-      </View>
-
-      {isRegister && (
-        <>
-          <TextInput
-            style={styles.input}
-            placeholder="Nombre Completo"
-            value={nombreCompleto}
-            onChangeText={setNombreCompleto}
+        <View style={styles.segmentedBox}>
+          <Segmented
+            options={['Entrar', 'Registro'] as const}
+            labels={{ Entrar: 'Iniciar sesión', Registro: 'Crear cuenta' }}
+            value={modo}
+            onChange={setModo}
           />
-          <View style={styles.toggleRow}>
-            <TouchableOpacity
-              style={[styles.subBtn, tipoRegistro === 'CrearGrupo' && styles.subActive]}
-              onPress={() => setTipoRegistro('CrearGrupo')}
-            >
-              <Text style={styles.subText}>Crear Grupo (Admin)</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.subBtn, tipoRegistro === 'UnirseGrupo' && styles.subActive]}
-              onPress={() => setTipoRegistro('UnirseGrupo')}
-            >
-              <Text style={styles.subText}>Unirse con Código</Text>
-            </TouchableOpacity>
-          </View>
+        </View>
 
-          {tipoRegistro === 'CrearGrupo' ? (
-            <TextInput
-              style={styles.input}
-              placeholder="Nombre del Grupo (ej. Depa 4B)"
-              value={nombreGrupo}
-              onChangeText={setNombreGrupo}
-            />
-          ) : (
-            <TextInput
-              style={styles.input}
-              placeholder="Código de Invitación (6 caracteres)"
-              autoCapitalize="characters"
-              value={codigoInvitacion}
-              onChangeText={setCodigoInvitacion}
-            />
-          )}
-        </>
-      )}
-
-      <TextInput
-        style={styles.input}
-        placeholder="Correo Electrónico"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        value={email}
-        onChangeText={setEmail}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Contraseña"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
-
-      <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={loading}>
-        {loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.submitText}>{isRegister ? 'Crear Cuenta' : 'Iniciar Sesión'}</Text>
+        {isRegister && (
+          <>
+            <Section title="Tu grupo">
+              <View style={{ padding: 8 }}>
+                <Segmented
+                  options={['CrearGrupo', 'UnirseGrupo'] as const}
+                  labels={{ CrearGrupo: 'Crear grupo', UnirseGrupo: 'Unirme con código' }}
+                  value={tipoRegistro}
+                  onChange={setTipoRegistro}
+                />
+              </View>
+              {tipoRegistro === 'CrearGrupo' ? (
+                <Field label="Grupo" placeholder="Ej. Depa 4B" value={nombreGrupo} onChangeText={setNombreGrupo} />
+              ) : (
+                <Field
+                  label="Código"
+                  placeholder="6 caracteres"
+                  autoCapitalize="characters"
+                  value={codigoInvitacion}
+                  onChangeText={setCodigoInvitacion}
+                />
+              )}
+            </Section>
+          </>
         )}
-      </TouchableOpacity>
-    </ScrollView>
+
+        <Section title="Cuenta">
+          {isRegister ? (
+            <Field label="Nombre" placeholder="Nombre completo" value={nombreCompleto} onChangeText={setNombreCompleto} />
+          ) : null}
+          <Field
+            label="Correo"
+            placeholder="correo@ejemplo.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
+          />
+          <Field label="Contraseña" placeholder="Requerida" secureTextEntry value={password} onChangeText={setPassword} />
+        </Section>
+
+        <View style={{ paddingHorizontal: 16 }}>
+          <Button title={isRegister ? 'Crear cuenta' : 'Iniciar sesión'} onPress={handleSubmit} loading={loading} />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, justifyContent: 'center', padding: 24, backgroundColor: '#F9FAFB' },
-  logo: { fontSize: 32, fontWeight: '900', textAlign: 'center', color: '#111827', letterSpacing: 2 },
-  subtitle: { fontSize: 14, textAlign: 'center', color: '#6B7280', marginBottom: 28 },
-  toggleRow: { flexDirection: 'row', marginBottom: 16, borderRadius: 10, backgroundColor: '#E5E7EB', padding: 4 },
-  toggleBtn: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8 },
-  toggleActive: { backgroundColor: '#1F2937' },
-  toggleText: { fontWeight: '600', color: '#374151' },
-  textWhite: { color: '#FFFFFF' },
-  subBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 6 },
-  subActive: { backgroundColor: '#D1D5DB' },
-  subText: { fontSize: 12, fontWeight: '600', color: '#111827' },
-  input: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, padding: 14, marginBottom: 14 },
-  submitBtn: { backgroundColor: '#111827', padding: 16, borderRadius: 10, alignItems: 'center', marginTop: 8 },
-  submitText: { color: '#FFF', fontWeight: '700', fontSize: 16 },
+  container: { flexGrow: 1, justifyContent: 'center', paddingVertical: 48, backgroundColor: colors.groupedBackground },
+  logoBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 16,
+    backgroundColor: colors.blue,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  logoIcon: { fontSize: 40, color: '#FFFFFF', fontWeight: '700' },
+  logo: { ...type.largeTitle, textAlign: 'center', color: colors.label },
+  subtitle: { ...type.subhead, textAlign: 'center', color: colors.secondaryLabel, marginTop: 4, marginBottom: 28 },
+  segmentedBox: { marginHorizontal: 16, marginBottom: 24 },
 });
