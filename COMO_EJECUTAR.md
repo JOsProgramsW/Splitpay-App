@@ -1,0 +1,40 @@
+# Cómo ejecutar SplitPay en tu PC
+
+Necesitas: **.NET 10 SDK**, **Node.js**, y **SQL Server LocalDB** (`MSSQLLocalDB`). Las tres cosas ya están instaladas en esta PC.
+
+## 1. Base de datos (solo la primera vez)
+
+La base `SplitPayDB` ya está creada en `(localdb)\MSSQLLocalDB`, con todas sus tablas.
+
+Si algún día necesitas crearla de nuevo, abre `Base de datos/SplitPayDB.sql` en SQL Server Management Studio o en VS Code (extensión *SQL Server (mssql)*) y ejecútalo con el servidor `(localdb)\MSSQLLocalDB`.
+
+> Si ya tenías una base **anterior** a la v2, ejecuta `Base de datos/SplitPayDB_migracion_v2.sql`.
+
+## 2. API (terminal 1)
+
+```powershell
+cd "SplitPay.API\SplitPay.API"
+dotnet run --launch-profile http
+```
+- Queda escuchando en `http://localhost:5000`.
+- Swagger: http://localhost:5000/swagger
+
+## 3. App (terminal 2)
+
+```powershell
+cd SplitPayMobile
+npm install
+npx expo start
+```
+Luego elige una opción:
+- **`w`**: la abre en el **navegador de la PC** (http://localhost:8081). Para verla como celular, abre las herramientas de desarrollador (F12) y activa la vista de dispositivo (Ctrl+Shift+M).
+- **Teléfono con Expo Go** (en la misma red Wi-Fi): escanea el QR. Antes, pon la IP de tu PC en `SplitPayMobile/src/api/apiClient.ts` (en `API_URL` para móvil). La sacas con `ipconfig` → "Dirección IPv4". Si el teléfono no conecta, permite `dotnet` en el Firewall de Windows (red privada).
+
+## Cuentas de prueba (solo existen en tu LocalDB)
+
+| Usuario | Correo | Contraseña | Rol |
+|---|---|---|---|
+| Ana Prueba | `ana@test.local` | `prueba123` | Admin de "Depa 4B" y de "Viaje Oaxaca" |
+| Beto Prueba | `beto@test.local` | `prueba123` | Miembro de "Depa 4B" |
+
+Datos de ejemplo cargados: una renta mensual de $9,000 (pago periódico desde el 02/10/2026, ya generó 3 gastos) en "Depa 4B", y un gasto "Hotel" de $2,500 en "Viaje Oaxaca".

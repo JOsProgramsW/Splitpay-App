@@ -1,5 +1,5 @@
 import React, { createContext, useState, useContext } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import { storage } from '../utils/storage';
 import { UserSession } from '../types/auth';
 import { MiGrupo } from '../types/grupos';
 
@@ -27,7 +27,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [grupoActivo, setGrupoActivo] = useState<GrupoActivo | null>(null);
 
   const cambiarGrupo = async (grupo: MiGrupo | GrupoActivo) => {
-    await SecureStore.setItemAsync('grupo_activo_id', String(grupo.grupoId));
+    await storage.set('grupo_activo_id', String(grupo.grupoId));
     setGrupoActivo({
       grupoId: grupo.grupoId,
       nombreGrupo: grupo.nombreGrupo,
@@ -37,7 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signIn = async (sessionData: UserSession) => {
-    await SecureStore.setItemAsync('jwt_token', sessionData.token);
+    await storage.set('jwt_token', sessionData.token);
     // Al iniciar sesión se trabaja en el grupo principal (el del registro)
     await cambiarGrupo({
       grupoId: sessionData.grupoId,
@@ -49,8 +49,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
-    await SecureStore.deleteItemAsync('jwt_token');
-    await SecureStore.deleteItemAsync('grupo_activo_id');
+    await storage.remove('jwt_token');
+    await storage.remove('grupo_activo_id');
     setGrupoActivo(null);
     setUser(null);
   };
