@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { recurrenteService } from '../services/recurrenteService';
 import { Frecuencia } from '../types/recurrentes';
-import { Section, Field, Button, Segmented } from '../components/IOS';
-import { colors } from '../theme/ios';
+import { Section, Field, Button, Segmented, IconTile } from '../components/IOS';
+import { iconoDeGasto } from '../utils/iconos';
+import { colors, type } from '../theme/ios';
 import { hoyISO, esFechaValida } from '../utils/fechas';
 
 // NUEVO (pagos periódicos): alta de un gasto que se repite cada semana, quincena o mes.
@@ -42,13 +43,20 @@ export default function CreateRecurringScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
+      {/* CAMBIO (iOS v2): vista previa con icono según el concepto */}
+      <View style={styles.cabecera}>
+        <IconTile icon={iconoDeGasto(concepto).icon} gradient={iconoDeGasto(concepto).gradient} size={64} />
+        <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim() || 'Nuevo pago periódico'}</Text>
+        <Text style={styles.cabeceraSub}>↻ Cada {frecuencia === 'Semanal' ? 'semana' : frecuencia === 'Quincenal' ? 'quincena' : 'mes'}</Text>
+      </View>
+
       <Section title="Pago">
         <Field label="Concepto" placeholder="Ej. Renta" value={concepto} onChangeText={setConcepto} />
         <Field label="Monto" placeholder="$0.00" keyboardType="decimal-pad" value={monto} onChangeText={setMonto} />
         <Field label="Notas" placeholder="Opcional" value={descripcion} onChangeText={setDescripcion} />
       </Section>
 
-      <Section title="Repetir cada">
+      <Section title="Repetir cada" index={1}>
         <View style={{ padding: 8 }}>
           <Segmented
             options={['Semanal', 'Quincenal', 'Mensual'] as const}
@@ -59,7 +67,7 @@ export default function CreateRecurringScreen() {
         </View>
       </Section>
 
-      <Section title="Primer cobro" footer="Si la fecha es hoy o ya pasó, el gasto se genera de inmediato.">
+      <Section title="Primer cobro" index={2} footer="Si la fecha es hoy o ya pasó, el gasto se genera de inmediato.">
         <Field label="Fecha" placeholder="AAAA-MM-DD" value={fechaInicio} onChangeText={setFechaInicio} />
       </Section>
 
@@ -72,4 +80,7 @@ export default function CreateRecurringScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
+  cabecera: { alignItems: 'center', marginBottom: 22, gap: 8 },
+  cabeceraTitulo: { ...type.title2, color: colors.label, paddingHorizontal: 30 },
+  cabeceraSub: { ...type.subhead, color: colors.orange, fontWeight: '600' },
 });

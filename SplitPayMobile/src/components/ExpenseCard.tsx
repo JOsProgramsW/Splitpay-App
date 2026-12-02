@@ -2,68 +2,52 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { GastoResponse } from '../types/gastos';
 import { colors, type, formatMoney } from '../theme/ios';
+import { IconTile, Progress, Chip } from './IOS';
+import { iconoDeGasto } from '../utils/iconos';
 
 interface Props {
   gasto: GastoResponse;
 }
 
-// CAMBIO (iOS): ahora es una celda de lista (se coloca dentro de <Section>),
-// con barra de progreso delgada estilo iOS y colores de sistema.
+// CAMBIO (iOS v2): celda con icono de color según el concepto, estado como chip
+// y barra de progreso animada (verde al completarse).
 export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
-  const progreso = gasto.totalCuotas > 0 ? (gasto.cuotasPagadas / gasto.totalCuotas) * 100 : 0;
+  const progreso = gasto.totalCuotas > 0 ? gasto.cuotasPagadas / gasto.totalCuotas : 0;
   const completo = gasto.totalCuotas > 0 && gasto.cuotasPagadas === gasto.totalCuotas;
   const esPeriodico = (gasto.descripcion ?? '').startsWith('Pago periódico');
-  const fechaFormateada = new Date(gasto.fechaGasto).toLocaleDateString('es-MX', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  const { icon, gradient } = iconoDeGasto(gasto.concepto);
+  const fecha = new Date(gasto.fechaGasto).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
     <View style={styles.row}>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
+      <IconTile icon={icon} gradient={gradient} size={42} />
+      <View style={{ flex: 1, gap: 6 }}>
+        <View style={styles.top}>
           <Text style={styles.concepto} numberOfLines={1}>
-            {esPeriodico ? '↻ ' : ''}
             {gasto.concepto}
           </Text>
-          <Text style={styles.fecha}>{fechaFormateada}</Text>
+          <Text style={styles.monto}>{formatMoney(gasto.montoTotal)}</Text>
         </View>
-        <Text style={styles.monto}>{formatMoney(gasto.montoTotal)}</Text>
-      </View>
-
-      {gasto.descripcion ? (
-        <Text style={styles.descripcion} numberOfLines={2}>
-          {gasto.descripcion}
-        </Text>
-      ) : null}
-
-      <View style={styles.footer}>
-        <View style={styles.barraFondo}>
-          <View
-            style={[
-              styles.barraRelleno,
-              { width: `${progreso}%`, backgroundColor: completo ? colors.green : colors.blue },
-            ]}
+        <View style={styles.meta}>
+          <Text style={styles.fecha}>{fecha}</Text>
+          {esPeriodico ? <Chip text="↻ Periódico" color={colors.orange} /> : null}
+          <View style={{ flex: 1 }} />
+          <Chip
+            text={completo ? 'Liquidado' : `${gasto.cuotasPagadas}/${gasto.totalCuotas} pagado`}
+            color={completo ? colors.green : colors.blue}
           />
         </View>
-        <Text style={styles.progresoTexto}>
-          {gasto.cuotasPagadas}/{gasto.totalCuotas}
-        </Text>
+        <Progress value={progreso} color={completo ? colors.green : colors.blue} height={4} />
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 12, paddingHorizontal: 16 },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  concepto: { ...type.headline, color: colors.label },
-  fecha: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
-  monto: { ...type.headline, color: colors.label, fontVariant: ['tabular-nums'] },
-  descripcion: { ...type.subhead, color: colors.secondaryLabel, marginTop: 4 },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  barraFondo: { flex: 1, height: 4, backgroundColor: colors.fill, borderRadius: 2, overflow: 'hidden' },
-  barraRelleno: { height: '100%', borderRadius: 2 },
-  progresoTexto: { ...type.caption, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+  top: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  concepto: { ...type.headline, color: colors.label, flex: 1 },
+  monto: { ...type.headline, fontWeight: '700', color: colors.label, fontVariant: ['tabular-nums'] },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fecha: { ...type.footnote, color: colors.secondaryLabel },
 });

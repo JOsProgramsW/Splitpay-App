@@ -31,6 +31,8 @@ const iosTheme = {
 // Pantallas principales: título grande que se encoge al hacer scroll (Large Title de iOS)
 const largeTitle: NativeStackNavigationOptions = {
   headerLargeTitle: true,
+  headerLargeTitleStyle: { fontWeight: '800' },
+  headerTitleStyle: { fontWeight: '700' },
   headerLargeTitleShadowVisible: false,
   headerShadowVisible: false,
   headerStyle: { backgroundColor: colors.groupedBackground },
@@ -39,6 +41,7 @@ const largeTitle: NativeStackNavigationOptions = {
 // Formularios: se abren como hoja modal (sheet) igual que en las apps nativas de iOS
 const modalSheet: NativeStackNavigationOptions = {
   presentation: 'modal',
+  headerTitleStyle: { fontWeight: '700' },
   headerShadowVisible: false,
   headerStyle: { backgroundColor: colors.groupedBackground },
 };
@@ -51,7 +54,8 @@ export default function AppNavigator() {
       <Stack.Navigator screenOptions={{ headerTintColor: colors.blue, headerBackTitle: 'Atrás' }}>
         {user ? (
           <>
-            <Stack.Screen name="Home" component={HomeScreen} options={{ ...largeTitle, title: 'SplitPay' }} />
+            {/* Inicio dibuja su propio encabezado (avatar, fecha y saludo) */}
+            <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false, title: 'Inicio' }} />
             <Stack.Screen name="ExpensesList" component={ExpensesListScreen} options={{ ...largeTitle, title: 'Gastos' }} />
             <Stack.Screen name="CreateExpense" component={CreateExpenseScreen} options={{ ...modalSheet, title: 'Nuevo gasto' }} />
             <Stack.Screen name="Groups" component={GroupsScreen} options={{ ...largeTitle, title: 'Mis grupos' }} />

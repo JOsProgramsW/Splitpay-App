@@ -4,10 +4,11 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { MiGrupo } from '../types/grupos';
-import { Section, Row, Field, Button } from '../components/IOS';
-import { colors, type, formatMoney } from '../theme/ios';
+import { Section, Row, Field, Button, Avatar, Chip } from '../components/IOS';
+import { colors, formatMoney } from '../theme/ios';
 
-// NUEVO (multigrupo): ver todos mis grupos, cambiar el grupo activo, crear uno nuevo o unirme con código.
+// Multigrupo: ver todos mis grupos, cambiar el grupo activo, crear uno nuevo o unirme con código.
+// CAMBIO (iOS v2): avatar de color por grupo, chips de rol/deuda y marca de selección.
 export default function GroupsScreen() {
   const { grupoActivo, cambiarGrupo } = useAuth();
   const navigation = useNavigation<any>();
@@ -77,29 +78,49 @@ export default function GroupsScreen() {
       style={styles.container}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} />}
+      refreshControl={<RefreshControl refreshing={cargando && grupos.length > 0} onRefresh={cargar} tintColor={colors.blue} />}
     >
       <Section title="Mis grupos" footer="Toca un grupo para trabajar en él.">
-        {grupos.map((g) => (
-          <Row
-            key={g.grupoId}
-            title={g.nombreGrupo}
-            subtitle={`${g.rol} · ${g.totalMiembros} miembros · Debes ${formatMoney(g.deudaPendiente)}`}
-            onPress={() => seleccionar(g)}
-            chevron={false}
-            right={g.grupoId === grupoActivo?.grupoId ? <Text style={styles.check}>✓</Text> : null}
-          />
-        ))}
+        {grupos.map((g) => {
+          const activo = g.grupoId === grupoActivo?.grupoId;
+          return (
+            <Row
+              key={g.grupoId}
+              left={
+                <View>
+                  <Avatar nombre={g.nombreGrupo} size={40} />
+                  {activo ? (
+                    <View style={styles.check}>
+                      <Text style={styles.checkText}>✓</Text>
+                    </View>
+                  ) : null}
+                </View>
+              }
+              title={g.nombreGrupo}
+              subtitle={`${g.totalMiembros} ${g.totalMiembros === 1 ? 'miembro' : 'miembros'} · Código ${g.codigoInvitacion}`}
+              onPress={() => seleccionar(g)}
+              chevron={false}
+              right={
+                <View style={styles.derecha}>
+                  <Chip text={g.rol} color={g.rol === 'Admin' ? colors.indigo : colors.gray} />
+                  <Text style={[styles.deuda, { color: g.deudaPendiente > 0 ? colors.red : colors.green }]}>
+                    {g.deudaPendiente > 0 ? formatMoney(g.deudaPendiente) : 'Al corriente'}
+                  </Text>
+                </View>
+              }
+            />
+          );
+        })}
       </Section>
 
-      <Section title="Crear un grupo nuevo" footer="Serás el administrador del nuevo grupo.">
+      <Section title="Crear un grupo nuevo" footer="Serás el administrador del nuevo grupo." index={1}>
         <Field label="Nombre" placeholder="Ej. Viaje a Oaxaca" value={nombreNuevo} onChangeText={setNombreNuevo} />
       </Section>
       <View style={styles.btn}>
         <Button title="Crear grupo" variant="tinted" onPress={crear} loading={guardando} />
       </View>
 
-      <Section title="Unirme a un grupo">
+      <Section title="Unirme a un grupo" index={2}>
         <Field label="Código" placeholder="6 caracteres" autoCapitalize="characters" value={codigo} onChangeText={setCodigo} />
       </Section>
       <View style={styles.btn}>
@@ -111,6 +132,21 @@ export default function GroupsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
-  check: { ...type.headline, color: colors.blue },
-  btn: { paddingHorizontal: 16, marginTop: -12, marginBottom: 28 },
+  derecha: { alignItems: 'flex-end', gap: 4 },
+  deuda: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  check: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.blue,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+  btn: { paddingHorizontal: 16, marginTop: -14, marginBottom: 30 },
 });

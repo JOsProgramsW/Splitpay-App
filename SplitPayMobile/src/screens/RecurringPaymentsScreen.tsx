@@ -1,14 +1,16 @@
 import React, { useState, useCallback, useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, Alert, Pressable, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch, Alert, RefreshControl, Platform } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { recurrenteService } from '../services/recurrenteService';
 import { GastoRecurrente } from '../types/recurrentes';
-import { Section } from '../components/IOS';
-import { colors, type, formatMoney } from '../theme/ios';
+import { Section, Row, IconTile, Chip, Pressy, FadeIn, Button } from '../components/IOS';
+import { colors, type, formatMoney, glowShadow } from '../theme/ios';
+import { iconoDeGasto } from '../utils/iconos';
 
-// NUEVO (pagos periódicos): lista de gastos que se repiten. El admin puede pausarlos (switch),
+// Pagos periódicos: lista de gastos que se repiten. El admin puede pausarlos (switch),
 // eliminarlos (mantener presionado) y crear nuevos (botón "+" del encabezado).
+// CAMBIO (iOS v2): icono por concepto, chips de frecuencia, resumen mensual y estado vacío ilustrado.
 export default function RecurringPaymentsScreen() {
   const { esAdmin } = useAuth();
   const navigation = useNavigation<any>();
@@ -19,9 +21,9 @@ export default function RecurringPaymentsScreen() {
     navigation.setOptions({
       headerRight: esAdmin
         ? () => (
-            <Pressable onPress={() => navigation.navigate('CreateRecurring')} hitSlop={10}>
-              <Text style={styles.headerBtn}>+</Text>
-            </Pressable>
+            <Pressy onPress={() => navigation.navigate('CreateRecurring')} style={[styles.headerBtn, glowShadow(colors.blue)]}>
+              <Text style={styles.headerBtnText}>+</Text>
+            </Pressy>
           )
         : undefined,
     });
@@ -68,55 +70,90 @@ export default function RecurringPaymentsScreen() {
     ]);
   };
 
-  const fecha = (iso: string) =>
-    new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+  const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  const colorFrecuencia = { Semanal: colors.purple, Quincenal: colors.teal, Mensual: colors.indigo } as Record<string, string>;
+
+  // Equivalente mensual aproximado de lo activo (semanal ×4.33, quincenal ×2)
+  const mensual = lista
+    .filter((r) => r.activo)
+    .reduce((s, r) => s + r.montoTotal * (r.frecuencia === 'Semanal' ? 4.33 : r.frecuencia === 'Quincenal' ? 2 : 1), 0);
 
   return (
     <ScrollView
       style={styles.container}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} />}
+      refreshControl={<RefreshControl refreshing={cargando && lista.length > 0} onRefresh={cargar} tintColor={colors.blue} />}
     >
       {lista.length === 0 && !cargando ? (
-        <Text style={styles.vacio}>
-          No hay pagos periódicos.{esAdmin ? '\nToca "+" para agregar renta, internet, luz, etc.' : ''}
-        </Text>
+        <FadeIn style={styles.vacio}>
+          <IconTile icon="↻" gradient="orange" size={72} />
+          <Text style={styles.vacioTitulo}>Sin pagos periódicos</Text>
+          <Text style={styles.vacioTexto}>Programa la renta, el internet o la luz una sola vez y SplitPay los divide cada periodo.</Text>
+          {esAdmin ? (
+            <Button title="Programar el primero" onPress={() => navigation.navigate('CreateRecurring')} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+          ) : null}
+        </FadeIn>
       ) : (
-        <Section
-          footer={
-            esAdmin
-              ? 'Cada pago se genera automáticamente como gasto en su fecha. Mantén presionado para eliminar.'
-              : 'Cada pago se genera automáticamente como gasto en su fecha.'
-          }
-        >
-          {lista.map((r) => (
-            <Pressable key={r.recurrenteId} onLongPress={() => eliminar(r)} style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.titulo, !r.activo && { color: colors.secondaryLabel }]}>{r.concepto}</Text>
-                <Text style={styles.sub}>
-                  {formatMoney(r.montoTotal)} · {r.frecuencia}
-                </Text>
-                <Text style={styles.sub}>{r.activo ? `Próximo: ${fecha(r.proximaFecha)}` : 'En pausa'}</Text>
-              </View>
-              <Switch
-                value={r.activo}
-                disabled={!esAdmin}
-                onValueChange={(v) => alternar(r, v)}
-                trackColor={{ true: colors.green, false: colors.fill }}
-              />
-            </Pressable>
-          ))}
-        </Section>
+        <>
+          <FadeIn style={styles.resumen}>
+            <Text style={styles.resumenLabel}>Compromiso mensual estimado</Text>
+            <Text style={styles.resumenMonto}>{formatMoney(mensual)}</Text>
+            <Text style={styles.resumenSub}>
+              {lista.filter((r) => r.activo).length} {lista.filter((r) => r.activo).length === 1 ? 'activo' : 'activos'} ·{' '}
+              {lista.filter((r) => !r.activo).length} en pausa
+            </Text>
+          </FadeIn>
+
+          <Section
+            index={1}
+            footer={
+              esAdmin
+                ? 'Cada pago se genera automáticamente como gasto en su fecha. Mantén presionado para eliminar.'
+                : 'Cada pago se genera automáticamente como gasto en su fecha.'
+            }
+          >
+            {lista.map((r) => {
+              const { icon, gradient } = iconoDeGasto(r.concepto);
+              return (
+                <Row
+                  key={r.recurrenteId}
+                  left={<View style={{ opacity: r.activo ? 1 : 0.4 }}><IconTile icon={icon} gradient={gradient} size={40} /></View>}
+                  title={r.concepto}
+                  subtitle={r.activo ? `${formatMoney(r.montoTotal)} · próximo ${fecha(r.proximaFecha)}` : `${formatMoney(r.montoTotal)} · en pausa`}
+                  onLongPress={() => eliminar(r)}
+                  chevron={false}
+                  right={
+                    <View style={styles.derecha}>
+                      <Chip text={r.frecuencia} color={r.activo ? colorFrecuencia[r.frecuencia] ?? colors.blue : colors.gray} />
+                      <Switch
+                        value={r.activo}
+                        disabled={!esAdmin}
+                        onValueChange={(v) => alternar(r, v)}
+                        trackColor={{ true: colors.green, false: colors.fill }}
+                        thumbColor="#FFFFFF"
+                      />
+                    </View>
+                  }
+                />
+              );
+            })}
+          </Section>
+        </>
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.groupedBackground, paddingTop: 12 },
-  headerBtn: { fontSize: 28, color: colors.blue, fontWeight: '400' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, gap: 12 },
-  titulo: { ...type.headline, color: colors.label },
-  sub: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
-  vacio: { ...type.subhead, textAlign: 'center', color: colors.secondaryLabel, marginTop: 60, lineHeight: 22 },
+  container: { flex: 1, backgroundColor: colors.groupedBackground, paddingTop: 8 },
+  headerBtn: { marginRight: Platform.OS === 'web' ? 16 : 0, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  headerBtnText: { color: '#FFFFFF', fontSize: 22, fontWeight: '600', marginTop: -2 },
+  resumen: { marginHorizontal: 20, marginBottom: 18 },
+  resumenLabel: { ...type.subhead, color: colors.secondaryLabel, fontWeight: '500' },
+  resumenMonto: { fontSize: 36, fontWeight: '800', letterSpacing: -1, color: colors.label, fontVariant: ['tabular-nums'] },
+  resumenSub: { ...type.footnote, color: colors.secondaryLabel, fontWeight: '500' },
+  derecha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  vacio: { alignItems: 'center', paddingHorizontal: 36, marginTop: 70 },
+  vacioTitulo: { ...type.title2, color: colors.label, marginTop: 18 },
+  vacioTexto: { ...type.subhead, color: colors.secondaryLabel, textAlign: 'center', marginTop: 6, lineHeight: 21 },
 });

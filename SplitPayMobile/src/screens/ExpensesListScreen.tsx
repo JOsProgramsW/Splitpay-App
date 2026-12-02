@@ -4,10 +4,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import { gastoService } from '../services/gastoService';
 import { GastoResponse } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Segmented } from '../components/IOS';
+import { Section, Segmented, FadeIn, IconTile } from '../components/IOS';
 import { colors, type } from '../theme/ios';
 
 // CAMBIO (iOS): filtros con control segmentado y lista agrupada.
+// CAMBIO (iOS v2): entrada animada y estado vacío ilustrado.
 export default function ExpensesListScreen() {
   const [gastos, setGastos] = useState<GastoResponse[]>([]);
   const [filtro, setFiltro] = useState<'Todos' | 'Pendientes'>('Todos');
@@ -35,7 +36,7 @@ export default function ExpensesListScreen() {
     <ScrollView
       style={styles.container}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={cargando && gastos.length > 0} onRefresh={cargarGastos} />}
+      refreshControl={<RefreshControl refreshing={cargando && gastos.length > 0} onRefresh={cargarGastos} tintColor={colors.blue} />}
     >
       <View style={styles.filtros}>
         <Segmented options={['Todos', 'Pendientes'] as const} value={filtro} onChange={setFiltro} />
@@ -44,9 +45,15 @@ export default function ExpensesListScreen() {
       {cargando && gastos.length === 0 ? (
         <ActivityIndicator style={{ marginTop: 40 }} />
       ) : gastos.length === 0 ? (
-        <Text style={styles.vacio}>No hay gastos registrados en esta categoría.</Text>
+        <FadeIn style={styles.vacioBox}>
+          <IconTile icon={filtro === 'Pendientes' ? '✓' : '🧾'} gradient={filtro === 'Pendientes' ? 'green' : 'teal'} size={64} />
+          <Text style={styles.vacioTitulo}>{filtro === 'Pendientes' ? 'Todo liquidado' : 'Sin gastos todavía'}</Text>
+          <Text style={styles.vacio}>
+            {filtro === 'Pendientes' ? 'No tienes cuotas pendientes en este grupo.' : 'Cuando se registre un gasto aparecerá aquí.'}
+          </Text>
+        </FadeIn>
       ) : (
-        <Section footer={`${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}`}>
+        <Section index={1} footer={`${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}`}>
           {gastos.map((g) => (
             <ExpenseCard key={g.gastoId} gasto={g} />
           ))}
@@ -59,5 +66,7 @@ export default function ExpensesListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   filtros: { marginHorizontal: 16, marginVertical: 12 },
-  vacio: { ...type.subhead, textAlign: 'center', color: colors.secondaryLabel, marginTop: 40 },
+  vacioBox: { alignItems: 'center', marginTop: 60, paddingHorizontal: 40 },
+  vacioTitulo: { ...type.title3, color: colors.label, marginTop: 16 },
+  vacio: { ...type.subhead, textAlign: 'center', color: colors.secondaryLabel, marginTop: 4 },
 });

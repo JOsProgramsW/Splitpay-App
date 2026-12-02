@@ -1,20 +1,23 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, Share, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert, Share } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { estadoCuentaService } from '../services/estadoCuentaService';
 import { MiGrupo } from '../types/grupos';
 import { EstadoCuenta } from '../types/estadoCuenta';
-import { Section, Row, Field, Button, Segmented } from '../components/IOS';
+import { Section, Row, Field, Button, Segmented, FadeIn, Avatar, IconTile, Progress } from '../components/IOS';
+import { iconoDeGasto } from '../utils/iconos';
 import { StatusBadge } from '../components/StatusBadge';
-import { colors, type, formatMoney, softShadow } from '../theme/ios';
+import { colors, gradients, type, formatMoney, glowShadow } from '../theme/ios';
 import { esFechaValida, rangoEsteMes, rangoMesPasado, rangoUltimos3Meses } from '../utils/fechas';
 
 type Rango = 'Mes' | 'Anterior' | 'Trimestre' | 'Otro';
 
 // NUEVO (estado de cuenta): el usuario elige un rango de fechas y uno o varios grupos,
 // y obtiene sus cuotas, lo pagado y lo pendiente. Se puede compartir como texto.
+// CAMBIO (iOS v2): tarjeta de resumen con degradado, avatares por grupo e iconos por concepto.
 export default function AccountStatementScreen() {
   const { grupoActivo } = useAuth();
   const [grupos, setGrupos] = useState<MiGrupo[]>([]);
@@ -94,14 +97,19 @@ export default function AccountStatementScreen() {
         <Field label="Hasta" placeholder="AAAA-MM-DD" value={hasta} onChangeText={(t) => { setHasta(t); setRango('Otro'); }} />
       </Section>
 
-      <Section title="Grupos" footer="Puedes combinar varios grupos en un solo estado de cuenta.">
+      <Section title="Grupos" index={1} footer="Puedes combinar varios grupos en un solo estado de cuenta.">
         {grupos.map((g) => (
           <Row
             key={g.grupoId}
+            left={<Avatar nombre={g.nombreGrupo} size={34} />}
             title={g.nombreGrupo}
             chevron={false}
             onPress={() => alternarGrupo(g.grupoId)}
-            right={seleccionados.includes(g.grupoId) ? <Text style={styles.check}>✓</Text> : null}
+            right={
+              <View style={[styles.checkCirculo, seleccionados.includes(g.grupoId) && styles.checkActivo]}>
+                {seleccionados.includes(g.grupoId) ? <Text style={styles.check}>✓</Text> : null}
+              </View>
+            }
           />
         ))}
       </Section>
@@ -112,24 +120,36 @@ export default function AccountStatementScreen() {
 
       {estado && (
         <>
-          <View style={styles.resumen}>
-            <Text style={styles.resumenLabel}>Total del periodo</Text>
-            <Text style={styles.resumenTotal}>{formatMoney(estado.totalAsignado)}</Text>
-            <View style={styles.resumenFila}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.resumenLabel}>Pagado</Text>
-                <Text style={[styles.resumenValor, { color: colors.green }]}>{formatMoney(estado.totalPagado)}</Text>
+          <FadeIn style={[styles.resumenWrap, glowShadow('#4B5BF0')]}>
+            <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.resumen}>
+              <View style={styles.burbuja} />
+              <Text style={styles.resumenLabel}>Total del periodo · {desde} → {hasta}</Text>
+              <Text style={styles.resumenTotal}>{formatMoney(estado.totalAsignado)}</Text>
+              <View style={{ marginTop: 14 }}>
+                <Progress
+                  value={estado.totalAsignado > 0 ? estado.totalPagado / estado.totalAsignado : 0}
+                  color="#FFFFFF"
+                  track="rgba(255,255,255,0.25)"
+                  height={6}
+                />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.resumenLabel}>Pendiente</Text>
-                <Text style={[styles.resumenValor, { color: colors.red }]}>{formatMoney(estado.totalPendiente)}</Text>
+              <View style={styles.resumenFila}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.resumenLabel}>● Pagado</Text>
+                  <Text style={styles.resumenValor}>{formatMoney(estado.totalPagado)}</Text>
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Text style={styles.resumenLabel}>○ Pendiente</Text>
+                  <Text style={styles.resumenValor}>{formatMoney(estado.totalPendiente)}</Text>
+                </View>
               </View>
-            </View>
-          </View>
+            </LinearGradient>
+          </FadeIn>
 
-          {estado.grupos.map((g) => (
+          {estado.grupos.map((g, i) => (
             <Section
               key={g.grupoId}
+              index={i + 1}
               title={g.nombreGrupo}
               footer={`Gasto total del grupo: ${formatMoney(g.totalGastosGrupo)} · Tu parte: ${formatMoney(g.totalAsignado)}`}
             >
@@ -138,6 +158,7 @@ export default function AccountStatementScreen() {
               ) : (
                 g.movimientos.map((m) => (
                   <View key={m.gastoId} style={styles.mov}>
+                    <IconTile icon={iconoDeGasto(m.concepto).icon} gradient={iconoDeGasto(m.concepto).gradient} size={36} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.movTitulo} numberOfLines={1}>{m.concepto}</Text>
                       <Text style={styles.movSub}>
@@ -154,9 +175,9 @@ export default function AccountStatementScreen() {
             </Section>
           ))}
 
-          <Pressable onPress={compartir} style={styles.compartir}>
-            <Text style={styles.compartirTexto}>Compartir estado de cuenta</Text>
-          </Pressable>
+          <View style={{ paddingHorizontal: 16 }}>
+            <Button title="↑  Compartir estado de cuenta" variant="tinted" onPress={compartir} />
+          </View>
         </>
       )}
       <View style={{ height: 40 }} />
@@ -166,16 +187,26 @@ export default function AccountStatementScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground, paddingTop: 12 },
-  check: { ...type.headline, color: colors.blue },
-  resumen: { backgroundColor: colors.card, borderRadius: 16, padding: 20, marginHorizontal: 16, marginBottom: 24, ...softShadow },
-  resumenLabel: { ...type.footnote, color: colors.secondaryLabel },
-  resumenTotal: { fontSize: 34, fontWeight: '700', color: colors.label, marginTop: 2, fontVariant: ['tabular-nums'] },
-  resumenFila: { flexDirection: 'row', marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  resumenValor: { ...type.headline, marginTop: 2, fontVariant: ['tabular-nums'] },
+  checkCirculo: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: 'rgba(60,60,67,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkActivo: { backgroundColor: colors.blue, borderColor: colors.blue },
+  check: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  resumenWrap: { marginHorizontal: 16, marginBottom: 24, borderRadius: 22 },
+  resumen: { borderRadius: 22, padding: 20, overflow: 'hidden' },
+  burbuja: { position: 'absolute', width: 170, height: 170, borderRadius: 999, top: -60, right: -40, backgroundColor: 'rgba(255,255,255,0.10)' },
+  resumenLabel: { ...type.footnote, color: 'rgba(255,255,255,0.8)', fontWeight: '600' },
+  resumenTotal: { fontSize: 40, fontWeight: '800', letterSpacing: -1, color: '#FFFFFF', marginTop: 2, fontVariant: ['tabular-nums'] },
+  resumenFila: { flexDirection: 'row', marginTop: 12 },
+  resumenValor: { ...type.headline, color: '#FFFFFF', marginTop: 2, fontVariant: ['tabular-nums'] },
   mov: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 16, gap: 12 },
   movTitulo: { ...type.body, color: colors.label },
   movSub: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
   movMonto: { ...type.headline, color: colors.label, fontVariant: ['tabular-nums'] },
-  compartir: { alignItems: 'center', paddingVertical: 12 },
-  compartirTexto: { ...type.body, color: colors.blue },
 });
