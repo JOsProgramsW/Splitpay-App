@@ -29,11 +29,13 @@ import { avisar, mensajeDeError } from '../utils/alerta';
 // v10 (arreglo): el campo ya no se enfoca solo al montar (en iPhone el teclado brincaba mientras
 // cambiaba la pantalla); se enfoca cuando la pantalla ya entró. Con el teclado abierto la franja
 // de fotos se encoge con la misma animación del teclado para que todo quepa sin encimarse.
+// v11: "Usar otra cuenta" borra la cuenta recién creada (el registro no se terminó) y cierra la sesión.
 export default function NombreScreen() {
   const { actualizarNombre, signOut } = useAuth();
   const insets = useSafeAreaInsets();
   const [nombre, setNombre] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
   const { height: alto } = useWindowDimensions();
   const [actual] = useSlideActual();
   const altoFranja = Math.max(insets.top + 120, Math.round(alto * 0.22));
@@ -63,6 +65,19 @@ export default function NombreScreen() {
       cierra.remove();
     };
   }, [altoFranja, insets.top]);
+
+  // Sin nombre el registro no se terminó: la cuenta se borra en la API y se regresa a la bienvenida.
+  // Si la API no responde, igual se cierra la sesión (la cuenta sin nombre vuelve a pedir el nombre).
+  const usarOtraCuenta = async () => {
+    Keyboard.dismiss();
+    setSaliendo(true);
+    try {
+      await apiClient.delete('/Auth/registro-incompleto');
+    } catch {
+      // nada: se cierra la sesión de todos modos
+    }
+    await signOut();
+  };
 
   const guardar = async () => {
     const limpio = nombre.trim();
@@ -120,7 +135,7 @@ export default function NombreScreen() {
             </FadeIn>
 
             <View style={{ flex: 1, minHeight: 24 }} />
-            <Pressable onPress={signOut} style={styles.salir} accessibilityRole="button">
+            <Pressable onPress={usarOtraCuenta} disabled={saliendo} style={[styles.salir, saliendo && { opacity: 0.4 }]} accessibilityRole="button">
               <Text style={styles.salirTexto}>Usar otra cuenta</Text>
             </Pressable>
           </View>

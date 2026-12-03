@@ -14,6 +14,7 @@ public interface IAuthService
     Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto);
     Task<AuthResponseDto> LoginAsync(LoginRequestDto dto);
     Task<string> ActualizarNombreAsync(int usuarioId, string nombreCompleto);
+    Task DescartarRegistroIncompletoAsync(int usuarioId);
 }
 
 public class AuthService : IAuthService
@@ -36,6 +37,29 @@ public class AuthService : IAuthService
         usuario.NombreCompleto = nombre;
         await _context.SaveChangesAsync();
         return nombre;
+    }
+
+    // NUEVO: si alguien crea su cuenta y en "¿Cómo te llamas?" elige "Usar otra cuenta",
+    // el registro no se terminó y la cuenta se borra. Solo aplica a cuentas sin nombre y sin
+    // ningún dato (grupos, gastos, cuotas o pagos periódicos), así nunca se borra una cuenta en uso.
+    public async Task DescartarRegistroIncompletoAsync(int usuarioId)
+    {
+        var usuario = await _context.Usuarios.FindAsync(usuarioId);
+        if (usuario == null) return; // ya no existe: nada que hacer
+
+        if (!string.IsNullOrWhiteSpace(usuario.NombreCompleto))
+            throw new Exception("La cuenta ya está completa; no se borra.");
+
+        var tieneDatos =
+            await _context.UsuarioGrupos.AnyAsync(m => m.UsuarioId == usuarioId) ||
+            await _context.GastosComunes.AnyAsync(g => g.CreadoPorId == usuarioId) ||
+            await _context.CuotasIndividuales.AnyAsync(c => c.UsuarioId == usuarioId) ||
+            await _context.GastosRecurrentes.AnyAsync(r => r.CreadoPorId == usuarioId);
+        if (tieneDatos)
+            throw new Exception("La cuenta ya tiene datos; no se borra.");
+
+        _context.Usuarios.Remove(usuario);
+        await _context.SaveChangesAsync();
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto)

@@ -48,6 +48,23 @@ public class AuthController : ControllerBase
         }
     }
 
+    // NUEVO: "Usar otra cuenta" en "¿Cómo te llamas?": borra la cuenta que quedó sin terminar
+    [Authorize]
+    [HttpDelete("registro-incompleto")]
+    public async Task<IActionResult> DescartarRegistroIncompleto()
+    {
+        try
+        {
+            var claim = User.FindFirst(ClaimTypes.NameIdentifier) ?? User.FindFirst("sub");
+            await _authService.DescartarRegistroIncompletoAsync(int.Parse(claim!.Value));
+            return Ok(new { exito = true });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+    }
+
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequestDto dto)
     {
