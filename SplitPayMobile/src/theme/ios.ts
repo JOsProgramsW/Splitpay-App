@@ -1,6 +1,6 @@
-// Tema visual tipo iOS (Human Interface Guidelines de Apple), versión 2 "con vida":
-// colores de sistema más saturados, degradados, bordes definidos, sombras con color
-// y curvas de animación propias.
+// Tema visual tipo iOS (Human Interface Guidelines de Apple), versión 2:
+// colores de sistema sólidos, bordes definidos, sombras neutras y curvas de animación propias.
+// Sin degradados llamativos: solo un brillo natural muy tenue en iconos y botones.
 import { Easing, Platform } from 'react-native';
 
 export const colors = {
@@ -33,19 +33,21 @@ export const colors = {
   border: 'rgba(60,60,67,0.14)',
 };
 
-// Degradados (de arriba-izquierda a abajo-derecha)
-export const gradients = {
-  primary: ['#2F8CFF', '#5B5BF0'] as const,  // azul → índigo (tarjeta principal, botones)
-  blue: ['#3D9BFF', '#0066E0'] as const,
-  green: ['#3DDC6B', '#1FB257'] as const,
-  orange: ['#FFB340', '#FF7A00'] as const,
-  red: ['#FF6B6B', '#FF2D55'] as const,
-  indigo: ['#7A78FF', '#4B48D6'] as const,
-  purple: ['#C77DFF', '#8E3BD9'] as const,
-  teal: ['#4FD8E6', '#1E9EB8'] as const,
-  gray: ['#B5B5BB', '#8E8E93'] as const,
+// Colores de relleno para iconos y avatares (colores de sistema, sólidos)
+export const tints = {
+  blue: colors.blue,
+  green: colors.green,
+  orange: colors.orange,
+  red: colors.red,
+  indigo: colors.indigo,
+  purple: colors.purple,
+  teal: colors.teal,
+  gray: colors.gray,
 };
-export type GradientName = keyof typeof gradients;
+export type TintName = keyof typeof tints;
+
+// Brillo natural: luz blanca muy tenue arriba que se desvanece (como los iconos de iOS).
+export const sheen = ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0)'] as const;
 
 export const radius = {
   card: 16,
@@ -73,19 +75,18 @@ export const type = {
   caption: { fontSize: 12, fontWeight: '500' as const },
 };
 
-// Sombras: suave para tarjetas y "con color" para elementos destacados
+// Sombras neutras: suave para tarjetas y un poco más marcada para elementos elevados
 export const softShadow = Platform.select({
   ios: { shadowColor: '#1C1C3C', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   web: { boxShadow: '0 4px 14px rgba(28,28,60,0.07)' } as object,
   default: { elevation: 2 },
 });
 
-export const glowShadow = (color: string) =>
-  Platform.select({
-    ios: { shadowColor: color, shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
-    web: { boxShadow: `0 10px 24px ${color}55` } as object,
-    default: { elevation: 6 },
-  });
+export const raisedShadow = Platform.select({
+  ios: { shadowColor: '#000000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  web: { boxShadow: '0 4px 12px rgba(0,0,0,0.12)' } as object,
+  default: { elevation: 4 },
+});
 
 // Curvas y tiempos de animación (rápidos: la UI responde de inmediato)
 export const motion = {
@@ -109,8 +110,8 @@ export const iniciales = (nombre?: string) =>
     .join('');
 
 // Color estable por texto (para avatares de grupos)
-export const gradientePorTexto = (texto: string): GradientName => {
-  const lista: GradientName[] = ['blue', 'indigo', 'purple', 'teal', 'orange', 'green', 'red'];
+export const tintePorTexto = (texto: string): TintName => {
+  const lista: TintName[] = ['blue', 'indigo', 'purple', 'teal', 'orange', 'green', 'red'];
   let suma = 0;
   // hash sencillo (multiplicar por 31) para que nombres parecidos no repitan color
   for (const ch of texto) suma = (suma * 31 + ch.charCodeAt(0)) % 100003;

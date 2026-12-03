@@ -46,7 +46,7 @@ export default function ExpensesListScreen() {
         <ActivityIndicator style={{ marginTop: 40 }} />
       ) : gastos.length === 0 ? (
         <FadeIn style={styles.vacioBox}>
-          <IconTile icon={filtro === 'Pendientes' ? '✓' : '🧾'} gradient={filtro === 'Pendientes' ? 'green' : 'teal'} size={64} />
+          <IconTile icon={filtro === 'Pendientes' ? 'checkmark' : 'receipt'} tint={filtro === 'Pendientes' ? 'green' : 'gray'} size={60} />
           <Text style={styles.vacioTitulo}>{filtro === 'Pendientes' ? 'Todo liquidado' : 'Sin gastos todavía'}</Text>
           <Text style={styles.vacio}>
             {filtro === 'Pendientes' ? 'No tienes cuotas pendientes en este grupo.' : 'Cuando se registre un gasto aparecerá aquí.'}

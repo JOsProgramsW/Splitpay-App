@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { recurrenteService } from '../services/recurrenteService';
 import { GastoRecurrente } from '../types/recurrentes';
 import { Section, Row, IconTile, Chip, Pressy, FadeIn, Button } from '../components/IOS';
-import { colors, type, formatMoney, glowShadow } from '../theme/ios';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, type, formatMoney, raisedShadow } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
 
 // Pagos periódicos: lista de gastos que se repiten. El admin puede pausarlos (switch),
@@ -21,8 +22,8 @@ export default function RecurringPaymentsScreen() {
     navigation.setOptions({
       headerRight: esAdmin
         ? () => (
-            <Pressy onPress={() => navigation.navigate('CreateRecurring')} style={[styles.headerBtn, glowShadow(colors.blue)]}>
-              <Text style={styles.headerBtnText}>+</Text>
+            <Pressy accessibilityLabel="Nuevo pago periódico" onPress={() => navigation.navigate('CreateRecurring')} style={[styles.headerBtn, raisedShadow]}>
+              <Ionicons name="add" size={22} color="#FFFFFF" />
             </Pressy>
           )
         : undefined,
@@ -86,7 +87,7 @@ export default function RecurringPaymentsScreen() {
     >
       {lista.length === 0 && !cargando ? (
         <FadeIn style={styles.vacio}>
-          <IconTile icon="↻" gradient="orange" size={72} />
+          <IconTile icon="repeat" tint="orange" size={60} />
           <Text style={styles.vacioTitulo}>Sin pagos periódicos</Text>
           <Text style={styles.vacioTexto}>Programa la renta, el internet o la luz una sola vez y SplitPay los divide cada periodo.</Text>
           {esAdmin ? (
@@ -113,11 +114,11 @@ export default function RecurringPaymentsScreen() {
             }
           >
             {lista.map((r) => {
-              const { icon, gradient } = iconoDeGasto(r.concepto);
+              const { icon, tint } = iconoDeGasto(r.concepto);
               return (
                 <Row
                   key={r.recurrenteId}
-                  left={<View style={{ opacity: r.activo ? 1 : 0.4 }}><IconTile icon={icon} gradient={gradient} size={40} /></View>}
+                  left={<View style={{ opacity: r.activo ? 1 : 0.4 }}><IconTile icon={icon} tint={tint} size={34} /></View>}
                   title={r.concepto}
                   subtitle={r.activo ? `${formatMoney(r.montoTotal)} · próximo ${fecha(r.proximaFecha)}` : `${formatMoney(r.montoTotal)} · en pausa`}
                   onLongPress={() => eliminar(r)}
@@ -131,6 +132,7 @@ export default function RecurringPaymentsScreen() {
                         onValueChange={(v) => alternar(r, v)}
                         trackColor={{ true: colors.green, false: colors.fill }}
                         thumbColor="#FFFFFF"
+                        {...({ activeThumbColor: '#FFFFFF' } as object)}
                       />
                     </View>
                   }
@@ -147,7 +149,6 @@ export default function RecurringPaymentsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground, paddingTop: 8 },
   headerBtn: { marginRight: Platform.OS === 'web' ? 16 : 0, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
-  headerBtnText: { color: '#FFFFFF', fontSize: 22, fontWeight: '600', marginTop: -2 },
   resumen: { marginHorizontal: 20, marginBottom: 18 },
   resumenLabel: { ...type.subhead, color: colors.secondaryLabel, fontWeight: '500' },
   resumenMonto: { fontSize: 36, fontWeight: '800', letterSpacing: -1, color: colors.label, fontVariant: ['tabular-nums'] },

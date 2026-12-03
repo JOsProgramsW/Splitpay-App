@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert, Share } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
@@ -10,7 +10,7 @@ import { EstadoCuenta } from '../types/estadoCuenta';
 import { Section, Row, Field, Button, Segmented, FadeIn, Avatar, IconTile, Progress } from '../components/IOS';
 import { iconoDeGasto } from '../utils/iconos';
 import { StatusBadge } from '../components/StatusBadge';
-import { colors, gradients, type, formatMoney, glowShadow } from '../theme/ios';
+import { colors, type, formatMoney, softShadow } from '../theme/ios';
 import { esFechaValida, rangoEsteMes, rangoMesPasado, rangoUltimos3Meses } from '../utils/fechas';
 
 type Rango = 'Mes' | 'Anterior' | 'Trimestre' | 'Otro';
@@ -107,7 +107,7 @@ export default function AccountStatementScreen() {
             onPress={() => alternarGrupo(g.grupoId)}
             right={
               <View style={[styles.checkCirculo, seleccionados.includes(g.grupoId) && styles.checkActivo]}>
-                {seleccionados.includes(g.grupoId) ? <Text style={styles.check}>✓</Text> : null}
+                {seleccionados.includes(g.grupoId) ? <Ionicons name="checkmark" size={15} color="#FFFFFF" /> : null}
               </View>
             }
           />
@@ -120,30 +120,33 @@ export default function AccountStatementScreen() {
 
       {estado && (
         <>
-          <FadeIn style={[styles.resumenWrap, glowShadow('#4B5BF0')]}>
-            <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.resumen}>
-              <View style={styles.burbuja} />
-              <Text style={styles.resumenLabel}>Total del periodo · {desde} → {hasta}</Text>
+          <FadeIn style={styles.resumen}>
+              <Text style={styles.resumenLabel}>Total del periodo · {desde} a {hasta}</Text>
               <Text style={styles.resumenTotal}>{formatMoney(estado.totalAsignado)}</Text>
               <View style={{ marginTop: 14 }}>
                 <Progress
                   value={estado.totalAsignado > 0 ? estado.totalPagado / estado.totalAsignado : 0}
-                  color="#FFFFFF"
-                  track="rgba(255,255,255,0.25)"
+                  color={colors.green}
+                  track={colors.fill}
                   height={6}
                 />
               </View>
               <View style={styles.resumenFila}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.resumenLabel}>● Pagado</Text>
-                  <Text style={styles.resumenValor}>{formatMoney(estado.totalPagado)}</Text>
+                  <View style={styles.leyenda}>
+                    <View style={[styles.punto, { backgroundColor: colors.green }]} />
+                    <Text style={styles.resumenLabel}>Pagado</Text>
+                  </View>
+                  <Text style={[styles.resumenValor, { color: colors.green }]}>{formatMoney(estado.totalPagado)}</Text>
                 </View>
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Text style={styles.resumenLabel}>○ Pendiente</Text>
-                  <Text style={styles.resumenValor}>{formatMoney(estado.totalPendiente)}</Text>
+                  <View style={styles.leyenda}>
+                    <View style={[styles.punto, { backgroundColor: colors.fill }]} />
+                    <Text style={styles.resumenLabel}>Pendiente</Text>
+                  </View>
+                  <Text style={[styles.resumenValor, { color: colors.red }]}>{formatMoney(estado.totalPendiente)}</Text>
                 </View>
               </View>
-            </LinearGradient>
           </FadeIn>
 
           {estado.grupos.map((g, i) => (
@@ -158,7 +161,7 @@ export default function AccountStatementScreen() {
               ) : (
                 g.movimientos.map((m) => (
                   <View key={m.gastoId} style={styles.mov}>
-                    <IconTile icon={iconoDeGasto(m.concepto).icon} gradient={iconoDeGasto(m.concepto).gradient} size={36} />
+                    <IconTile {...iconoDeGasto(m.concepto)} size={32} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.movTitulo} numberOfLines={1}>{m.concepto}</Text>
                       <Text style={styles.movSub}>
@@ -176,7 +179,7 @@ export default function AccountStatementScreen() {
           ))}
 
           <View style={{ paddingHorizontal: 16 }}>
-            <Button title="↑  Compartir estado de cuenta" variant="tinted" onPress={compartir} />
+            <Button title="Compartir estado de cuenta" variant="tinted" onPress={compartir} />
           </View>
         </>
       )}
@@ -197,14 +200,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkActivo: { backgroundColor: colors.blue, borderColor: colors.blue },
-  check: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
-  resumenWrap: { marginHorizontal: 16, marginBottom: 24, borderRadius: 22 },
-  resumen: { borderRadius: 22, padding: 20, overflow: 'hidden' },
-  burbuja: { position: 'absolute', width: 170, height: 170, borderRadius: 999, top: -60, right: -40, backgroundColor: 'rgba(255,255,255,0.10)' },
-  resumenLabel: { ...type.footnote, color: 'rgba(255,255,255,0.8)', fontWeight: '600' },
-  resumenTotal: { fontSize: 40, fontWeight: '800', letterSpacing: -1, color: '#FFFFFF', marginTop: 2, fontVariant: ['tabular-nums'] },
+  resumen: {
+    marginHorizontal: 16,
+    marginBottom: 24,
+    padding: 20,
+    borderRadius: 18,
+    backgroundColor: colors.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    ...softShadow,
+  },
+  resumenLabel: { ...type.footnote, color: colors.secondaryLabel, fontWeight: '600' },
+  resumenTotal: { fontSize: 38, fontWeight: '800', letterSpacing: -1, color: colors.label, marginTop: 2, fontVariant: ['tabular-nums'] },
   resumenFila: { flexDirection: 'row', marginTop: 12 },
-  resumenValor: { ...type.headline, color: '#FFFFFF', marginTop: 2, fontVariant: ['tabular-nums'] },
+  leyenda: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  punto: { width: 8, height: 8, borderRadius: 4 },
+  resumenValor: { ...type.headline, marginTop: 2, fontVariant: ['tabular-nums'] },
   mov: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 16, gap: 12 },
   movTitulo: { ...type.body, color: colors.label },
   movSub: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },

@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { Section, Field, Button, Segmented, FadeIn } from '../components/IOS';
-import { colors, gradients, type, glowShadow } from '../theme/ios';
+import { colors, sheen, type, raisedShadow } from '../theme/ios';
 
-// CAMBIO (iOS v2): fondo con degradado, logo con sombra y formulario en una hoja blanca.
+// CAMBIO (iOS v2): fondo gris agrupado de iOS, icono de app sólido con sombra y formulario en secciones.
 // La lógica de login/registro no cambió.
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -49,25 +49,25 @@ export default function LoginScreen() {
   };
 
   return (
-    <LinearGradient colors={['#2F8CFF', '#5B5BF0', '#8E3BD9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
-      <StatusBar style="light" />
-      <View style={[styles.burbuja, { width: 260, height: 260, top: -80, right: -90 }]} />
-      <View style={[styles.burbuja, { width: 160, height: 160, top: 180, left: -70 }]} />
-
+    <View style={styles.fondo}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 40 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 28 }]}
+          keyboardShouldPersistTaps="handled"
+        >
           <FadeIn style={styles.marca}>
-            <View style={[styles.logoBox, glowShadow('#1B1B6B')]}>
-              <Text style={styles.logoIcon}>÷</Text>
+            {/* Icono de la app: azul sólido con brillo natural, como un ícono de iOS */}
+            <View style={[styles.logoBox, raisedShadow]}>
+              <View style={styles.logoInner}>
+                <LinearGradient colors={sheen} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                <Ionicons name="pie-chart" size={40} color="#FFFFFF" />
+              </View>
             </View>
             <Text style={styles.logo}>SplitPay</Text>
             <Text style={styles.subtitle}>Gastos compartidos, sin complicaciones</Text>
           </FadeIn>
 
-          <FadeIn index={2} style={[styles.hoja, { paddingBottom: insets.bottom + 28 }]}>
-            <View style={styles.agarradera} />
-            <Text style={styles.hojaTitulo}>{isRegister ? 'Crea tu cuenta' : 'Bienvenido de vuelta'}</Text>
-
+          <FadeIn index={2}>
             <View style={styles.segmentedBox}>
               <Segmented
                 options={['Entrar', 'Registro'] as const}
@@ -127,35 +127,26 @@ export default function LoginScreen() {
           </FadeIn>
         </ScrollView>
       </KeyboardAvoidingView>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 1, justifyContent: 'flex-end' },
-  burbuja: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)' },
-  marca: { alignItems: 'center', marginBottom: 32 },
-  logoBox: {
+  fondo: { flex: 1, backgroundColor: colors.groupedBackground },
+  scroll: { flexGrow: 1, paddingHorizontal: 16 },
+  marca: { alignItems: 'center', marginBottom: 36 },
+  logoBox: { borderRadius: 22, marginBottom: 18 },
+  logoInner: {
     width: 84,
     height: 84,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.blue,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    overflow: 'hidden',
   },
-  logoIcon: { fontSize: 50, color: gradients.primary[1], fontWeight: '800', marginTop: -4 },
-  logo: { ...type.largeTitle, fontSize: 38, color: '#FFFFFF' },
-  subtitle: { ...type.subhead, color: 'rgba(255,255,255,0.85)', marginTop: 4, fontWeight: '500' },
-  hoja: {
-    backgroundColor: colors.groupedBackground,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    paddingTop: 10,
-    paddingHorizontal: 16,
-  },
-  agarradera: { width: 38, height: 5, borderRadius: 3, backgroundColor: 'rgba(60,60,67,0.25)', alignSelf: 'center', marginBottom: 16 },
-  hojaTitulo: { ...type.title2, color: colors.label, marginLeft: 4, marginBottom: 14 },
-  segmentedBox: { marginBottom: 22 },
+  logo: { ...type.largeTitle, color: colors.label },
+  subtitle: { ...type.subhead, color: colors.secondaryLabel, marginTop: 4 },
+  segmentedBox: { marginBottom: 24 },
   seccion: { marginHorizontal: 0, marginBottom: 20 },
 });

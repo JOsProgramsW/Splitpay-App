@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { MiGrupo } from '../types/grupos';
 import { Section, Row, Field, Button, Avatar, Chip } from '../components/IOS';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, formatMoney } from '../theme/ios';
 
 // Multigrupo: ver todos mis grupos, cambiar el grupo activo, crear uno nuevo o unirme con código.
@@ -91,7 +92,7 @@ export default function GroupsScreen() {
                   <Avatar nombre={g.nombreGrupo} size={40} />
                   {activo ? (
                     <View style={styles.check}>
-                      <Text style={styles.checkText}>✓</Text>
+                      <Ionicons name="checkmark" size={11} color="#FFFFFF" />
                     </View>
                   ) : null}
                 </View>
@@ -147,6 +148,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
   btn: { paddingHorizontal: 16, marginTop: -14, marginBottom: 30 },
 });

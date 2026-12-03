@@ -15,12 +15,12 @@ export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
   const progreso = gasto.totalCuotas > 0 ? gasto.cuotasPagadas / gasto.totalCuotas : 0;
   const completo = gasto.totalCuotas > 0 && gasto.cuotasPagadas === gasto.totalCuotas;
   const esPeriodico = (gasto.descripcion ?? '').startsWith('Pago periódico');
-  const { icon, gradient } = iconoDeGasto(gasto.concepto);
+  const { icon, tint } = iconoDeGasto(gasto.concepto);
   const fecha = new Date(gasto.fechaGasto).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
     <View style={styles.row}>
-      <IconTile icon={icon} gradient={gradient} size={42} />
+      <IconTile icon={icon} tint={tint} size={36} />
       <View style={{ flex: 1, gap: 6 }}>
         <View style={styles.top}>
           <Text style={styles.concepto} numberOfLines={1}>
@@ -30,7 +30,7 @@ export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
         </View>
         <View style={styles.meta}>
           <Text style={styles.fecha}>{fecha}</Text>
-          {esPeriodico ? <Chip text="↻ Periódico" color={colors.orange} /> : null}
+          {esPeriodico ? <Chip icon="repeat" text="Periódico" color={colors.orange} /> : null}
           <View style={{ flex: 1 }} />
           <Chip
             text={completo ? 'Liquidado' : `${gasto.cuotasPagadas}/${gasto.totalCuotas} pagado`}

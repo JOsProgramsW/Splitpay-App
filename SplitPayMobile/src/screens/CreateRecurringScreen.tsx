@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { recurrenteService } from '../services/recurrenteService';
 import { Frecuencia } from '../types/recurrentes';
+import { Ionicons } from '@expo/vector-icons';
 import { Section, Field, Button, Segmented, IconTile } from '../components/IOS';
 import { iconoDeGasto } from '../utils/iconos';
 import { colors, type } from '../theme/ios';
@@ -45,9 +46,12 @@ export default function CreateRecurringScreen() {
     <ScrollView style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
       {/* CAMBIO (iOS v2): vista previa con icono según el concepto */}
       <View style={styles.cabecera}>
-        <IconTile icon={iconoDeGasto(concepto).icon} gradient={iconoDeGasto(concepto).gradient} size={64} />
+        <IconTile {...iconoDeGasto(concepto)} size={60} />
         <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim() || 'Nuevo pago periódico'}</Text>
-        <Text style={styles.cabeceraSub}>↻ Cada {frecuencia === 'Semanal' ? 'semana' : frecuencia === 'Quincenal' ? 'quincena' : 'mes'}</Text>
+        <View style={styles.cabeceraFila}>
+          <Ionicons name="repeat" size={15} color={colors.orange} />
+          <Text style={styles.cabeceraSub}>Cada {frecuencia === 'Semanal' ? 'semana' : frecuencia === 'Quincenal' ? 'quincena' : 'mes'}</Text>
+        </View>
       </View>
 
       <Section title="Pago">
@@ -82,5 +86,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   cabecera: { alignItems: 'center', marginBottom: 22, gap: 8 },
   cabeceraTitulo: { ...type.title2, color: colors.label, paddingHorizontal: 30 },
+  cabeceraFila: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cabeceraSub: { ...type.subhead, color: colors.orange, fontWeight: '600' },
 });

@@ -4,11 +4,11 @@
 //
 // - Pressy:     envoltorio que encoge al presionar (feedback inmediato)
 // - FadeIn:     entrada con desvanecido + desplazamiento de 10 px (escalonable con "index")
-// - IconTile:   cuadrito de icono con degradado (como en Ajustes de iOS)
-// - Avatar:     círculo con iniciales y degradado
+// - IconTile:   cuadrito de color sólido con icono de sistema (como en Ajustes de iOS)
+// - Avatar:     círculo con iniciales
 // - Section:    lista "inset grouped" (encabezado + tarjeta con borde)
 // - Row:        celda de lista
-// - Button:     botón con degradado y sombra de color
+// - Button:     botón sólido con brillo tenue y sombra neutra
 // - Segmented:  control segmentado con indicador que se desliza
 // - Field:      campo de texto dentro de una celda
 // - Chip:       etiqueta de color
@@ -30,8 +30,15 @@ import {
   LayoutChangeEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { colors, gradients, GradientName, radius, spacing, type, motion, glowShadow, softShadow, iniciales, gradientePorTexto } from '../theme/ios';
+import { colors, tints, TintName, sheen, radius, spacing, type, motion, raisedShadow, softShadow, iniciales, tintePorTexto } from '../theme/ios';
+
+/** Nombre de un icono de sistema (Ionicons, estilo iOS). */
+export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/** Capa de brillo natural (blanco tenue arriba → transparente). */
+const Brillo = () => <LinearGradient colors={sheen} style={StyleSheet.absoluteFill} pointerEvents="none" />;
 
 // ---------- utilidades ----------
 
@@ -60,7 +67,8 @@ export const Pressy: React.FC<{
   children: React.ReactNode;
   escala?: number;
   haptic?: boolean;
-}> = ({ onPress, onLongPress, disabled, style, children, escala = 0.97, haptic = true }) => {
+  accessibilityLabel?: string;
+}> = ({ onPress, onLongPress, disabled, style, children, escala = 0.97, haptic = true, accessibilityLabel }) => {
   const s = useRef(new Animated.Value(1)).current;
   const animar = (a: number, d: number) =>
     Animated.timing(s, { toValue: a, duration: d, easing: motion.easeOut, useNativeDriver: motion.native }).start();
@@ -73,6 +81,8 @@ export const Pressy: React.FC<{
       }}
       onLongPress={onLongPress}
       disabled={disabled || (!onPress && !onLongPress)}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPressIn={() => animar(escala, motion.pressIn)}
       onPressOut={() => animar(1, motion.pressOut)}
     >
@@ -105,34 +115,23 @@ export const FadeIn: React.FC<{ index?: number; style?: StyleProp<ViewStyle>; ch
 
 // ---------- IconTile / Avatar / Chip ----------
 
-export const IconTile: React.FC<{ icon: string; gradient?: GradientName; size?: number }> = ({
-  icon,
-  gradient = 'blue',
-  size = 30,
-}) => (
-  <LinearGradient
-    colors={gradients[gradient]}
-    start={{ x: 0, y: 0 }}
-    end={{ x: 1, y: 1 }}
-    style={[styles.tile, { width: size, height: size, borderRadius: size * 0.27 }]}
-  >
-    <Text style={{ fontSize: size * 0.52, color: '#FFFFFF', fontWeight: '700' }}>{icon}</Text>
-  </LinearGradient>
+export const IconTile: React.FC<{ icon: IconName; tint?: TintName; size?: number }> = ({ icon, tint = 'blue', size = 30 }) => (
+  <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.27, backgroundColor: tints[tint] }]}>
+    <Brillo />
+    <Ionicons name={icon} size={size * 0.56} color="#FFFFFF" />
+  </View>
 );
 
-export const Avatar: React.FC<{ nombre: string; size?: number; gradient?: GradientName }> = ({ nombre, size = 40, gradient }) => (
-  <LinearGradient
-    colors={gradients[gradient ?? gradientePorTexto(nombre)]}
-    start={{ x: 0, y: 0 }}
-    end={{ x: 1, y: 1 }}
-    style={[styles.tile, { width: size, height: size, borderRadius: size / 2 }]}
-  >
+export const Avatar: React.FC<{ nombre: string; size?: number; tint?: TintName }> = ({ nombre, size = 40, tint }) => (
+  <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: tints[tint ?? tintePorTexto(nombre)] }]}>
+    <Brillo />
     <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38, letterSpacing: -0.3 }}>{iniciales(nombre)}</Text>
-  </LinearGradient>
+  </View>
 );
 
-export const Chip: React.FC<{ text: string; color?: string; solid?: boolean }> = ({ text, color = colors.blue, solid }) => (
+export const Chip: React.FC<{ text: string; color?: string; solid?: boolean; icon?: IconName }> = ({ text, color = colors.blue, solid, icon }) => (
   <View style={[styles.chip, { backgroundColor: solid ? color : color + '1F' }]}>
+    {icon ? <Ionicons name={icon} size={11} color={solid ? '#FFFFFF' : color} /> : null}
     <Text style={[styles.chipText, { color: solid ? '#FFFFFF' : color }]}>{text}</Text>
   </View>
 );
@@ -191,15 +190,15 @@ export const Row: React.FC<{
   subtitle?: string;
   value?: string;
   valueColor?: string;
-  icon?: string;
-  gradient?: GradientName;
+  icon?: IconName;
+  tint?: TintName;
   left?: React.ReactNode;
   onPress?: () => void;
   onLongPress?: () => void;
   chevron?: boolean;
   right?: React.ReactNode;
   destructive?: boolean;
-}> = ({ title, subtitle, value, valueColor, icon, gradient, left, onPress, onLongPress, chevron, right, destructive }) => (
+}> = ({ title, subtitle, value, valueColor, icon, tint, left, onPress, onLongPress, chevron, right, destructive }) => (
   <Pressable
     onPress={() => {
       if (onPress) {
@@ -211,7 +210,7 @@ export const Row: React.FC<{
     disabled={!onPress && !onLongPress}
     style={({ pressed }) => [styles.row, pressed && (onPress || onLongPress) ? { backgroundColor: colors.pressed } : null]}
   >
-    {left ?? (icon ? <IconTile icon={icon} gradient={gradient} /> : null)}
+    {left ?? (icon ? <IconTile icon={icon} tint={tint} /> : null)}
     <View style={{ flex: 1 }}>
       <Text style={[styles.rowTitle, destructive && { color: colors.red, fontWeight: '500' }]} numberOfLines={1}>
         {title}
@@ -224,7 +223,7 @@ export const Row: React.FC<{
     </View>
     {value ? <Text style={[styles.rowValue, valueColor ? { color: valueColor, fontWeight: '600' } : null]}>{value}</Text> : null}
     {right}
-    {chevron ?? !!onPress ? <Text style={styles.chevron}>›</Text> : null}
+    {chevron ?? !!onPress ? <Ionicons name="chevron-forward" size={17} color={colors.tertiaryLabel} /> : null}
   </Pressable>
 );
 
@@ -234,21 +233,21 @@ export const Button: React.FC<{
   title: string;
   onPress: () => void;
   variant?: 'filled' | 'tinted' | 'plain' | 'destructive';
-  gradient?: GradientName;
+  color?: string;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
-}> = ({ title, onPress, variant = 'filled', gradient = 'primary' as GradientName, loading, disabled, style }) => {
+}> = ({ title, onPress, variant = 'filled', color = colors.blue, loading, disabled, style }) => {
   const fg = variant === 'filled' ? '#FFFFFF' : variant === 'destructive' ? colors.red : colors.blue;
   const contenido = loading ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>;
 
   if (variant === 'filled') {
-    const g = gradients[(gradient in gradients ? gradient : 'primary') as GradientName] ?? gradients.primary;
     return (
-      <Pressy onPress={onPress} disabled={disabled || loading} style={[glowShadow(g[1]), { borderRadius: radius.button, opacity: disabled ? 0.5 : 1 }, style]}>
-        <LinearGradient colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.button}>
+      <Pressy onPress={onPress} disabled={disabled || loading} style={[raisedShadow, { borderRadius: radius.button, opacity: disabled ? 0.5 : 1 }, style]}>
+        <View style={[styles.button, { backgroundColor: color, overflow: 'hidden' }]}>
+          <Brillo />
           {contenido}
-        </LinearGradient>
+        </View>
       </Pressy>
     );
   }
@@ -351,8 +350,8 @@ export const Field: React.FC<TextInputProps & { label: string }> = ({ label, sty
 // ---------- estilos ----------
 
 const styles = StyleSheet.create({
-  tile: { alignItems: 'center', justifyContent: 'center' },
-  chip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  tile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start' },
   chipText: { fontSize: 12, fontWeight: '700', letterSpacing: -0.1 },
 
   section: { marginHorizontal: spacing.screen, marginBottom: 26 },
@@ -372,7 +371,6 @@ const styles = StyleSheet.create({
   rowTitle: { ...type.body, color: colors.label },
   rowSubtitle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
   rowValue: { ...type.body, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] },
-  chevron: { fontSize: 24, color: colors.tertiaryLabel, marginLeft: 2, marginTop: -3, fontWeight: '300' },
 
   button: { height: 52, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   buttonText: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },

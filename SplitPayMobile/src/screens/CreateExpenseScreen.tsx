@@ -51,7 +51,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
     <ScrollView style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
       {/* CAMBIO (iOS v2): vista previa con icono según el concepto */}
       <View style={styles.cabecera}>
-        <IconTile icon={iconoDeGasto(concepto).icon} gradient={iconoDeGasto(concepto).gradient} size={64} />
+        <IconTile {...iconoDeGasto(concepto)} size={60} />
         <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim() || 'Nuevo gasto'}</Text>
       </View>
 
@@ -87,6 +87,6 @@ const styles = StyleSheet.create({
   preview: { alignItems: 'center', paddingVertical: 18 },
   previewMonto: { fontSize: 38, fontWeight: '800', letterSpacing: -1, color: colors.blue, fontVariant: ['tabular-nums'] },
   personas: { flexDirection: 'row', marginTop: 12 },
-  persona: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.indigo, borderWidth: 2, borderColor: '#FFFFFF' },
+  persona: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.fill, borderWidth: 2, borderColor: '#FFFFFF' },
   previewDetalle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
 });

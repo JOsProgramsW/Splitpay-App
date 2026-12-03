@@ -3,15 +3,16 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, Alert } from 'react
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { gastoService } from '../services/gastoService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress } from '../components/IOS';
-import { colors, gradients, GradientName, type, formatMoney, glowShadow, softShadow } from '../theme/ios';
+import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName } from '../components/IOS';
+import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
 
-// CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal con degradado,
-// accesos rápidos en cuadrícula y entradas animadas.
+// CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
+// accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
 export default function HomeScreen() {
   const { user, grupoActivo, esAdmin, signOut } = useAuth();
   const navigation = useNavigation<any>();
@@ -54,18 +55,18 @@ export default function HomeScreen() {
   const deuda = resumen?.deudaPendienteIndividual ?? 0;
   const hoy = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const acciones: { icon: string; gradient: GradientName; titulo: string; sub: string; ir: () => void; soloAdmin?: boolean }[] = [
-    { icon: '≡', gradient: 'blue', titulo: 'Gastos', sub: `${totalGastos} registrados`, ir: () => navigation.navigate('ExpensesList') },
+  const acciones: { icon: IconName; tint: TintName; titulo: string; sub: string; ir: () => void; soloAdmin?: boolean }[] = [
+    { icon: 'list', tint: 'blue', titulo: 'Gastos', sub: `${totalGastos} registrados`, ir: () => navigation.navigate('ExpensesList') },
     {
-      icon: '+',
-      gradient: 'green',
+      icon: 'add',
+      tint: 'green',
       titulo: 'Nuevo gasto',
       sub: 'Dividir en partes',
       ir: () => navigation.navigate('CreateExpense', { totalMiembros: resumen?.totalMiembros ?? 1 }),
       soloAdmin: true,
     },
-    { icon: '↻', gradient: 'orange', titulo: 'Periódicos', sub: 'Renta, luz, internet', ir: () => navigation.navigate('Recurring') },
-    { icon: '▤', gradient: 'teal', titulo: 'Estado de cuenta', sub: 'Por fechas y grupos', ir: () => navigation.navigate('Statement') },
+    { icon: 'repeat', tint: 'orange', titulo: 'Periódicos', sub: 'Renta, luz, internet', ir: () => navigation.navigate('Recurring') },
+    { icon: 'document-text', tint: 'teal', titulo: 'Estado de cuenta', sub: 'Por fechas y grupos', ir: () => navigation.navigate('Statement') },
   ];
   const visibles = acciones.filter((a) => !a.soloAdmin || esAdmin);
 
@@ -82,33 +83,40 @@ export default function HomeScreen() {
           <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
         </View>
         <Pressy onPress={confirmarCerrarSesion}>
-          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} gradient="primary" />
+          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
         </Pressy>
       </FadeIn>
 
       {/* Tarjeta principal */}
       <FadeIn index={1}>
-        <Pressy onPress={() => navigation.navigate('Groups')} escala={0.98} style={[styles.heroWrap, glowShadow('#4B5BF0')]}>
-          <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-            {/* círculos decorativos */}
-            <View style={[styles.burbuja, { width: 180, height: 180, top: -60, right: -50 }]} />
-            <View style={[styles.burbuja, { width: 110, height: 110, bottom: -40, left: -30 }]} />
+        <Pressy onPress={() => navigation.navigate('Groups')} escala={0.98} style={[styles.heroWrap, raisedShadow]}>
+          <View style={styles.hero}>
+            {/* brillo natural muy tenue en la parte superior */}
+            <LinearGradient colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
 
             <View style={styles.heroTop}>
               <View style={styles.grupoPill}>
+                <Ionicons name="people" size={14} color="#FFFFFF" />
                 <Text style={styles.grupoPillText} numberOfLines={1}>
-                  👥 {grupoActivo?.nombreGrupo ?? 'Sin grupo'}
+                  {grupoActivo?.nombreGrupo ?? 'Sin grupo'}
                 </Text>
-                <Text style={styles.grupoPillCambiar}>⌄</Text>
+                <Ionicons name="chevron-down" size={13} color="rgba(255,255,255,0.7)" />
               </View>
               <Text style={styles.heroRol}>{grupoActivo?.rol}</Text>
             </View>
 
             <Text style={styles.heroLabel}>Tu deuda pendiente</Text>
             <Text style={styles.heroMonto}>{formatMoney(deuda)}</Text>
-            <Text style={styles.heroSub}>
-              {deuda === 0 ? '✓ Estás al corriente' : `Código ${grupoActivo?.codigoInvitacion} · ${resumen?.totalMiembros ?? 0} miembros`}
-            </Text>
+            {deuda === 0 ? (
+              <View style={styles.alCorriente}>
+                <Ionicons name="checkmark-circle" size={16} color={colors.green} />
+                <Text style={[styles.heroSub, { color: colors.green, marginTop: 0 }]}>Estás al corriente</Text>
+              </View>
+            ) : (
+              <Text style={styles.heroSub}>
+                Código {grupoActivo?.codigoInvitacion} · {resumen?.totalMiembros ?? 0} miembros
+              </Text>
+            )}
 
             {esAdmin ? (
               <View style={styles.heroStats}>
@@ -122,10 +130,10 @@ export default function HomeScreen() {
                     <Text style={styles.statValor}>{formatMoney(porRecaudar)}</Text>
                   </View>
                 </View>
-                <Progress value={avance} color="#FFFFFF" track="rgba(255,255,255,0.25)" height={6} />
+                <Progress value={avance} color={colors.green} track="rgba(255,255,255,0.14)" height={6} />
               </View>
             ) : null}
-          </LinearGradient>
+          </View>
         </Pressy>
       </FadeIn>
 
@@ -134,7 +142,7 @@ export default function HomeScreen() {
         {visibles.map((a, i) => (
           <FadeIn key={a.titulo} index={i + 2} style={styles.tileWrap}>
             <Pressy onPress={a.ir} style={styles.tileCard}>
-              <IconTile icon={a.icon} gradient={a.gradient} size={38} />
+              <IconTile icon={a.icon} tint={a.tint} size={34} />
               <Text style={styles.tileTitulo} numberOfLines={1}>
                 {a.titulo}
               </Text>
@@ -181,36 +189,36 @@ const styles = StyleSheet.create({
   saludo: { ...type.largeTitle, color: colors.label, marginTop: 2 },
 
   heroWrap: { marginHorizontal: 16, marginBottom: 18, borderRadius: 24 },
-  hero: { borderRadius: 24, padding: 20, overflow: 'hidden' },
-  burbuja: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)' },
+  // Tarjeta oscura sólida (como las tarjetas de Wallet) con borde fino para que se vea definida
+  hero: { borderRadius: 24, padding: 20, overflow: 'hidden', backgroundColor: '#1C1C1E', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  alCorriente: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
   grupoPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(255,255,255,0.10)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    borderColor: 'rgba(255,255,255,0.14)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
     maxWidth: '75%',
   },
   grupoPillText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-  grupoPillCambiar: { color: '#FFFFFF', fontSize: 14, marginTop: -4 },
-  heroRol: { color: 'rgba(255,255,255,0.85)', fontWeight: '600', fontSize: 13 },
-  heroLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 15, fontWeight: '500' },
+  heroRol: { color: 'rgba(255,255,255,0.6)', fontWeight: '600', fontSize: 13 },
+  heroLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 15, fontWeight: '500' },
   heroMonto: { color: '#FFFFFF', fontSize: 44, fontWeight: '800', letterSpacing: -1.2, marginTop: 2, fontVariant: ['tabular-nums'] },
-  heroSub: { color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '500', marginTop: 2 },
+  heroSub: { color: 'rgba(255,255,255,0.6)', fontSize: 14, fontWeight: '500', marginTop: 2 },
   heroStats: {
     marginTop: 18,
     padding: 14,
     borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    borderColor: 'rgba(255,255,255,0.10)',
   },
-  statLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600' },
+  statLabel: { color: 'rgba(255,255,255,0.55)', fontSize: 12, fontWeight: '600' },
   statValor: { color: '#FFFFFF', fontSize: 17, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 11, marginBottom: 14 },
