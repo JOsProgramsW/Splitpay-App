@@ -14,6 +14,8 @@
 // - Field:      campo de texto dentro de una celda
 // - Chip:       etiqueta de color
 // - Progress:   barra de progreso animada
+// - Esqueleto:  bloque gris que "respira" mientras carga (en vez de una pantalla vacía con un spinner)
+// - AvataresJuntos: avatares encimados (quiénes participan)
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -167,6 +169,43 @@ export const Progress: React.FC<{ value: number; color?: string; track?: string;
     </View>
   );
 };
+
+// ---------- Esqueleto / AvataresJuntos (NUEVO mig2) ----------
+
+export const Esqueleto: React.FC<{ ancho?: number | `${number}%`; alto?: number; redondeo?: number; style?: StyleProp<ViewStyle> }> = ({
+  ancho = '100%',
+  alto = 16,
+  redondeo = 8,
+  style,
+}) => {
+  const v = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => {
+    const ciclo = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 1, duration: 700, easing: motion.easeOut, useNativeDriver: motion.native }),
+        Animated.timing(v, { toValue: 0.45, duration: 700, easing: motion.easeOut, useNativeDriver: motion.native }),
+      ])
+    );
+    ciclo.start();
+    return () => ciclo.stop();
+  }, []);
+  return <Animated.View style={[{ width: ancho, height: alto, borderRadius: redondeo, backgroundColor: colors.fill, opacity: v }, style]} />;
+};
+
+export const AvataresJuntos: React.FC<{ nombres: string[]; size?: number; max?: number }> = ({ nombres, size = 26, max = 5 }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+    {nombres.slice(0, max).map((n, i) => (
+      <View key={n + i} style={{ marginLeft: i === 0 ? 0 : -size * 0.3, borderRadius: size, borderWidth: 2, borderColor: colors.card }}>
+        <Avatar nombre={n} size={size} />
+      </View>
+    ))}
+    {nombres.length > max ? (
+      <View style={[styles.tile, { marginLeft: -size * 0.3, width: size + 4, height: size + 4, borderRadius: size, backgroundColor: colors.fill, borderWidth: 2, borderColor: colors.card }]}>
+        <Text style={{ fontSize: size * 0.36, fontWeight: '700', color: colors.secondaryLabel }}>+{nombres.length - max}</Text>
+      </View>
+    ) : null}
+  </View>
+);
 
 // ---------- Section / Row ----------
 

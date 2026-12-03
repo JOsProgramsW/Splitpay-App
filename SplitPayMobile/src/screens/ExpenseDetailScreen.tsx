@@ -1,11 +1,12 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { gastoService } from '../services/gastoService';
 import { cuotaService } from '../services/cuotaService';
 import { CuotaDetalle, GastoResponse } from '../types/gastos';
-import { Section, Row, FadeIn, IconTile, Avatar, Progress, Button, Field } from '../components/IOS';
+import { Section, Row, FadeIn, IconTile, Avatar, Progress, Button, Field, Esqueleto, AvataresJuntos, IconName } from '../components/IOS';
+import { haceCuanto } from '../utils/fechas';
 import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow, radius } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
@@ -22,6 +23,8 @@ const fechaCorta = (f?: string | null) =>
 //    los pagos y tiene el botón "Ya me pagó". Editar y eliminar siguen siendo del admin.
 // CAMBIO (mig2, frontend): el encabezado dice cuánto falta, "Tu parte" dice a quién le debes,
 //    si no estás en el reparto se explica, y la sección de cuotas lleva cuántas son y cuánto falta cobrar.
+// CAMBIO (mig2, "que se sienta viva"): mientras carga se ven bloques que respiran (no una pantalla vacía),
+//    el encabezado muestra quiénes participan y hay una sección "Actividad" con lo que ha pasado en el gasto.
 export default function ExpenseDetailScreen() {
   const { user, esAdmin } = useAuth();
   const navigation = useNavigation<any>();
@@ -94,7 +97,21 @@ export default function ExpenseDetailScreen() {
     }
   };
 
-  if (!gasto) return <ActivityIndicator style={{ marginTop: 60 }} />;
+  if (!gasto)
+    return (
+      <ScrollView style={styles.container}>
+        <View style={[styles.cabecera, { gap: 10 }]}>
+          <Esqueleto ancho={52} alto={52} redondeo={12} />
+          <Esqueleto ancho={120} alto={14} />
+          <Esqueleto ancho={170} alto={34} />
+          <Esqueleto ancho={210} alto={12} />
+        </View>
+        <View style={{ marginHorizontal: 16, gap: 10 }}>
+          <Esqueleto alto={54} redondeo={12} />
+          <Esqueleto alto={160} redondeo={12} />
+        </View>
+      </ScrollView>
+    );
 
   const { icon, tint } = iconoDeGasto(gasto.concepto);
   const completo = gasto.totalCuotas > 0 && gasto.cuotasPagadas === gasto.totalCuotas;
@@ -108,6 +125,23 @@ export default function ExpenseDetailScreen() {
   const faltante = gasto.cuotas.filter((c) => c.estadoPago !== 'Pagado').reduce((s, c) => s + c.montoAsignado, 0);
   const porRevisar = gasto.cuotas.filter((c) => c.estadoPago === 'EnRevision').length;
 
+  // NUEVO (mig2): lo que ha pasado en el gasto, de lo más nuevo a lo más viejo (sale de los mismos datos)
+  const actividad: { fecha: string; icon: IconName; texto: string; nota?: string | null }[] = [
+    { fecha: gasto.fechaGasto, icon: 'receipt' as IconName, texto: `${gasto.creadoPor} registró el gasto` },
+    ...(gasto.pagadoPor ? [{ fecha: gasto.fechaGasto, icon: 'card' as IconName, texto: `${gasto.pagadoPor} pagó la cuenta completa` }] : []),
+    ...gasto.cuotas
+      .filter((c) => c.fechaPago && c.usuarioId !== gasto.pagadoPorId)
+      .map((c) => ({
+        fecha: c.fechaPago!,
+        icon: (c.estadoPago === 'Pagado' ? 'checkmark-circle' : 'time') as IconName,
+        texto:
+          c.estadoPago === 'Pagado'
+            ? `${c.nombreUsuario.split(' ')[0]} pagó ${formatMoney(c.montoAsignado)}`
+            : `${c.nombreUsuario.split(' ')[0]} avisó que ya pagó`,
+        nota: c.notaPago,
+      })),
+  ].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       {/* Encabezado del gasto */}
@@ -119,6 +153,13 @@ export default function ExpenseDetailScreen() {
           {fechaCorta(gasto.fechaGasto)} · Registró {gasto.creadoPor}
         </Text>
         {gasto.pagadoPor ? <Text style={styles.meta}>Pagó la cuenta {gasto.pagadoPor}</Text> : null}
+        {/* NUEVO (mig2): quiénes participan */}
+        <View style={styles.participantes}>
+          <AvataresJuntos nombres={gasto.cuotas.map((c) => c.nombreUsuario)} size={26} />
+          <Text style={styles.meta}>
+            Entre {gasto.cuotas.length} {gasto.cuotas.length === 1 ? 'persona' : 'personas'} · {formatMoney(gasto.cuotas[0]?.montoAsignado ?? 0)} c/u
+          </Text>
+        </View>
         {gasto.descripcion ? <Text style={styles.descripcion}>{gasto.descripcion}</Text> : null}
         <View style={styles.avance}>
           <Progress value={gasto.totalCuotas ? gasto.cuotasPagadas / gasto.totalCuotas : 0} color={completo ? colors.green : colors.blue} />
@@ -218,10 +259,23 @@ export default function ExpenseDetailScreen() {
         ))}
       </Section>
 
+      {/* NUEVO (mig2): actividad del gasto */}
+      <Section title="Actividad" index={3}>
+        {actividad.map((a, i) => (
+          <Row
+            key={i}
+            icon={a.icon}
+            tint={a.icon === 'checkmark-circle' ? 'blue' : a.icon === 'time' ? 'teal' : 'indigo'}
+            title={a.texto}
+            subtitle={[haceCuanto(a.fecha), a.nota].filter(Boolean).join(' · ')}
+          />
+        ))}
+      </Section>
+
       {/* Administración del gasto */}
       {esAdmin ? (
         editando ? (
-          <Section title="Editar gasto" index={3} footer="El monto no se puede cambiar porque ya está repartido en cuotas.">
+          <Section title="Editar gasto" index={4} footer="El monto no se puede cambiar porque ya está repartido en cuotas.">
             <View style={styles.pagoBox}>
               <Field label="Concepto" value={concepto} onChangeText={setConcepto} maxLength={100} />
               <Field label="Notas" placeholder="Opcional" value={descripcion} onChangeText={setDescripcion} maxLength={250} />
@@ -232,7 +286,7 @@ export default function ExpenseDetailScreen() {
             </View>
           </Section>
         ) : (
-          <Section index={3} footer={hayPagados ? 'No se puede eliminar un gasto que ya tiene cuotas pagadas.' : undefined}>
+          <Section index={4} footer={hayPagados ? 'No se puede eliminar un gasto que ya tiene cuotas pagadas.' : undefined}>
             <Row title="Editar concepto y notas" icon="create" tint="blue" onPress={() => setEditando(true)} />
             {!hayPagados ? <Row title="Eliminar gasto" destructive chevron={false} onPress={eliminar} /> : null}
           </Section>
@@ -267,4 +321,5 @@ const styles = StyleSheet.create({
   sub: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
   cuotaMonto: { ...type.subhead, fontWeight: '600', color: colors.label, fontVariant: ['tabular-nums'] },
   acciones: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  participantes: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
 });

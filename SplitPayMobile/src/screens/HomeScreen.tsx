@@ -23,6 +23,7 @@ import { nombreRol, plural } from '../utils/textos';
 // CAMBIO (mig2, frontend 2): Inicio más simple y en azul. La tarjeta grande solo dice tu deuda (ya no repite el
 // grupo), "Grupo" es una sola fila, "Últimos movimientos" solo aparece si hay gastos y "Cerrar sesión"
 // se movió a Mis grupos.
+// CAMBIO (mig2): tu foto abre "Mi perfil" (ahí está Cerrar sesión).
 export default function HomeScreen() {
   const { user, grupoActivo, esAdmin } = useAuth();
   const navigation = useNavigation<any>();
@@ -91,7 +92,9 @@ export default function HomeScreen() {
             <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
             <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
           </View>
+          <Pressy onPress={() => navigation.navigate('Profile')} accessibilityLabel="Mi perfil">
           <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+        </Pressy>
         </FadeIn>
 
         <FadeIn index={1} style={[styles.bienvenida, softShadow]}>
@@ -122,7 +125,9 @@ export default function HomeScreen() {
           <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
           <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
         </View>
-        <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+        <Pressy onPress={() => navigation.navigate('Profile')} accessibilityLabel="Mi perfil">
+          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+        </Pressy>
       </FadeIn>
 
       {/* Tarjeta principal */}

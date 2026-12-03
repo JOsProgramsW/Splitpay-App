@@ -28,6 +28,18 @@ export const rangoUltimos3Meses = () => {
   return { desde: aISO(new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1)), hasta: aISO(hoy) };
 };
 
+// NUEVO (mig2): "hace 5 min", "hace 2 h", "ayer" o "3 dic" (para la actividad de un gasto)
+export const haceCuanto = (iso: string) => {
+  const fecha = new Date(iso);
+  const min = Math.round((Date.now() - fecha.getTime()) / 60000);
+  if (min < 1) return 'justo ahora';
+  if (min < 60) return `hace ${min} min`;
+  const horas = Math.round(min / 60);
+  if (horas < 24) return `hace ${horas} h`;
+  if (horas < 48) return 'ayer';
+  return fecha.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+};
+
 // NUEVO (mig2): "2026-12-01" → "1 dic 2026" (se arma con la fecha local para que no se recorra un día)
 export const fechaLegible = (iso: string) => {
   const [a, m, d] = iso.split('-').map(Number);

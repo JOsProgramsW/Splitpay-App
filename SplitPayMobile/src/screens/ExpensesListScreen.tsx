@@ -1,17 +1,18 @@
 import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { gastoService } from '../services/gastoService';
 import { GastoResponse } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Segmented, FadeIn, IconTile, Pressy } from '../components/IOS';
-import { colors, type } from '../theme/ios';
+import { Section, Segmented, FadeIn, IconTile, Pressy, Esqueleto, Progress } from '../components/IOS';
+import { colors, type, formatMoney, softShadow } from '../theme/ios';
 
 // CAMBIO (iOS): filtros con control segmentado y lista agrupada.
 // CAMBIO (iOS v2): entrada animada y estado vacío ilustrado.
 // CAMBIO (mig2): el filtro dice "Por cobrar" (gastos que aún no pagan todos) y el texto vacío ya no confunde
 // las cuotas del grupo con las tuyas.
+// CAMBIO (mig2): resumen del grupo arriba (total, lo cobrado y lo que falta) y bloques que respiran al cargar.
 export default function ExpensesListScreen() {
   const navigation = useNavigation<any>();
   const [gastos, setGastos] = useState<GastoResponse[]>([]);
@@ -37,6 +38,11 @@ export default function ExpensesListScreen() {
     }, [filtro])
   );
 
+  // NUEVO (mig2): resumen de lo que se ve en la lista
+  const total = gastos.reduce((s, g) => s + g.montoTotal, 0);
+  const cobrado = gastos.reduce((s, g) => s + g.cuotas.filter((c) => c.estadoPago === 'Pagado').reduce((t, c) => t + c.montoAsignado, 0), 0);
+  const liquidados = gastos.filter((g) => g.totalCuotas > 0 && g.cuotasPagadas === g.totalCuotas).length;
+
   return (
     <ScrollView
       style={styles.container}
@@ -48,16 +54,32 @@ export default function ExpensesListScreen() {
       </View>
 
       {cargando && gastos.length === 0 ? (
-        <ActivityIndicator style={{ marginTop: 40 }} />
+        <View style={{ marginHorizontal: 16, gap: 10 }}>
+          <Esqueleto alto={110} redondeo={16} />
+          <Esqueleto alto={64} redondeo={12} />
+          <Esqueleto alto={64} redondeo={12} />
+        </View>
       ) : gastos.length === 0 ? (
         <FadeIn style={styles.vacioBox}>
-          <IconTile icon={filtro === 'Por cobrar' ? 'checkmark' : 'receipt'} tint={filtro === 'Por cobrar' ? 'green' : 'gray'} size={60} />
+          <IconTile icon={filtro === 'Por cobrar' ? 'checkmark' : 'receipt'} tint={filtro === 'Por cobrar' ? 'blue' : 'gray'} size={60} />
           <Text style={styles.vacioTitulo}>{filtro === 'Por cobrar' ? 'Todo liquidado' : 'Sin gastos todavía'}</Text>
           <Text style={styles.vacio}>
             {filtro === 'Por cobrar' ? 'Todos los gastos del grupo ya están pagados.' : 'Cuando se registre un gasto aparecerá aquí.'}
           </Text>
         </FadeIn>
       ) : (
+        <>
+        <FadeIn style={[styles.resumen, softShadow]}>
+          <Text style={styles.resumenEtiqueta}>{filtro === 'Por cobrar' ? 'Por cobrar en estos gastos' : 'Total del grupo'}</Text>
+          <Text style={styles.resumenMonto}>{formatMoney(filtro === 'Por cobrar' ? total - cobrado : total)}</Text>
+          <Progress value={total ? cobrado / total : 0} />
+          <View style={styles.resumenFila}>
+            <Text style={styles.resumenDato}>Cobrado {formatMoney(cobrado)}</Text>
+            <Text style={styles.resumenDato}>
+              {liquidados} de {gastos.length} liquidados
+            </Text>
+          </View>
+        </FadeIn>
         <Section
           index={1}
           footer={
@@ -73,6 +95,7 @@ export default function ExpensesListScreen() {
             </Pressy>
           ))}
         </Section>
+        </>
       )}
     </ScrollView>
   );
@@ -84,4 +107,18 @@ const styles = StyleSheet.create({
   vacioBox: { alignItems: 'center', marginTop: 60, paddingHorizontal: 40 },
   vacioTitulo: { ...type.title3, color: colors.label, marginTop: 16 },
   vacio: { ...type.subhead, textAlign: 'center', color: colors.secondaryLabel, marginTop: 4 },
+  resumen: {
+    marginHorizontal: 16,
+    marginBottom: 22,
+    padding: 16,
+    gap: 8,
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  resumenEtiqueta: { ...type.footnote, color: colors.secondaryLabel, fontWeight: '600' },
+  resumenMonto: { fontSize: 30, fontWeight: '800', letterSpacing: -0.8, color: colors.label, fontVariant: ['tabular-nums'] },
+  resumenFila: { flexDirection: 'row', justifyContent: 'space-between' },
+  resumenDato: { ...type.footnote, color: colors.secondaryLabel },
 });

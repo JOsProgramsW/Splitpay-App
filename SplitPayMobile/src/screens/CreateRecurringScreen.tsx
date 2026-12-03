@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { recurrenteService } from '../services/recurrenteService';
 import { gastoService } from '../services/gastoService';
 import { Frecuencia } from '../types/recurrentes';
@@ -28,7 +28,7 @@ const siguienteFecha = (iso: string, frecuencia: Frecuencia) => {
 
 export default function CreateRecurringScreen() {
   const navigation = useNavigation<any>();
-  const [concepto, setConcepto] = useState('');
+  const [concepto, setConcepto] = useState<string>((useRoute<any>().params?.concepto as string) ?? ''); // NUEVO (mig2): idea elegida en Periódicos
   const [monto, setMonto] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [frecuencia, setFrecuencia] = useState<Frecuencia>('Mensual');

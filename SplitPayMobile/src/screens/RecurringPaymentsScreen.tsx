@@ -92,7 +92,21 @@ export default function RecurringPaymentsScreen() {
           <Text style={styles.vacioTitulo}>Sin pagos periódicos</Text>
           <Text style={styles.vacioTexto}>Programa la renta, el internet o la luz una sola vez y SplitPay los divide cada periodo.</Text>
           {esAdmin ? (
-            <Button title="Programar el primero" onPress={() => navigation.navigate('CreateRecurring')} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+            <>
+              <Button title="Programar el primero" onPress={() => navigation.navigate('CreateRecurring')} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+              {/* NUEVO (mig2): ideas para empezar; abren el formulario con el concepto ya escrito */}
+              <Text style={styles.ideasTitulo}>O empieza con uno de estos</Text>
+              <View style={styles.ideas}>
+                {['Renta', 'Luz', 'Internet', 'Agua'].map((idea, i) => (
+                  <FadeIn key={idea} index={i + 1}>
+                    <Pressy onPress={() => navigation.navigate('CreateRecurring', { concepto: idea })} style={styles.idea}>
+                      <IconTile {...iconoDeGasto(idea)} size={26} />
+                      <Text style={styles.ideaTexto}>{idea}</Text>
+                    </Pressy>
+                  </FadeIn>
+                ))}
+              </View>
+            </>
           ) : null}
         </FadeIn>
       ) : (
@@ -148,6 +162,21 @@ export default function RecurringPaymentsScreen() {
 }
 
 const styles = StyleSheet.create({
+  ideasTitulo: { ...type.footnote, color: colors.secondaryLabel, marginTop: 28, marginBottom: 10 },
+  ideas: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  idea: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 14,
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  ideaTexto: { ...type.subhead, fontWeight: '600', color: colors.label },
   container: { flex: 1, backgroundColor: colors.groupedBackground, paddingTop: 8 },
   headerBtn: { marginRight: Platform.OS === 'web' ? 16 : 0, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
   resumen: { marginHorizontal: 20, marginBottom: 18 },

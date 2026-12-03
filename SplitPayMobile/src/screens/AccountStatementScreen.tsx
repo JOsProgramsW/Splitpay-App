@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -7,7 +7,7 @@ import { grupoService } from '../services/grupoService';
 import { estadoCuentaService } from '../services/estadoCuentaService';
 import { MiGrupo } from '../types/grupos';
 import { EstadoCuenta } from '../types/estadoCuenta';
-import { Section, Row, Field, Button, Segmented, FadeIn, Avatar, IconTile, Progress } from '../components/IOS';
+import { Section, Row, Field, Button, Segmented, FadeIn, Avatar, IconTile, Progress, Esqueleto } from '../components/IOS';
 import { iconoDeGasto } from '../utils/iconos';
 import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow } from '../theme/ios';
@@ -20,6 +20,8 @@ type Rango = 'Mes' | 'Anterior' | 'Trimestre' | 'Otro';
 // NUEVO (estado de cuenta): el usuario elige un rango de fechas y uno o varios grupos,
 // y obtiene sus cuotas, lo pagado y lo pendiente. Se puede compartir como texto.
 // CAMBIO (iOS v2): tarjeta de resumen con degradado, avatares por grupo e iconos por concepto.
+// CAMBIO (mig2): ya no hay que tocar "Generar": el estado de cuenta se arma solo al abrir la pantalla
+// (este mes, grupo activo) y cada vez que cambias el periodo o los grupos.
 export default function AccountStatementScreen() {
   const { grupoActivo } = useAuth();
   const [grupos, setGrupos] = useState<MiGrupo[]>([]);
@@ -52,12 +54,16 @@ export default function AccountStatementScreen() {
   const alternarGrupo = (id: number) =>
     setSeleccionados((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const generar = async () => {
-    if (!esFechaValida(desde) || !esFechaValida(hasta))
-      return avisar('Validación', 'Las fechas deben tener el formato AAAA-MM-DD.');
-    if (desde > hasta) return avisar('Validación', 'La fecha inicial no puede ser mayor a la final.');
-    if (seleccionados.length === 0) return avisar('Validación', 'Selecciona al menos un grupo.');
+  // NUEVO (mig2): se vuelve a generar solo cuando cambian las fechas o los grupos
+  useEffect(() => {
+    if (seleccionados.length === 0 || !esFechaValida(desde) || !esFechaValida(hasta) || desde > hasta) {
+      setEstado(null);
+      return;
+    }
+    generar();
+  }, [desde, hasta, seleccionados.join(',')]);
 
+  const generar = async () => {
     try {
       setGenerando(true);
       setEstado(await estadoCuentaService.generar(desde, hasta, seleccionados));
@@ -117,9 +123,15 @@ export default function AccountStatementScreen() {
         ))}
       </Section>
 
-      <View style={{ paddingHorizontal: 16, marginBottom: 28 }}>
-        <Button title="Generar estado de cuenta" onPress={generar} loading={generando} />
-      </View>
+      {/* NUEVO (mig2): mientras se arma, bloques que respiran; si falta algo, se dice qué */}
+      {generando && !estado ? (
+        <View style={{ marginHorizontal: 16, gap: 10, marginBottom: 28 }}>
+          <Esqueleto alto={120} redondeo={18} />
+          <Esqueleto alto={56} redondeo={12} />
+        </View>
+      ) : null}
+      {seleccionados.length === 0 ? <Text style={styles.aviso}>Marca al menos un grupo para ver tu estado de cuenta.</Text> : null}
+      {desde > hasta ? <Text style={styles.aviso}>La fecha inicial no puede ser mayor a la final.</Text> : null}
 
       {estado && (
         <>
@@ -195,6 +207,7 @@ export default function AccountStatementScreen() {
 }
 
 const styles = StyleSheet.create({
+  aviso: { ...type.footnote, color: colors.secondaryLabel, textAlign: 'center', marginHorizontal: 32, marginBottom: 24 },
   container: { flex: 1, backgroundColor: colors.groupedBackground, paddingTop: 12 },
   checkCirculo: {
     width: 24,

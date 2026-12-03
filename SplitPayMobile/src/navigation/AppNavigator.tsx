@@ -11,6 +11,7 @@ import CreateExpenseScreen from '../screens/CreateExpenseScreen';
 import GroupsScreen from '../screens/GroupsScreen';
 import RecurringPaymentsScreen from '../screens/RecurringPaymentsScreen';
 import CreateRecurringScreen from '../screens/CreateRecurringScreen';
+import ProfileScreen from '../screens/ProfileScreen';
 import AccountStatementScreen from '../screens/AccountStatementScreen';
 import ExpenseDetailScreen from '../screens/ExpenseDetailScreen';
 import ApprovalsScreen from '../screens/ApprovalsScreen';
@@ -78,6 +79,8 @@ export default function AppNavigator() {
               options={{ title: 'Detalle del gasto', headerShadowVisible: false, headerStyle: { backgroundColor: colors.groupedBackground } }}
             />
             <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ ...largeTitle, title: 'Por aprobar' }} />
+            {/* NUEVO (mig2): se abre al tocar tu foto en Inicio */}
+            <Stack.Screen name="Profile" component={ProfileScreen} options={{ ...largeTitle, title: 'Mi perfil' }} />
           </>
         ) : (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />

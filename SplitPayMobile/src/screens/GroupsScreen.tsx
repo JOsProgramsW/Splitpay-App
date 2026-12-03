@@ -9,7 +9,7 @@ import { MiGrupo } from '../types/grupos';
 import { MiembroGrupo } from '../types/gastos';
 import { Section, Row, Field, Button, Avatar, FadeIn } from '../components/IOS';
 import { colors, type, formatMoney, radius, softShadow } from '../theme/ios';
-import { avisar, mensajeDeError, confirmar } from '../utils/alerta';
+import { avisar, mensajeDeError } from '../utils/alerta';
 import { nombreRol, plural, compartirCodigo } from '../utils/textos';
 
 // Multigrupo: ver todos mis grupos, cambiar el grupo activo, crear uno nuevo o unirme con código.
@@ -20,7 +20,7 @@ import { nombreRol, plural, compartirCodigo } from '../utils/textos';
 //   4. "Cambiar de grupo": tus otros grupos, con lo que debes en cada uno.
 //   5. "Agregar un grupo": crear o unirse; cada opción se abre al tocarla (antes los dos formularios estaban siempre abiertos).
 export default function GroupsScreen() {
-  const { user, grupoActivo, cambiarGrupo, signOut } = useAuth();
+  const { user, grupoActivo, cambiarGrupo } = useAuth();
   const navigation = useNavigation<any>();
 
   const [grupos, setGrupos] = useState<MiGrupo[]>([]);
@@ -197,19 +197,6 @@ export default function GroupsScreen() {
       {/* 5. Agregar un grupo */}
       <Section title="Agregar un grupo" index={4}>
         {filasAgregar}
-      </Section>
-
-      {/* NUEVO (mig2): "Cerrar sesión" se movió aquí desde Inicio */}
-      <Section title="Tu cuenta" index={5}>
-        <Row left={<Avatar nombre={user?.nombreCompleto ?? '?'} size={36} tint="blue" />} title={user?.nombreCompleto ?? ''} chevron={false} />
-        <Row
-          title="Cerrar sesión"
-          destructive
-          chevron={false}
-          onPress={async () => {
-            if (await confirmar('Cerrar sesión', '¿Seguro que quieres salir?', 'Cerrar sesión', true)) signOut();
-          }}
-        />
       </Section>
     </ScrollView>
   );
