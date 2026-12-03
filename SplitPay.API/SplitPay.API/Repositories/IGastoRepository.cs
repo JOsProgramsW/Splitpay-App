@@ -11,7 +11,7 @@ public interface IGastoRepository
     Task<List<GastoComun>> ObtenerGastosPorGrupoAsync(int grupoId);
     Task<GastoComun?> ObtenerGastoDetalleAsync(int gastoId, int grupoId);
     Task<bool> ActualizarGastoAsync(GastoComun gasto);
-    Task<bool> TieneCuotasPagadasAsync(int gastoId);
+    Task<bool> TieneCuotasPagadasAsync(int gastoId, int? sinContarUsuarioId = null); // CAMBIO (pagos mixtos)
     Task<bool> EliminarGastoAsync(GastoComun gasto);
     Task<List<CuotaIndividual>> ObtenerCuotasPorGrupoAsync(int grupoId);
 }

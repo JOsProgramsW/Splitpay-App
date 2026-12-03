@@ -37,6 +37,10 @@ public class GastoComun
     [Column(TypeName = "decimal(10,2)")]
     public decimal MontoTotal { get; set; }
     public DateTime FechaGasto { get; set; } = DateTime.Now;
+
+    // NUEVO (pagos mixtos): miembro que pagó la cuenta completa (por ejemplo en un restaurante).
+    // null = el gasto lo cobra el grupo (el admin), como antes.
+    public int? PagadoPorId { get; set; }
 }
 
 [Table("CuotasIndividuales")]

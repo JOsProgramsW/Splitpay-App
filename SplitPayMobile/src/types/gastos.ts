@@ -33,6 +33,8 @@ export interface GastoResponse {
   montoTotal: number;
   fechaGasto: string;
   creadoPor: string;
+  pagadoPorId?: number | null; // NUEVO (pagos mixtos): miembro que pagó la cuenta (null = el grupo)
+  pagadoPor?: string | null;
   totalCuotas: number;
   cuotasPagadas: number;
   cuotas: CuotaDetalle[];
@@ -42,6 +44,8 @@ export interface CreateGastoRequest {
   concepto: string;
   descripcion?: string;
   montoTotal: number;
+  pagadoPorId?: number; // NUEVO (pagos mixtos): vacío = lo cobra el grupo
+  participantesIds?: number[]; // NUEVO (pagos mixtos): vacío = entre todos
 }
 
 export interface MiembroGrupo {

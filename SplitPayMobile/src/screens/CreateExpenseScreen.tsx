@@ -1,16 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 import { gastoService } from '../services/gastoService';
-import { Section, Field, Button, IconTile } from '../components/IOS';
+import { useAuth } from '../context/AuthContext';
+import { MiembroGrupo } from '../types/gastos';
+import { Section, Field, Button, IconTile, Row, Avatar } from '../components/IOS';
 import { iconoDeGasto } from '../utils/iconos';
 import { colors, type, formatMoney } from '../theme/ios';
-import { avisar } from '../utils/alerta';
+import { avisar, mensajeDeError } from '../utils/alerta';
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
 
+// Palomita azul de iOS para la opción elegida
+const Palomita = ({ visible }: { visible: boolean }) => (
+  <Ionicons name="checkmark" size={20} color={visible ? colors.blue : 'transparent'} />
+);
+
 // CAMBIO (iOS): formulario agrupado; la lógica de guardado es la misma.
+// NUEVO (pagos mixtos): filas "Pagó" y "Entre" dentro del mismo formulario.
+//   - Pagó: "El grupo" (como antes, lo cobra el admin) o un miembro que pagó la cuenta.
+//   - Entre: todos los miembros o solo algunos.
+//   Al tocar una fila se abre su lista de opciones debajo, como en Ajustes de iOS.
 export default function CreateExpenseScreen({ navigation, route }: Props) {
+  const { user } = useAuth();
   const totalMiembros: number = route.params?.totalMiembros || 1;
 
   const [concepto, setConcepto] = useState('');
@@ -18,8 +31,43 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const [montoTotal, setMontoTotal] = useState('');
   const [guardando, setGuardando] = useState(false);
 
+  // NUEVO (pagos mixtos)
+  const [miembros, setMiembros] = useState<MiembroGrupo[]>([]);
+  const [pagadoPorId, setPagadoPorId] = useState<number | null>(null); // null = el grupo
+  const [participantes, setParticipantes] = useState<number[]>([]);
+  const [abierto, setAbierto] = useState<'pago' | 'entre' | null>(null);
+
+  useEffect(() => {
+    gastoService
+      .obtenerResumenGrupo()
+      .then((r) => {
+        setMiembros(r.miembros);
+        setParticipantes(r.miembros.map((m) => m.usuarioId)); // al inicio: entre todos
+      })
+      .catch(() => {}); // si falla, el gasto se divide entre todos como antes
+  }, []);
+
+  const nombre = (id: number) => {
+    const m = miembros.find((x) => x.usuarioId === id);
+    if (!m) return 'Usuario';
+    return id === user?.usuarioId ? `${m.nombreCompleto} (tú)` : m.nombreCompleto;
+  };
+
+  const entreTodos = miembros.length === 0 || participantes.length === miembros.length;
+  const cuantos = miembros.length === 0 ? totalMiembros : participantes.length;
+
   const montoNumerico = parseFloat(montoTotal) || 0;
-  const cuotaEstimada = totalMiembros > 0 ? montoNumerico / totalMiembros : 0;
+  const cuotaEstimada = cuantos > 0 ? montoNumerico / cuantos : 0;
+
+  // Marca o desmarca a alguien en "Entre" (siempre debe quedar al menos uno)
+  const alternarParticipante = (id: number) => {
+    if (participantes.includes(id)) {
+      if (participantes.length === 1) return;
+      setParticipantes(participantes.filter((x) => x !== id));
+    } else {
+      setParticipantes([...participantes, id]);
+    }
+  };
 
   const handleGuardar = async () => {
     if (!concepto.trim()) {
@@ -37,15 +85,92 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         concepto: concepto.trim(),
         descripcion: descripcion.trim() || undefined,
         montoTotal: montoNumerico,
+        pagadoPorId: pagadoPorId ?? undefined,
+        participantesIds: entreTodos ? undefined : participantes,
       });
-      avisar('Listo', 'Gasto registrado y cuotas asignadas equitativamente.');
+      avisar(
+        'Listo',
+        pagadoPorId
+          ? pagadoPorId === user?.usuarioId
+            ? 'Gasto registrado. Cada quien te paga su parte a ti.'
+            : `Gasto registrado. Cada quien le paga su parte a ${nombreSimple(pagadoPorId)}.`
+          : 'Gasto registrado y cuotas asignadas equitativamente.'
+      );
       navigation.goBack();
     } catch (error: any) {
-      avisar('Error', error.response?.data?.mensaje || 'No se pudo registrar el gasto.');
+      avisar('Error', mensajeDeError(error, 'No se pudo registrar el gasto.'));
     } finally {
       setGuardando(false);
     }
   };
+
+  // Filas de la sección "Cuenta": cada fila es un hijo de Section para que lleve su separador
+  const filasCuenta: React.ReactNode[] = [
+    <Row
+      key="pago"
+      title="Pagó"
+      value={pagadoPorId ? nombre(pagadoPorId) : 'El grupo'}
+      onPress={() => setAbierto(abierto === 'pago' ? null : 'pago')}
+    />,
+  ];
+  if (abierto === 'pago') {
+    filasCuenta.push(
+      <Row
+        key="pago-grupo"
+        title="El grupo"
+        subtitle="Lo cobra el administrador"
+        left={<View style={styles.sangria} />}
+        right={<Palomita visible={pagadoPorId === null} />}
+        chevron={false}
+        onPress={() => {
+          setPagadoPorId(null);
+          setAbierto(null);
+        }}
+      />,
+      ...miembros.map((m) => (
+        <Row
+          key={`pago-${m.usuarioId}`}
+          title={nombre(m.usuarioId)}
+          left={<Avatar nombre={m.nombreCompleto} size={28} />}
+          right={<Palomita visible={pagadoPorId === m.usuarioId} />}
+          chevron={false}
+          onPress={() => {
+            setPagadoPorId(m.usuarioId);
+            setAbierto(null);
+          }}
+        />
+      ))
+    );
+  }
+  filasCuenta.push(
+    <Row
+      key="entre"
+      title="Entre"
+      value={entreTodos ? `Todos (${cuantos})` : `${cuantos} ${cuantos === 1 ? 'persona' : 'personas'}`}
+      onPress={() => setAbierto(abierto === 'entre' ? null : 'entre')}
+    />
+  );
+  if (abierto === 'entre') {
+    filasCuenta.push(
+      ...miembros.map((m) => (
+        <Row
+          key={`entre-${m.usuarioId}`}
+          title={nombre(m.usuarioId)}
+          left={<Avatar nombre={m.nombreCompleto} size={28} />}
+          right={<Palomita visible={participantes.includes(m.usuarioId)} />}
+          chevron={false}
+          onPress={() => alternarParticipante(m.usuarioId)}
+        />
+      ))
+    );
+  }
+
+  const nombreSimple = (id: number) => miembros.find((x) => x.usuarioId === id)?.nombreCompleto ?? 'Usuario';
+  const pieCuenta = !pagadoPorId
+    ? 'El grupo cobra el gasto y el administrador aprueba los pagos.'
+    : pagadoPorId === user?.usuarioId
+      ? 'Tú pagaste la cuenta: tu parte queda pagada, los demás te pagan a ti y tú apruebas sus pagos.'
+      : `${nombreSimple(pagadoPorId)} pagó la cuenta: su parte queda pagada, los demás le pagan y ${nombreSimple(pagadoPorId)} aprueba los pagos.`;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
@@ -56,17 +181,24 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       </View>
 
       <Section title="Gasto">
-        <Field label="Concepto" placeholder="Ej. Recibo de luz CFE" value={concepto} onChangeText={setConcepto} />
+        <Field label="Concepto" placeholder="Ej. Cena en restaurante" value={concepto} onChangeText={setConcepto} />
         <Field label="Monto" placeholder="$0.00" keyboardType="decimal-pad" value={montoTotal} onChangeText={setMontoTotal} />
         <Field label="Notas" placeholder="Opcional" multiline value={descripcion} onChangeText={setDescripcion} />
       </Section>
 
-      <Section title="Prorrateo automático" index={1} footer={`Se dividirá entre ${totalMiembros} ${totalMiembros === 1 ? 'miembro' : 'miembros'}.`}>
+      {/* NUEVO (pagos mixtos) */}
+      {miembros.length > 0 ? (
+        <Section title="Cuenta" index={1} footer={pieCuenta}>
+          {filasCuenta}
+        </Section>
+      ) : null}
+
+      <Section title="Prorrateo automático" index={2} footer={`Se dividirá entre ${cuantos} ${cuantos === 1 ? 'miembro' : 'miembros'}.`}>
         <View style={styles.preview}>
           <Text style={styles.previewMonto}>{formatMoney(cuotaEstimada)}</Text>
           <Text style={styles.previewDetalle}>por persona</Text>
           <View style={styles.personas}>
-            {Array.from({ length: Math.min(totalMiembros, 8) }).map((_, i) => (
+            {Array.from({ length: Math.min(cuantos, 8) }).map((_, i) => (
               <View key={i} style={[styles.persona, { marginLeft: i === 0 ? 0 : -8 }]} />
             ))}
           </View>
@@ -84,6 +216,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   cabecera: { alignItems: 'center', marginBottom: 22, gap: 10 },
   cabeceraTitulo: { ...type.title2, color: colors.label, paddingHorizontal: 30 },
+  sangria: { width: 28 },
   preview: { alignItems: 'center', paddingVertical: 18 },
   previewMonto: { fontSize: 38, fontWeight: '800', letterSpacing: -1, color: colors.blue, fontVariant: ['tabular-nums'] },
   personas: { flexDirection: 'row', marginTop: 12 },

@@ -85,10 +85,10 @@ public class GastoRepository : IGastoRepository
         return await _context.SaveChangesAsync() > 0;
     }
 
-    public async Task<bool> TieneCuotasPagadasAsync(int gastoId)
+    public async Task<bool> TieneCuotasPagadasAsync(int gastoId, int? sinContarUsuarioId = null)
     {
         return await _context.CuotasIndividuales
-            .AnyAsync(c => c.GastoId == gastoId && c.EstadoPago == "Pagado");
+            .AnyAsync(c => c.GastoId == gastoId && c.EstadoPago == "Pagado" && c.UsuarioId != sinContarUsuarioId);
     }
 
     public async Task<bool> EliminarGastoAsync(GastoComun gasto)

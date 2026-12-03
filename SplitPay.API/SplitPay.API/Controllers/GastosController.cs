@@ -57,7 +57,15 @@ public class GastosController : GrupoControllerBase
         if (membresia == null) return SinAcceso();
         if (membresia.Rol != "Admin") return SoloAdmin();
 
-        var creado = await _gastoService.CrearGastoConProrrateoAsync(membresia.GrupoId, usuarioId, dto);
+        GastoResponseDto creado;
+        try
+        {
+            creado = await _gastoService.CrearGastoConProrrateoAsync(membresia.GrupoId, usuarioId, dto);
+        }
+        catch (ArgumentException ex) // NUEVO (pagos mixtos): "Pagó" o "Entre" con alguien que no es del grupo
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
         return CreatedAtAction(nameof(ObtenerDetalle), new { id = creado.GastoId }, creado);
     }
 

@@ -14,6 +14,13 @@ public class CreateGastoDto
     [Required]
     [Range(0.01, 9999999.99, ErrorMessage = "El monto total debe ser mayor a 0.")]
     public decimal MontoTotal { get; set; }
+
+    // NUEVO (pagos mixtos)
+    // Quién pagó la cuenta. Vacío = el grupo (como antes).
+    public int? PagadoPorId { get; set; }
+
+    // Entre quiénes se divide. Vacío = entre todos los miembros.
+    public List<int>? ParticipantesIds { get; set; }
 }
 
 public class UpdateGastoDto
@@ -45,6 +52,8 @@ public class GastoResponseDto
     public decimal MontoTotal { get; set; }
     public DateTime FechaGasto { get; set; }
     public string CreadoPor { get; set; } = string.Empty;
+    public int? PagadoPorId { get; set; }   // NUEVO (pagos mixtos)
+    public string? PagadoPor { get; set; }  // NUEVO (pagos mixtos): nombre de quien pagó
     public int TotalCuotas { get; set; }
     public int CuotasPagadas { get; set; }
     public List<CuotaDetalleDto> Cuotas { get; set; } = new();

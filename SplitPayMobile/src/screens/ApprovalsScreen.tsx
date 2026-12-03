@@ -8,6 +8,7 @@ import { colors, type, formatMoney } from '../theme/ios';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 
 // NUEVO (registro de pagos): el admin revisa los pagos que reportaron los miembros.
+// CAMBIO (pagos mixtos): también lo usa el miembro que pagó una cuenta; la API solo le manda los suyos.
 export default function ApprovalsScreen() {
   const navigation = useNavigation<any>();
   const [pagos, setPagos] = useState<CuotaRevision[]>([]);

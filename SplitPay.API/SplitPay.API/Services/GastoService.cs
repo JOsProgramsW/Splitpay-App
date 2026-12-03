@@ -59,9 +59,15 @@ public class GastoService : IGastoService
         if (miembros.Count == 0)
             throw new InvalidOperationException("El grupo no tiene miembros activos para prorratear el gasto.");
 
+        // NUEVO (pagos mixtos): "Pagó" y "Entre". Si no se mandan, queda igual que antes (todos, lo cobra el grupo).
+        var (participantes, error) = ReglasPago.ValidarReparto(
+            miembros.Select(m => m.UsuarioId).ToList(), dto.PagadoPorId, dto.ParticipantesIds);
+        if (participantes == null)
+            throw new ArgumentException(error);
+
         // Cálculo equitativo con precisión de 2 decimales y ajuste de redondeo en el primer integrante
         // Prorrateo en ReglasPago para poder probarlo con pruebas unitarias
-        var montos = ReglasPago.Prorratear(dto.MontoTotal, miembros.Count);
+        var montos = ReglasPago.Prorratear(dto.MontoTotal, participantes.Count);
 
         var nuevoGasto = new GastoComun
         {
@@ -70,18 +76,22 @@ public class GastoService : IGastoService
             Concepto = dto.Concepto.Trim(),
             Descripcion = dto.Descripcion?.Trim(),
             MontoTotal = dto.MontoTotal,
-            FechaGasto = fecha ?? DateTime.Now
+            FechaGasto = fecha ?? DateTime.Now,
+            PagadoPorId = dto.PagadoPorId // NUEVO (pagos mixtos)
         };
 
         var cuotas = new List<CuotaIndividual>();
-        for (int i = 0; i < miembros.Count; i++)
+        for (int i = 0; i < participantes.Count; i++)
         {
-            decimal montoMiembro = montos[i];
+            // NUEVO (pagos mixtos): quien pagó la cuenta ya cubrió su propia parte
+            bool esQuienPago = participantes[i] == dto.PagadoPorId;
             cuotas.Add(new CuotaIndividual
             {
-                UsuarioId = miembros[i].UsuarioId,
-                MontoAsignado = montoMiembro,
-                EstadoPago = "Pendiente"
+                UsuarioId = participantes[i],
+                MontoAsignado = montos[i],
+                EstadoPago = esQuienPago ? ReglasPago.Pagado : ReglasPago.Pendiente,
+                FechaPago = esQuienPago ? DateTime.Now : null,
+                NotaPago = esQuienPago ? "Pagó la cuenta" : null
             });
         }
 
@@ -110,6 +120,9 @@ public class GastoService : IGastoService
                 MontoTotal = g.MontoTotal,
                 FechaGasto = g.FechaGasto,
                 CreadoPor = creador,
+                PagadoPorId = g.PagadoPorId, // NUEVO (pagos mixtos)
+                PagadoPor = g.PagadoPorId == null ? null
+                    : miembros.FirstOrDefault(m => m.UsuarioId == g.PagadoPorId)?.NombreCompleto ?? "Usuario",
                 TotalCuotas = cuotasGasto.Count,
                 CuotasPagadas = cuotasGasto.Count(c => c.EstadoPago == "Pagado"),
                 Cuotas = cuotasGasto.Select(c => new CuotaDetalleDto
@@ -165,7 +178,8 @@ public class GastoService : IGastoService
         if (gasto == null)
             return (false, "Gasto no encontrado.");
 
-        if (await _repo.TieneCuotasPagadasAsync(gastoId))
+        // CAMBIO (pagos mixtos): la cuota de quien pagó la cuenta no cuenta como "pago aprobado"
+        if (await _repo.TieneCuotasPagadasAsync(gastoId, gasto.PagadoPorId))
             return (false, "No se puede eliminar un gasto que ya cuenta con cuotas aprobadas.");
 
         await _repo.EliminarGastoAsync(gasto);

@@ -36,7 +36,8 @@ export default function HomeScreen() {
       setResumen(datosResumen);
       setUltimosGastos(listaGastos.slice(0, 3));
       setTotalGastos(listaGastos.length);
-      setPorAprobar(esAdmin ? (await cuotaService.listarPorAprobar()).length : 0);
+      // CAMBIO (pagos mixtos): cualquier miembro puede tener pagos por aprobar (si pagó una cuenta)
+      setPorAprobar((await cuotaService.listarPorAprobar()).length);
     } catch (error) {
       console.error('Error al cargar dashboard:', error);
     } finally {
@@ -191,7 +192,7 @@ export default function HomeScreen() {
         ))}
       </View>
 
-      {esAdmin ? (
+      {esAdmin || porAprobar > 0 ? (
         <Section index={6} footer={porAprobar > 0 ? 'Miembros que marcaron su cuota como pagada.' : undefined}>
           <Row
             icon="checkmark-done"

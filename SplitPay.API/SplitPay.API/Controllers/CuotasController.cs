@@ -8,9 +8,11 @@ namespace SplitPay.API.Controllers;
 /// <summary>
 /// NUEVO (registro de pagos)
 ///   POST /api/Cuotas/{id}/reportar   el miembro avisa que ya pagó su cuota  → EnRevision
-///   POST /api/Cuotas/{id}/aprobar    el admin confirma el pago             → Pagado
-///   POST /api/Cuotas/{id}/rechazar   el admin no encontró el pago          → Pendiente
-///   GET  /api/Cuotas/revision        pagos por revisar del grupo (solo admin)
+///   POST /api/Cuotas/{id}/aprobar    quien cobra confirma el pago          → Pagado
+///   POST /api/Cuotas/{id}/rechazar   quien cobra no encontró el pago       → Pendiente
+///   GET  /api/Cuotas/revision        pagos que me toca revisar
+/// CAMBIO (pagos mixtos): "quien cobra" es el admin, o el miembro que pagó la cuenta del gasto.
+/// La regla se revisa en CuotaService (ReglasPago.EsRevisor), ya no aquí con el rol.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -46,30 +48,30 @@ public class CuotasController : GrupoControllerBase
     [HttpPost("{id:int}/aprobar")]
     public async Task<IActionResult> Aprobar(int id)
     {
-        var membresia = await _grupoService.ObtenerMembresiaAsync(ObtenerUsuarioIdDesdeToken(), ObtenerGrupoIdSolicitado());
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
         if (membresia == null) return SinAcceso();
-        if (membresia.Rol != "Admin") return SoloAdmin();
 
-        return Resultado(await _cuotaService.AprobarAsync(id, membresia.GrupoId, true));
+        return Resultado(await _cuotaService.AprobarAsync(id, membresia.GrupoId, usuarioId, membresia.Rol == "Admin"));
     }
 
     [HttpPost("{id:int}/rechazar")]
     public async Task<IActionResult> Rechazar(int id)
     {
-        var membresia = await _grupoService.ObtenerMembresiaAsync(ObtenerUsuarioIdDesdeToken(), ObtenerGrupoIdSolicitado());
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
         if (membresia == null) return SinAcceso();
-        if (membresia.Rol != "Admin") return SoloAdmin();
 
-        return Resultado(await _cuotaService.RechazarAsync(id, membresia.GrupoId, true));
+        return Resultado(await _cuotaService.RechazarAsync(id, membresia.GrupoId, usuarioId, membresia.Rol == "Admin"));
     }
 
     [HttpGet("revision")]
     public async Task<IActionResult> EnRevision()
     {
-        var membresia = await _grupoService.ObtenerMembresiaAsync(ObtenerUsuarioIdDesdeToken(), ObtenerGrupoIdSolicitado());
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
         if (membresia == null) return SinAcceso();
-        if (membresia.Rol != "Admin") return SoloAdmin();
 
-        return Ok(await _cuotaService.ListarEnRevisionAsync(membresia.GrupoId));
+        return Ok(await _cuotaService.ListarEnRevisionAsync(membresia.GrupoId, usuarioId, membresia.Rol == "Admin"));
     }
 }

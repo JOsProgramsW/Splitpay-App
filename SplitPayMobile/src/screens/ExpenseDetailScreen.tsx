@@ -18,6 +18,8 @@ const fechaCorta = (f?: string | null) =>
 //  - Cada miembro ve su cuota y puede marcarla como pagada (queda "En revisión").
 //  - El admin aprueba o rechaza los pagos reportados, registra pagos en efectivo,
 //    y puede editar o eliminar el gasto.
+// CAMBIO (pagos mixtos): si un miembro pagó la cuenta, ESE miembro es quien aprueba o rechaza
+//    los pagos y tiene el botón "Ya me pagó". Editar y eliminar siguen siendo del admin.
 export default function ExpenseDetailScreen() {
   const { user, esAdmin } = useAuth();
   const navigation = useNavigation<any>();
@@ -95,7 +97,11 @@ export default function ExpenseDetailScreen() {
   const { icon, tint } = iconoDeGasto(gasto.concepto);
   const completo = gasto.totalCuotas > 0 && gasto.cuotasPagadas === gasto.totalCuotas;
   const miCuota = gasto.cuotas.find((c) => c.usuarioId === user?.usuarioId);
-  const hayPagados = gasto.cuotas.some((c) => c.estadoPago === 'Pagado');
+  // La cuota de quien pagó la cuenta nace pagada; no cuenta para bloquear el borrado
+  const hayPagados = gasto.cuotas.some((c) => c.estadoPago === 'Pagado' && c.usuarioId !== gasto.pagadoPorId);
+  // NUEVO (pagos mixtos): quién revisa los pagos de este gasto
+  const esRevisor = gasto.pagadoPorId ? gasto.pagadoPorId === user?.usuarioId : esAdmin;
+  const quienCobra = gasto.pagadoPorId ? gasto.pagadoPor ?? 'quien pagó' : 'el administrador';
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
@@ -107,6 +113,7 @@ export default function ExpenseDetailScreen() {
         <Text style={styles.meta}>
           {fechaCorta(gasto.fechaGasto)} · Registró {gasto.creadoPor}
         </Text>
+        {gasto.pagadoPor ? <Text style={styles.meta}>Pagó la cuenta {gasto.pagadoPor}</Text> : null}
         {gasto.descripcion ? <Text style={styles.descripcion}>{gasto.descripcion}</Text> : null}
         <View style={styles.avance}>
           <Progress value={gasto.totalCuotas ? gasto.cuotasPagadas / gasto.totalCuotas : 0} color={completo ? colors.green : colors.blue} />
@@ -123,12 +130,14 @@ export default function ExpenseDetailScreen() {
           index={1}
           footer={
             miCuota.estadoPago === 'EnRevision'
-              ? `Reportaste tu pago el ${fechaCorta(miCuota.fechaPago)}. El administrador lo revisará.`
+              ? `Reportaste tu pago el ${fechaCorta(miCuota.fechaPago)}. Lo revisará ${quienCobra}.`
               : miCuota.estadoPago === 'Pagado'
-                ? `Pagada el ${fechaCorta(miCuota.fechaPago)}.`
-                : esAdmin
-                  ? 'Como administrador, tu pago queda registrado al momento.'
-                  : 'Cuando pagues, márcalo aquí para que el administrador lo confirme.'
+                ? miCuota.usuarioId === gasto.pagadoPorId
+                  ? 'Tú pagaste la cuenta, así que tu parte ya está cubierta.'
+                  : `Pagada el ${fechaCorta(miCuota.fechaPago)}.`
+                : esRevisor
+                  ? 'Como tú cobras este gasto, tu pago queda registrado al momento.'
+                  : `Cuando le pagues a ${quienCobra}, márcalo aquí para que lo confirme.`
           }
         >
           <Row title="Monto" value={formatMoney(miCuota.montoAsignado)} right={<StatusBadge estado={miCuota.estadoPago} />} />
@@ -147,7 +156,14 @@ export default function ExpenseDetailScreen() {
       ) : null}
 
       {/* Cuotas de todos */}
-      <Section title="Cuotas del grupo" index={2} footer={esAdmin ? 'Aprueba los pagos reportados o registra un pago en efectivo.' : undefined}>
+      <Section title="Cuotas del grupo" index={2} footer={
+          esRevisor
+            ? gasto.pagadoPorId
+              ? 'Tú pagaste la cuenta: aprueba los pagos que te reporten o toca "Ya me pagó".'
+              : 'Aprueba los pagos reportados o registra un pago en efectivo.'
+            : undefined
+        }
+      >
         {gasto.cuotas.map((c) => (
           <View key={c.cuotaId} style={styles.cuota}>
             <View style={styles.cuotaFila}>
@@ -169,15 +185,22 @@ export default function ExpenseDetailScreen() {
               </View>
             </View>
 
-            {esAdmin && c.estadoPago === 'EnRevision' ? (
+            {esRevisor && c.estadoPago === 'EnRevision' ? (
               <View style={styles.acciones}>
                 <Button title="Rechazar" variant="gray" size="small" onPress={() => rechazar(c)} disabled={ocupado !== null} />
                 <Button title="Aprobar" variant="tinted" size="small" icon="checkmark" color={colors.green} onPress={() => aprobar(c)} loading={ocupado === c.cuotaId} />
               </View>
             ) : null}
-            {esAdmin && c.estadoPago === 'Pendiente' && c.usuarioId !== user?.usuarioId ? (
+            {esRevisor && c.estadoPago === 'Pendiente' && c.usuarioId !== user?.usuarioId ? (
               <View style={styles.acciones}>
-                <Button title="Registrar pago en efectivo" variant="plain" size="small" icon="cash-outline" onPress={() => aprobar(c)} loading={ocupado === c.cuotaId} />
+                <Button
+                  title={gasto.pagadoPorId ? 'Ya me pagó' : 'Registrar pago en efectivo'}
+                  variant="plain"
+                  size="small"
+                  icon={gasto.pagadoPorId ? 'checkmark-circle-outline' : 'cash-outline'}
+                  onPress={() => aprobar(c)}
+                  loading={ocupado === c.cuotaId}
+                />
               </View>
             ) : null}
           </View>
