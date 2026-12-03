@@ -20,6 +20,7 @@ builder.Services.AddScoped<IGastoService, GastoService>();
 builder.Services.AddScoped<IGrupoService, GrupoService>();
 builder.Services.AddScoped<IRecurrenteService, RecurrenteService>();
 builder.Services.AddScoped<IEstadoCuentaService, EstadoCuentaService>();
+builder.Services.AddScoped<ICuotaService, CuotaService>(); // NUEVO: registro de pagos
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>

@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
@@ -7,6 +7,7 @@ import { MiGrupo } from '../types/grupos';
 import { Section, Row, Field, Button, Avatar, Chip } from '../components/IOS';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, formatMoney } from '../theme/ios';
+import { avisar } from '../utils/alerta';
 
 // Multigrupo: ver todos mis grupos, cambiar el grupo activo, crear uno nuevo o unirme con código.
 // CAMBIO (iOS v2): avatar de color por grupo, chips de rol/deuda y marca de selección.
@@ -43,32 +44,32 @@ export default function GroupsScreen() {
   };
 
   const crear = async () => {
-    if (!nombreNuevo.trim()) return Alert.alert('Validación', 'Escribe el nombre del grupo.');
+    if (!nombreNuevo.trim()) return avisar('Validación', 'Escribe el nombre del grupo.');
     try {
       setGuardando(true);
       const g = await grupoService.crearGrupo(nombreNuevo.trim());
       setNombreNuevo('');
       await cambiarGrupo(g);
-      Alert.alert('Grupo creado', `Comparte el código ${g.codigoInvitacion} para invitar a otros.`);
+      avisar('Grupo creado', `Comparte el código ${g.codigoInvitacion} para invitar a otros.`);
       cargar();
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.mensaje || 'No se pudo crear el grupo.');
+      avisar('Error', error.response?.data?.mensaje || 'No se pudo crear el grupo.');
     } finally {
       setGuardando(false);
     }
   };
 
   const unirse = async () => {
-    if (!codigo.trim()) return Alert.alert('Validación', 'Escribe el código de invitación.');
+    if (!codigo.trim()) return avisar('Validación', 'Escribe el código de invitación.');
     try {
       setGuardando(true);
       const g = await grupoService.unirse(codigo.trim());
       setCodigo('');
       await cambiarGrupo(g);
-      Alert.alert('¡Listo!', `Ahora eres miembro de ${g.nombreGrupo}.`);
+      avisar('¡Listo!', `Ahora eres miembro de ${g.nombreGrupo}.`);
       cargar();
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.mensaje || 'No se pudo unir al grupo.');
+      avisar('Error', error.response?.data?.mensaje || 'No se pudo unir al grupo.');
     } finally {
       setGuardando(false);
     }

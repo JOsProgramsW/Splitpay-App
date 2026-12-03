@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { recurrenteService } from '../services/recurrenteService';
 import { Frecuencia } from '../types/recurrentes';
 import { Ionicons } from '@expo/vector-icons';
 import { Section, Field, Button, Segmented, IconTile } from '../components/IOS';
+import { DateField } from '../components/DateField';
 import { iconoDeGasto } from '../utils/iconos';
 import { colors, type } from '../theme/ios';
 import { hoyISO, esFechaValida } from '../utils/fechas';
+import { avisar } from '../utils/alerta';
 
 // NUEVO (pagos periódicos): alta de un gasto que se repite cada semana, quincena o mes.
 export default function CreateRecurringScreen() {
@@ -21,9 +23,9 @@ export default function CreateRecurringScreen() {
 
   const guardar = async () => {
     const montoNum = parseFloat(monto) || 0;
-    if (!concepto.trim()) return Alert.alert('Validación', 'Ingresa el concepto.');
-    if (montoNum <= 0) return Alert.alert('Validación', 'El monto debe ser mayor a $0.00.');
-    if (!esFechaValida(fechaInicio)) return Alert.alert('Validación', 'La fecha debe tener el formato AAAA-MM-DD.');
+    if (!concepto.trim()) return avisar('Validación', 'Ingresa el concepto.');
+    if (montoNum <= 0) return avisar('Validación', 'El monto debe ser mayor a $0.00.');
+    if (!esFechaValida(fechaInicio)) return avisar('Validación', 'La fecha debe tener el formato AAAA-MM-DD.');
 
     try {
       setGuardando(true);
@@ -34,9 +36,10 @@ export default function CreateRecurringScreen() {
         frecuencia,
         fechaInicio,
       });
-      Alert.alert('Listo', 'Pago periódico programado.', [{ text: 'Aceptar', onPress: () => navigation.goBack() }]);
+      avisar('Listo', 'Pago periódico programado.');
+      navigation.goBack();
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.mensaje || 'No se pudo guardar.');
+      avisar('Error', error.response?.data?.mensaje || 'No se pudo guardar.');
     } finally {
       setGuardando(false);
     }
@@ -72,7 +75,8 @@ export default function CreateRecurringScreen() {
       </Section>
 
       <Section title="Primer cobro" index={2} footer="Si la fecha es hoy o ya pasó, el gasto se genera de inmediato.">
-        <Field label="Fecha" placeholder="AAAA-MM-DD" value={fechaInicio} onChangeText={setFechaInicio} />
+        {/* CAMBIO: calendario en lugar de escribir AAAA-MM-DD */}
+        <DateField label="Fecha" value={fechaInicio} onChange={setFechaInicio} />
       </Section>
 
       <View style={{ paddingHorizontal: 16 }}>

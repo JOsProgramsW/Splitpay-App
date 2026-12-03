@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, Alert, RefreshControl, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch, RefreshControl, Platform } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { recurrenteService } from '../services/recurrenteService';
@@ -8,6 +8,7 @@ import { Section, Row, IconTile, Chip, Pressy, FadeIn, Button } from '../compone
 import { Ionicons } from '@expo/vector-icons';
 import { colors, type, formatMoney, raisedShadow } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
+import { avisar, confirmar } from '../utils/alerta';
 
 // Pagos periódicos: lista de gastos que se repiten. El admin puede pausarlos (switch),
 // eliminarlos (mantener presionado) y crear nuevos (botón "+" del encabezado).
@@ -52,23 +53,19 @@ export default function RecurringPaymentsScreen() {
       await recurrenteService.cambiarEstado(r.recurrenteId, activo);
       setLista((prev) => prev.map((x) => (x.recurrenteId === r.recurrenteId ? { ...x, activo } : x)));
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.mensaje || 'No se pudo actualizar.');
+      avisar('Error', error.response?.data?.mensaje || 'No se pudo actualizar.');
     }
   };
 
   const eliminar = (r: GastoRecurrente) => {
     if (!esAdmin) return;
-    Alert.alert('Eliminar pago periódico', `"${r.concepto}" dejará de generarse. Los gastos ya creados se conservan.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          await recurrenteService.eliminar(r.recurrenteId);
-          cargar();
-        },
-      },
-    ]);
+    confirmar('Eliminar pago periódico', `"${r.concepto}" dejará de generarse. Los gastos ya creados se conservan.`, 'Eliminar', true).then(
+      async (ok) => {
+        if (!ok) return;
+        await recurrenteService.eliminar(r.recurrenteId);
+        cargar();
+      }
+    );
   };
 
   const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });

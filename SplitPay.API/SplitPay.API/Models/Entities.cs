@@ -49,6 +49,12 @@ public class CuotaIndividual
     [Column(TypeName = "decimal(10,2)")]
     public decimal MontoAsignado { get; set; }
     public string EstadoPago { get; set; } = "Pendiente";
+
+    // NUEVO (registro de pagos): cuándo se reportó/aprobó el pago y una nota opcional
+    public DateTime? FechaPago { get; set; }
+
+    [MaxLength(150)]
+    public string? NotaPago { get; set; }
 }
 // ===== NUEVO: Gestión multigrupo =====
 // Un usuario puede pertenecer a varios grupos y tener un rol distinto en cada uno.

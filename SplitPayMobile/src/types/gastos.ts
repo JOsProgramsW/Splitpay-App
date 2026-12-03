@@ -4,6 +4,26 @@ export interface CuotaDetalle {
   nombreUsuario: string;
   montoAsignado: number;
   estadoPago: 'Pendiente' | 'EnRevision' | 'Pagado' | string;
+  fechaPago?: string | null; // NUEVO (registro de pagos)
+  notaPago?: string | null;
+}
+
+// NUEVO (registro de pagos): cuota que un miembro reportó y espera revisión del admin
+export interface CuotaRevision {
+  cuotaId: number;
+  gastoId: number;
+  concepto: string;
+  usuarioId: number;
+  nombreUsuario: string;
+  montoAsignado: number;
+  estadoPago: string;
+  fechaPago?: string | null;
+  notaPago?: string | null;
+}
+
+export interface UpdateGastoRequest {
+  concepto: string;
+  descripcion?: string;
 }
 
 export interface GastoResponse {

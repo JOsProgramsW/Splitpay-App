@@ -1,5 +1,5 @@
 import apiClient from '../api/apiClient';
-import { CreateGastoRequest, GastoResponse, GrupoResumen } from '../types/gastos';
+import { CreateGastoRequest, GastoResponse, GrupoResumen, UpdateGastoRequest } from '../types/gastos';
 
 export const gastoService = {
   obtenerResumenGrupo: async (): Promise<GrupoResumen> => {
@@ -16,6 +16,16 @@ export const gastoService = {
   crearGasto: async (datos: CreateGastoRequest): Promise<GastoResponse> => {
     const response = await apiClient.post<GastoResponse>('/Gastos', datos);
     return response.data;
+  },
+
+  // NUEVO: detalle y edición de un gasto
+  obtenerGasto: async (gastoId: number): Promise<GastoResponse> => {
+    const response = await apiClient.get<GastoResponse>(`/Gastos/${gastoId}`);
+    return response.data;
+  },
+
+  actualizarGasto: async (gastoId: number, datos: UpdateGastoRequest): Promise<void> => {
+    await apiClient.put(`/Gastos/${gastoId}`, datos);
   },
 
   eliminarGasto: async (gastoId: number): Promise<void> => {

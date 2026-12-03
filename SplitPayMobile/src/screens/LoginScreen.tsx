@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { Section, Field, Button, Segmented, FadeIn } from '../components/IOS';
 import { colors, sheen, type, raisedShadow } from '../theme/ios';
+import { avisar } from '../utils/alerta';
 
 // CAMBIO (iOS v2): fondo gris agrupado de iOS, icono de app sólido con sombra y formulario en secciones.
 // La lógica de login/registro no cambió.
@@ -27,7 +28,7 @@ export default function LoginScreen() {
 
   const handleSubmit = async () => {
     if (!email || !password || (isRegister && !nombreCompleto)) {
-      Alert.alert('Campos requeridos', 'Por favor completa los datos obligatorios.');
+      avisar('Campos requeridos', 'Por favor completa los datos obligatorios.');
       return;
     }
 
@@ -42,7 +43,7 @@ export default function LoginScreen() {
       await signIn(response.data);
     } catch (error: any) {
       const msg = error.response?.data?.mensaje || 'No se pudo conectar con el servidor.';
-      Alert.alert('Error de autenticación', msg);
+      avisar('Error de autenticación', msg);
     } finally {
       setLoading(false);
     }

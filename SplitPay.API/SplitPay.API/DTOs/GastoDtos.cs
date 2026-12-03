@@ -33,6 +33,8 @@ public class CuotaDetalleDto
     public string NombreUsuario { get; set; } = string.Empty;
     public decimal MontoAsignado { get; set; }
     public string EstadoPago { get; set; } = string.Empty;
+    public DateTime? FechaPago { get; set; }   // NUEVO (registro de pagos)
+    public string? NotaPago { get; set; }      // NUEVO (registro de pagos)
 }
 
 public class GastoResponseDto

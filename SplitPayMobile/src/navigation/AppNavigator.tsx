@@ -12,6 +12,8 @@ import GroupsScreen from '../screens/GroupsScreen';
 import RecurringPaymentsScreen from '../screens/RecurringPaymentsScreen';
 import CreateRecurringScreen from '../screens/CreateRecurringScreen';
 import AccountStatementScreen from '../screens/AccountStatementScreen';
+import ExpenseDetailScreen from '../screens/ExpenseDetailScreen';
+import ApprovalsScreen from '../screens/ApprovalsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -62,6 +64,13 @@ export default function AppNavigator() {
             <Stack.Screen name="Recurring" component={RecurringPaymentsScreen} options={{ ...largeTitle, title: 'Pagos periódicos' }} />
             <Stack.Screen name="CreateRecurring" component={CreateRecurringScreen} options={{ ...modalSheet, title: 'Nuevo pago periódico' }} />
             <Stack.Screen name="Statement" component={AccountStatementScreen} options={{ ...largeTitle, title: 'Estado de cuenta' }} />
+            {/* NUEVO (registro de pagos) */}
+            <Stack.Screen
+              name="ExpenseDetail"
+              component={ExpenseDetailScreen}
+              options={{ title: 'Detalle del gasto', headerShadowVisible: false, headerStyle: { backgroundColor: colors.groupedBackground } }}
+            />
+            <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ ...largeTitle, title: 'Por aprobar' }} />
           </>
         ) : (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />

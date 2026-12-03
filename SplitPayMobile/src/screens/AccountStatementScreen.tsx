@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -11,7 +11,9 @@ import { Section, Row, Field, Button, Segmented, FadeIn, Avatar, IconTile, Progr
 import { iconoDeGasto } from '../utils/iconos';
 import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow } from '../theme/ios';
+import { DateField } from '../components/DateField';
 import { esFechaValida, rangoEsteMes, rangoMesPasado, rangoUltimos3Meses } from '../utils/fechas';
+import { avisar } from '../utils/alerta';
 
 type Rango = 'Mes' | 'Anterior' | 'Trimestre' | 'Otro';
 
@@ -52,15 +54,15 @@ export default function AccountStatementScreen() {
 
   const generar = async () => {
     if (!esFechaValida(desde) || !esFechaValida(hasta))
-      return Alert.alert('Validación', 'Las fechas deben tener el formato AAAA-MM-DD.');
-    if (desde > hasta) return Alert.alert('Validación', 'La fecha inicial no puede ser mayor a la final.');
-    if (seleccionados.length === 0) return Alert.alert('Validación', 'Selecciona al menos un grupo.');
+      return avisar('Validación', 'Las fechas deben tener el formato AAAA-MM-DD.');
+    if (desde > hasta) return avisar('Validación', 'La fecha inicial no puede ser mayor a la final.');
+    if (seleccionados.length === 0) return avisar('Validación', 'Selecciona al menos un grupo.');
 
     try {
       setGenerando(true);
       setEstado(await estadoCuentaService.generar(desde, hasta, seleccionados));
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.mensaje || 'No se pudo generar el estado de cuenta.');
+      avisar('Error', error.response?.data?.mensaje || 'No se pudo generar el estado de cuenta.');
     } finally {
       setGenerando(false);
     }
@@ -93,8 +95,9 @@ export default function AccountStatementScreen() {
             onChange={cambiarRango}
           />
         </View>
-        <Field label="Desde" placeholder="AAAA-MM-DD" value={desde} onChangeText={(t) => { setDesde(t); setRango('Otro'); }} />
-        <Field label="Hasta" placeholder="AAAA-MM-DD" value={hasta} onChangeText={(t) => { setHasta(t); setRango('Otro'); }} />
+        {/* CAMBIO: calendario en lugar de escribir AAAA-MM-DD */}
+        <DateField label="Desde" value={desde} onChange={(t) => { setDesde(t); setRango('Otro'); }} />
+        <DateField label="Hasta" value={hasta} onChange={(t) => { setHasta(t); setRango('Otro'); }} />
       </Section>
 
       <Section title="Grupos" index={1} footer="Puedes combinar varios grupos en un solo estado de cuenta.">

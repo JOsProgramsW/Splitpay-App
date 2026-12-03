@@ -9,6 +9,7 @@ La base `SplitPayDB` ya está creada en `(localdb)\MSSQLLocalDB`, con todas sus 
 Si algún día necesitas crearla de nuevo, abre `Base de datos/SplitPayDB.sql` en SQL Server Management Studio o en VS Code (extensión *SQL Server (mssql)*) y ejecútalo con el servidor `(localdb)\MSSQLLocalDB`.
 
 > Si ya tenías una base **anterior** a la v2, ejecuta `Base de datos/SplitPayDB_migracion_v2.sql`.
+> Si tu base es de la v2, ejecuta `Base de datos/SplitPayDB_migracion_v3.sql` (registro de pagos).
 
 ## 2. API (terminal 1)
 
@@ -18,6 +19,7 @@ dotnet run --launch-profile http
 ```
 - Queda escuchando en `http://localhost:5000`.
 - Swagger: http://localhost:5000/swagger
+- Pruebas unitarias: en la carpeta `SplitPay.API` ejecuta `dotnet test`.
 
 ## 3. App (terminal 2)
 

@@ -1,15 +1,17 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { gastoService } from '../services/gastoService';
+import { cuotaService } from '../services/cuotaService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
 import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName } from '../components/IOS';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
+import { confirmar } from '../utils/alerta';
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
@@ -21,6 +23,7 @@ export default function HomeScreen() {
   const [resumen, setResumen] = useState<GrupoResumen | null>(null);
   const [ultimosGastos, setUltimosGastos] = useState<GastoResponse[]>([]);
   const [totalGastos, setTotalGastos] = useState(0);
+  const [porAprobar, setPorAprobar] = useState(0); // NUEVO: pagos reportados que el admin debe revisar
   const [cargando, setCargando] = useState(true);
 
   const cargarDashboard = async () => {
@@ -30,6 +33,7 @@ export default function HomeScreen() {
       setResumen(datosResumen);
       setUltimosGastos(listaGastos.slice(0, 3));
       setTotalGastos(listaGastos.length);
+      setPorAprobar(esAdmin ? (await cuotaService.listarPorAprobar()).length : 0);
     } catch (error) {
       console.error('Error al cargar dashboard:', error);
     } finally {
@@ -40,14 +44,12 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       cargarDashboard();
-    }, [grupoActivo?.grupoId])
+    }, [grupoActivo?.grupoId, esAdmin])
   );
 
-  const confirmarCerrarSesion = () =>
-    Alert.alert('Cerrar sesión', '¿Seguro que quieres salir?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Cerrar sesión', style: 'destructive', onPress: signOut },
-    ]);
+  const confirmarCerrarSesion = async () => {
+    if (await confirmar('Cerrar sesión', '¿Seguro que quieres salir?', 'Cerrar sesión', true)) signOut();
+  };
 
   const porRecaudar = resumen?.totalPorRecaudarGrupo ?? 0;
   const recaudado = resumen?.totalRecaudadoGrupo ?? 0;
@@ -154,6 +156,20 @@ export default function HomeScreen() {
         ))}
       </View>
 
+      {esAdmin ? (
+        <Section index={6} footer={porAprobar > 0 ? 'Miembros que marcaron su cuota como pagada.' : undefined}>
+          <Row
+            icon="checkmark-done"
+            tint={porAprobar > 0 ? 'orange' : 'green'}
+            title="Pagos por aprobar"
+            subtitle={porAprobar > 0 ? undefined : 'Todo revisado'}
+            value={porAprobar > 0 ? String(porAprobar) : undefined}
+            valueColor={colors.orange}
+            onPress={() => navigation.navigate('Approvals')}
+          />
+        </Section>
+      ) : null}
+
       <Section title="Mis grupos" index={6}>
         <Row
           left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} />}
@@ -169,7 +185,7 @@ export default function HomeScreen() {
         footer={ultimosGastos.length === 0 ? 'Aún no hay gastos registrados en el grupo.' : undefined}
       >
         {ultimosGastos.map((g) => (
-          <Pressy key={g.gastoId} onPress={() => navigation.navigate('ExpensesList')} escala={0.985}>
+          <Pressy key={g.gastoId} onPress={() => navigation.navigate('ExpenseDetail', { gastoId: g.gastoId })} escala={0.985}>
             <ExpenseCard gasto={g} />
           </Pressy>
         ))}

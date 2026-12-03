@@ -60,8 +60,8 @@ public class GastoService : IGastoService
             throw new InvalidOperationException("El grupo no tiene miembros activos para prorratear el gasto.");
 
         // Cálculo equitativo con precisión de 2 decimales y ajuste de redondeo en el primer integrante
-        decimal cuotaBase = Math.Floor((dto.MontoTotal / miembros.Count) * 100) / 100;
-        decimal residuo = dto.MontoTotal - (cuotaBase * miembros.Count);
+        // Prorrateo en ReglasPago para poder probarlo con pruebas unitarias
+        var montos = ReglasPago.Prorratear(dto.MontoTotal, miembros.Count);
 
         var nuevoGasto = new GastoComun
         {
@@ -76,7 +76,7 @@ public class GastoService : IGastoService
         var cuotas = new List<CuotaIndividual>();
         for (int i = 0; i < miembros.Count; i++)
         {
-            decimal montoMiembro = (i == 0) ? cuotaBase + residuo : cuotaBase;
+            decimal montoMiembro = montos[i];
             cuotas.Add(new CuotaIndividual
             {
                 UsuarioId = miembros[i].UsuarioId,
@@ -118,7 +118,9 @@ public class GastoService : IGastoService
                     UsuarioId = c.UsuarioId,
                     NombreUsuario = miembros.FirstOrDefault(m => m.UsuarioId == c.UsuarioId)?.NombreCompleto ?? "Usuario",
                     MontoAsignado = c.MontoAsignado,
-                    EstadoPago = c.EstadoPago
+                    EstadoPago = c.EstadoPago,
+                    FechaPago = c.FechaPago,
+                    NotaPago = c.NotaPago
                 }).ToList()
             };
 

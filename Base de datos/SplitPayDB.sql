@@ -34,7 +34,9 @@ CREATE TABLE CuotasIndividuales (
     GastoId INT NOT NULL FOREIGN KEY REFERENCES GastosComunes(GastoId) ON DELETE CASCADE,
     UsuarioId INT NOT NULL FOREIGN KEY REFERENCES Usuarios(UsuarioId),
     MontoAsignado DECIMAL(10,2) NOT NULL CHECK (MontoAsignado > 0),
-    EstadoPago VARCHAR(20) NOT NULL DEFAULT 'Pendiente' CHECK (EstadoPago IN ('Pendiente', 'EnRevision', 'Pagado'))
+    EstadoPago VARCHAR(20) NOT NULL DEFAULT 'Pendiente' CHECK (EstadoPago IN ('Pendiente', 'EnRevision', 'Pagado')),
+    FechaPago DATETIME NULL,          -- NUEVO (registro de pagos)
+    NotaPago NVARCHAR(150) NULL       -- NUEVO (registro de pagos)
 );
 
 CREATE TABLE PagosRegistrados (

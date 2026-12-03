@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { gastoService } from '../services/gastoService';
 import { Section, Field, Button, IconTile } from '../components/IOS';
 import { iconoDeGasto } from '../utils/iconos';
 import { colors, type, formatMoney } from '../theme/ios';
+import { avisar } from '../utils/alerta';
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
 
@@ -22,11 +23,11 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 
   const handleGuardar = async () => {
     if (!concepto.trim()) {
-      Alert.alert('Validación', 'Ingresa el concepto del gasto.');
+      avisar('Validación', 'Ingresa el concepto del gasto.');
       return;
     }
     if (montoNumerico <= 0) {
-      Alert.alert('Validación', 'El monto total debe ser mayor a $0.00.');
+      avisar('Validación', 'El monto total debe ser mayor a $0.00.');
       return;
     }
 
@@ -37,11 +38,10 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         descripcion: descripcion.trim() || undefined,
         montoTotal: montoNumerico,
       });
-      Alert.alert('Listo', 'Gasto registrado y cuotas asignadas equitativamente.', [
-        { text: 'Aceptar', onPress: () => navigation.goBack() },
-      ]);
+      avisar('Listo', 'Gasto registrado y cuotas asignadas equitativamente.');
+      navigation.goBack();
     } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.mensaje || 'No se pudo registrar el gasto.');
+      avisar('Error', error.response?.data?.mensaje || 'No se pudo registrar el gasto.');
     } finally {
       setGuardando(false);
     }

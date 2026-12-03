@@ -1,15 +1,16 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { gastoService } from '../services/gastoService';
 import { GastoResponse } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Segmented, FadeIn, IconTile } from '../components/IOS';
+import { Section, Segmented, FadeIn, IconTile, Pressy } from '../components/IOS';
 import { colors, type } from '../theme/ios';
 
 // CAMBIO (iOS): filtros con control segmentado y lista agrupada.
 // CAMBIO (iOS v2): entrada animada y estado vacío ilustrado.
 export default function ExpensesListScreen() {
+  const navigation = useNavigation<any>();
   const [gastos, setGastos] = useState<GastoResponse[]>([]);
   const [filtro, setFiltro] = useState<'Todos' | 'Pendientes'>('Todos');
   const [cargando, setCargando] = useState(true);
@@ -55,7 +56,10 @@ export default function ExpensesListScreen() {
       ) : (
         <Section index={1} footer={`${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}`}>
           {gastos.map((g) => (
-            <ExpenseCard key={g.gastoId} gasto={g} />
+            // NUEVO: al tocar un gasto se abre su detalle (cuotas y pagos)
+            <Pressy key={g.gastoId} onPress={() => navigation.navigate('ExpenseDetail', { gastoId: g.gastoId })} escala={0.985} atenuar>
+              <ExpenseCard gasto={g} />
+            </Pressy>
           ))}
         </Section>
       )}
