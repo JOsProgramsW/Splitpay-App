@@ -1,24 +1,42 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import React, { useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  Animated,
+  Easing,
+  useWindowDimensions,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
-import { Button, FadeIn, IconTile, Pressy, tap } from '../components/IOS';
+import { Button, FadeIn, IconTile, Pressy, tap, useReducedMotion } from '../components/IOS';
 import { GrupoEntradas, Entrada } from '../components/Entradas';
 import { HeroSlides, Indicadores, SLIDES, useSlideActual } from '../components/HeroSlides';
-import { colors, type } from '../theme/ios';
+import { colors, motion, type } from '../theme/ios';
 import { avisar } from '../utils/alerta';
 import { useEsAncho } from '../utils/pantalla';
 
-// CAMBIO (v8): las fotos solo están en la bienvenida. Crear cuenta e Iniciar sesión son formularios
-// limpios (sin foto) y crear cuenta ya no pide el nombre: la app lo pide al entrar por primera vez.
+// CAMBIO (v9): una sola foto que nunca se desmonta. En la bienvenida ocupa la parte de arriba y,
+// al tocar "Comenzar" o "Inicia sesión", se encoge suavemente a una franja (las fotos siguen pasando).
+// El formulario queda centrado en el espacio libre y el cambio entre apartados es un fundido
+// con un pequeño desplazamiento, no un corte.
+// v8: formularios limpios; el nombre se pide al entrar por primera vez ("¿Cómo te llamas?").
 // v7: logo arriba del título; separador «o» con Google y Apple (solo diseño).
 // v6: fotos con un mismo tono azul, control de página de iOS, tipografía y márgenes de iOS.
-// v5: bienvenida con fotos que cambian solas (cena, depa, viaje, súper), "Comenzar" e "Inicia sesión".
+// v5: bienvenida con fotos que cambian solas, "Comenzar" e "Inicia sesión".
 
 type Paso = 'inicio' | 'entrar' | 'registro';
+
+const DURACION_FOTO = 560; // la foto se encoge/crece
+const SALIDA = 140; // el contenido anterior se desvanece
+const ENTRADA = 380; // el contenido nuevo aparece
 
 // Logo: ícono de la app y nombre
 const Logo: React.FC = () => (
@@ -47,10 +65,25 @@ const BotonSocial: React.FC<{ marca: 'google' | 'apple' }> = ({ marca }) => {
   );
 };
 
+// Botón atrás circular (sobre la foto es translúcido; sobre el fondo, gris de iOS)
+const BotonAtras: React.FC<{ onPress: () => void; sobreFoto?: boolean }> = ({ onPress, sobreFoto }) => (
+  <Pressable
+    onPress={onPress}
+    style={[styles.atras, sobreFoto ? styles.atrasFoto : styles.atrasFondo]}
+    accessibilityRole="button"
+    accessibilityLabel="Atrás"
+    hitSlop={4}
+  >
+    <Ionicons name="chevron-back" size={20} color={sobreFoto ? '#FFFFFF' : colors.label} style={{ marginLeft: -2 }} />
+  </Pressable>
+);
+
 export default function LoginScreen() {
   const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
+  const { height: alto } = useWindowDimensions();
   const esAncho = useEsAncho();
+  const reducir = useReducedMotion();
   const [actual, setActual] = useSlideActual();
 
   const [paso, setPaso] = useState<Paso>('inicio');
@@ -59,9 +92,32 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const registro = paso === 'registro';
 
+  // fase: 0 = bienvenida (foto grande), 1 = formulario (franja). vista: opacidad del contenido.
+  const fase = useRef(new Animated.Value(0)).current;
+  const vista = useRef(new Animated.Value(1)).current;
+  const cambiando = useRef(false);
+
+  // Alto de la foto en el teléfono: en la bienvenida deja justo el espacio del texto;
+  // en los formularios queda una franja de ~22 % de la pantalla
+  const altoBienvenida = Math.max(alto * 0.42, alto - (372 + insets.bottom));
+  const altoFranja = Math.max(insets.top + 120, Math.round(alto * 0.22));
+
   const ir = (p: Paso) => {
+    if (p === paso || cambiando.current) return;
     tap();
-    setPaso(p);
+    cambiando.current = true;
+    Animated.timing(fase, {
+      toValue: p === 'inicio' ? 0 : 1,
+      duration: reducir ? 0 : DURACION_FOTO,
+      easing: Easing.bezier(0.32, 0.72, 0, 1), // curva de las hojas de iOS
+      useNativeDriver: false, // anima el alto
+    }).start();
+    Animated.timing(vista, { toValue: 0, duration: SALIDA, easing: Easing.out(Easing.quad), useNativeDriver: motion.native }).start(() => {
+      setPaso(p);
+      Animated.timing(vista, { toValue: 1, duration: reducir ? 0 : ENTRADA, easing: motion.easeOut, useNativeDriver: motion.native }).start(
+        () => (cambiando.current = false),
+      );
+    });
   };
 
   const handleSubmit = async () => {
@@ -87,88 +143,15 @@ export default function LoginScreen() {
     }
   };
 
-  // ----- Crear cuenta / Iniciar sesión: formulario limpio, sin foto (igual en teléfono y PC) -----
-  if (paso !== 'inicio') {
-    return (
-      <View style={styles.fondo}>
-        <StatusBar style="dark" />
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView
-            contentContainerStyle={[styles.formScroll, { paddingTop: insets.top, paddingBottom: insets.bottom + 8 }]}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.formColumna}>
-              {/* Barra de 44 pt con el botón atrás */}
-              <View style={styles.barra}>
-                <Pressable onPress={() => ir('inicio')} style={styles.atras} accessibilityRole="button" accessibilityLabel="Atrás" hitSlop={4}>
-                  <Ionicons name="chevron-back" size={20} color={colors.label} style={{ marginLeft: -2 }} />
-                </Pressable>
-              </View>
+  // El contenido entra con fundido y sube 12 pt
+  const estiloVista = {
+    opacity: vista,
+    transform: [{ translateY: vista.interpolate({ inputRange: [0, 1], outputRange: [reducir ? 0 : 12, 0] }) }],
+  };
 
-              <FadeIn key={paso} style={styles.form}>
-                <View>
-                  <Text style={styles.titulo}>{registro ? 'Crea tu cuenta' : 'Inicia sesión'}</Text>
-                  <Text style={styles.subtitulo}>
-                    {registro ? 'Con tu correo y una contraseña. Tu nombre te lo pedimos después.' : 'Qué gusto verte de nuevo.'}
-                  </Text>
-                </View>
-
-                <GrupoEntradas>
-                  <Entrada
-                    placeholder="Correo"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    autoComplete="email"
-                    textContentType="emailAddress"
-                    value={email}
-                    onChangeText={setEmail}
-                    returnKeyType="next"
-                  />
-                  <Entrada
-                    placeholder={registro ? 'Contraseña (mínimo 6)' : 'Contraseña'}
-                    secureTextEntry
-                    autoComplete={registro ? 'new-password' : 'current-password'}
-                    textContentType={registro ? 'newPassword' : 'password'}
-                    value={password}
-                    onChangeText={setPassword}
-                    onSubmitEditing={handleSubmit}
-                    returnKeyType="go"
-                  />
-                </GrupoEntradas>
-
-                <Button title={registro ? 'Crear cuenta' : 'Iniciar sesión'} onPress={handleSubmit} loading={loading} />
-
-                <View style={styles.separador}>
-                  <View style={styles.linea} />
-                  <Text style={styles.separadorTexto}>o</Text>
-                  <View style={styles.linea} />
-                </View>
-                <View style={{ gap: 10 }}>
-                  <BotonSocial marca="google" />
-                  <BotonSocial marca="apple" />
-                </View>
-              </FadeIn>
-
-              {/* El cambio de pantalla queda abajo, como en las apps de Apple */}
-              <View style={{ flex: 1, minHeight: 24 }} />
-              <Pressable onPress={() => ir(registro ? 'entrar' : 'registro')} style={styles.cambiar} accessibilityRole="button">
-                <Text style={styles.cambiarTexto}>
-                  {registro ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}
-                  <Text style={styles.cambiarLink}>{registro ? 'Inicia sesión' : 'Crea una'}</Text>
-                </Text>
-              </Pressable>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </View>
-    );
-  }
-
-  // ----- Bienvenida: fotos con el mismo tono azul -----
+  // ----- Contenido -----
   const slide = SLIDES[actual];
 
-  // El texto cambia junto con la foto; alto fijo para que el botón no brinque entre slides
   const bienvenida = (
     <View style={styles.contenido}>
       <View style={styles.bloqueTexto}>
@@ -187,36 +170,131 @@ export default function LoginScreen() {
     </View>
   );
 
-  // Control de página arriba a la derecha, en la barra de 44 pt
-  const barraFotos = (paddingTop: number) => (
-    <View style={[styles.barraFotos, { paddingTop }]}>
-      <Indicadores actual={actual} onSelect={setActual} />
+  const formulario = (
+    <View style={styles.form}>
+      {esAncho ? <BotonAtras onPress={() => ir('inicio')} /> : null}
+      <View>
+        <Text style={styles.titulo}>{registro ? 'Crea tu cuenta' : 'Inicia sesión'}</Text>
+        <Text style={styles.subtitulo}>
+          {registro ? 'Con tu correo y una contraseña. Tu nombre te lo pedimos después.' : 'Qué gusto verte de nuevo.'}
+        </Text>
+      </View>
+
+      <GrupoEntradas>
+        <Entrada
+          placeholder="Correo"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          value={email}
+          onChangeText={setEmail}
+          returnKeyType="next"
+        />
+        <Entrada
+          placeholder={registro ? 'Contraseña (mínimo 6)' : 'Contraseña'}
+          secureTextEntry
+          autoComplete={registro ? 'new-password' : 'current-password'}
+          textContentType={registro ? 'newPassword' : 'password'}
+          value={password}
+          onChangeText={setPassword}
+          onSubmitEditing={handleSubmit}
+          returnKeyType="go"
+        />
+      </GrupoEntradas>
+
+      <Button title={registro ? 'Crear cuenta' : 'Iniciar sesión'} onPress={handleSubmit} loading={loading} />
+
+      <View style={styles.separador}>
+        <View style={styles.linea} />
+        <Text style={styles.separadorTexto}>o</Text>
+        <View style={styles.linea} />
+      </View>
+      <View style={{ gap: 10 }}>
+        <BotonSocial marca="google" />
+        <BotonSocial marca="apple" />
+      </View>
     </View>
   );
 
-  // PC: foto a la izquierda, texto a la derecha
+  const cambiarCuenta = (
+    <Pressable onPress={() => ir(registro ? 'entrar' : 'registro')} style={styles.cambiar} accessibilityRole="button">
+      <Text style={styles.cambiarTexto}>
+        {registro ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}
+        <Text style={styles.cambiarLink}>{registro ? 'Inicia sesión' : 'Crea una'}</Text>
+      </Text>
+    </Pressable>
+  );
+
+  // ----- PC: la foto se queda a la izquierda; a la derecha cambia el contenido, centrado -----
   if (esAncho) {
     return (
       <View style={[styles.fondo, styles.filaAncha]}>
         <StatusBar style="light" />
         <HeroSlides actual={actual} fundido={false} style={styles.heroAncho}>
-          {barraFotos(12)}
+          <View style={[styles.barraFotos, { paddingTop: 12, justifyContent: 'flex-end' }]}>
+            <Indicadores actual={actual} onSelect={setActual} />
+          </View>
         </HeroSlides>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.columnaAncha}>
-          <View style={{ width: '100%', maxWidth: 420 }}>{bienvenida}</View>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.columnaAncha} keyboardShouldPersistTaps="handled">
+          <Animated.View style={[{ width: '100%', maxWidth: 420 }, estiloVista]}>
+            {paso === 'inicio' ? (
+              bienvenida
+            ) : (
+              <View style={{ gap: 16 }}>
+                {formulario}
+                {cambiarCuenta}
+              </View>
+            )}
+          </Animated.View>
         </ScrollView>
       </View>
     );
   }
 
-  // Teléfono: la foto llena el espacio libre y se funde con el fondo; el texto queda abajo
+  // ----- Teléfono -----
+  const altoFoto = fase.interpolate({ inputRange: [0, 1], outputRange: [altoBienvenida, altoFranja] });
+  const verPuntos = fase.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' });
+  const verAtras = fase.interpolate({ inputRange: [0.5, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+
   return (
     <View style={styles.fondo}>
       <StatusBar style="light" />
-      <HeroSlides actual={actual} style={{ flex: 1 }}>
-        {barraFotos(insets.top)}
-      </HeroSlides>
-      <View style={[styles.debajo, { paddingBottom: insets.bottom + 8 }]}>{bienvenida}</View>
+      {/* La foto: siempre la misma; solo cambia su alto */}
+      <Animated.View style={{ height: altoFoto }}>
+        <HeroSlides actual={actual} style={StyleSheet.absoluteFill} />
+        <View style={[styles.barraFotos, { paddingTop: insets.top }]}>
+          <Animated.View style={{ opacity: verAtras }} pointerEvents={paso === 'inicio' ? 'none' : 'auto'}>
+            <BotonAtras onPress={() => ir('inicio')} sobreFoto />
+          </Animated.View>
+          <Animated.View style={{ opacity: verPuntos }} pointerEvents={paso === 'inicio' ? 'auto' : 'none'}>
+            <Indicadores actual={actual} onSelect={setActual} />
+          </Animated.View>
+        </View>
+      </Animated.View>
+
+      <KeyboardAvoidingView style={styles.debajo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 8 }}
+          keyboardShouldPersistTaps="handled"
+          scrollEnabled={paso !== 'inicio'}
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View style={[{ flex: 1 }, estiloVista]}>
+            {paso === 'inicio' ? (
+              // Bienvenida: el texto queda abajo, pegado al botón
+              <View style={{ flex: 1, justifyContent: 'flex-end' }}>{bienvenida}</View>
+            ) : (
+              // Formulario: centrado en el espacio libre; el cambio de cuenta abajo
+              <>
+                <View style={styles.centro}>{formulario}</View>
+                {cambiarCuenta}
+              </>
+            )}
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -224,19 +302,20 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   fondo: { flex: 1, backgroundColor: colors.groupedBackground },
 
-  // ----- Bienvenida -----
-  barraFotos: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 20, minHeight: 44 },
+  // Barra de 44 pt sobre la foto: atrás a la izquierda, puntos a la derecha
+  barraFotos: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, minHeight: 44 },
   logo: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 },
   logoTexto: { ...type.headline, color: colors.label },
-  // El texto sube sobre el fundido de la foto, como en la referencia
-  debajo: { marginTop: -44 },
+  // El contenido sube un poco sobre el fundido de la foto
+  debajo: { flex: 1, marginTop: -44 },
   contenido: { paddingHorizontal: 20, gap: 16 },
   bloqueTexto: { minHeight: 194, justifyContent: 'flex-end', paddingBottom: 8 },
+  centro: { flex: 1, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 12 },
   filaAncha: { flexDirection: 'row', padding: 20, gap: 32 },
   heroAncho: { flex: 1, borderRadius: 28 },
   columnaAncha: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24, paddingRight: 4 },
 
-  // ----- Textos (Large Title de 34 pt y Body de 17 pt) -----
+  // Textos (Large Title de 34 pt y Body de 17 pt)
   titulo: { ...type.largeTitle, fontWeight: '700', lineHeight: 40, color: colors.label },
   subtitulo: { ...type.body, color: colors.secondaryLabel, marginTop: 8, lineHeight: 23 },
   // Área táctil mínima de 44 pt
@@ -244,12 +323,11 @@ const styles = StyleSheet.create({
   cambiarTexto: { ...type.subhead, color: colors.secondaryLabel },
   cambiarLink: { color: colors.blue, fontWeight: '600' },
 
-  // ----- Formularios -----
-  formScroll: { flexGrow: 1, alignItems: 'center' },
-  formColumna: { flex: 1, width: '100%', maxWidth: 440, paddingHorizontal: 20 },
-  barra: { height: 44, flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  atras: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.tertiaryFill, alignItems: 'center', justifyContent: 'center' },
-  form: { gap: 20, marginTop: 16 },
+  // Formularios
+  form: { gap: 20, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  atras: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  atrasFoto: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
+  atrasFondo: { backgroundColor: colors.tertiaryFill },
   separador: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   linea: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
   separadorTexto: { ...type.footnote, color: colors.secondaryLabel },

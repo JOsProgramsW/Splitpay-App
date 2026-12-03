@@ -1,21 +1,26 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Pressable, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { Button, FadeIn, IconTile } from '../components/IOS';
 import { GrupoEntradas, Entrada } from '../components/Entradas';
+import { HeroSlides, useSlideActual } from '../components/HeroSlides';
 import { colors, type } from '../theme/ios';
 import { avisar, mensajeDeError } from '../utils/alerta';
 
 // NUEVO (v8): la primera vez que alguien entra sin nombre, se le pide aquí (crear cuenta ya no lo pide).
 // Se guarda con PUT /api/Auth/nombre y luego pasa directo a Inicio.
+// v9: misma franja de fotos que los formularios de entrada y el contenido centrado.
 export default function NombreScreen() {
   const { actualizarNombre, signOut } = useAuth();
   const insets = useSafeAreaInsets();
   const [nombre, setNombre] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const { height: alto } = useWindowDimensions();
+  const [actual] = useSlideActual();
+  const altoFranja = Math.max(insets.top + 120, Math.round(alto * 0.22));
 
   const guardar = async () => {
     const limpio = nombre.trim();
@@ -36,13 +41,17 @@ export default function NombreScreen() {
 
   return (
     <View style={styles.fondo}>
-      <StatusBar style="dark" />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <StatusBar style="light" />
+      {/* Franja de las mismas fotos de la bienvenida */}
+      <HeroSlides actual={actual} style={{ height: altoFranja }} />
+      <KeyboardAvoidingView style={{ flex: 1, marginTop: -44 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 48, paddingBottom: insets.bottom + 8 }]}
+          contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 8 }]}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.columna}>
+            <View style={{ flex: 1 }} />
             <FadeIn style={styles.form}>
               <IconTile icon="person" tint="blue" size={52} />
               <View>

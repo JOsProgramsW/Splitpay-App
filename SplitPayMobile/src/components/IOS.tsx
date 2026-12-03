@@ -50,7 +50,7 @@ export const tap = (fuerte = false) => {
 };
 
 /** Respeta "Reducir movimiento" de Accesibilidad. */
-function useReducedMotion() {
+export function useReducedMotion() {
   const [reducir, setReducir] = useState(false);
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReducir).catch(() => {});
