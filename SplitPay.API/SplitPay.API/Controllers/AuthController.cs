@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SplitPay.API.DTOs;
 using SplitPay.API.Services;
@@ -26,6 +28,23 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             return BadRequest(new { exito = false, mensaje = ex.InnerException?.Message ?? ex.Message });
+        }
+    }
+
+    // NUEVO: la primera vez que alguien entra sin nombre, la app lo pide y lo guarda aquí
+    [Authorize]
+    [HttpPut("nombre")]
+    public async Task<IActionResult> ActualizarNombre([FromBody] ActualizarNombreDto dto)
+    {
+        try
+        {
+            var claim = User.FindFirst(ClaimTypes.NameIdentifier) ?? User.FindFirst("sub");
+            var nombre = await _authService.ActualizarNombreAsync(int.Parse(claim!.Value), dto.NombreCompleto);
+            return Ok(new { exito = true, nombreCompleto = nombre });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
         }
     }
 

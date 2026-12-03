@@ -14,6 +14,7 @@ import CreateRecurringScreen from '../screens/CreateRecurringScreen';
 import AccountStatementScreen from '../screens/AccountStatementScreen';
 import ExpenseDetailScreen from '../screens/ExpenseDetailScreen';
 import ApprovalsScreen from '../screens/ApprovalsScreen';
+import NombreScreen from '../screens/NombreScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -54,7 +55,10 @@ export default function AppNavigator() {
   return (
     <NavigationContainer theme={iosTheme}>
       <Stack.Navigator screenOptions={{ headerTintColor: colors.blue, headerBackTitle: 'Atrás' }}>
-        {user ? (
+        {user && !user.nombreCompleto?.trim() ? (
+          // NUEVO (v8): cuenta recién creada sin nombre: primero se le pregunta cómo se llama
+          <Stack.Screen name="Nombre" component={NombreScreen} options={{ headerShown: false }} />
+        ) : user ? (
           <>
             {/* Inicio dibuja su propio encabezado (avatar, fecha y saludo) */}
             <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false, title: 'Inicio' }} />

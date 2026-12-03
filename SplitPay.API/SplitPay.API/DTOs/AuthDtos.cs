@@ -4,7 +4,8 @@ namespace SplitPay.API.DTOs;
 
 public class RegisterRequestDto
 {
-    [Required] public string NombreCompleto { get; set; } = string.Empty;
+    // CAMBIO (v7): el nombre ya no se pide al crear la cuenta; la app lo pide al entrar por primera vez
+    public string NombreCompleto { get; set; } = string.Empty;
     [Required, EmailAddress] public string Email { get; set; } = string.Empty;
     [Required, MinLength(6)] public string Password { get; set; } = string.Empty;
     // CAMBIO (registro sin grupo): "SoloCuenta" (nuevo, por defecto) crea la cuenta sin grupo;
@@ -12,6 +13,12 @@ public class RegisterRequestDto
     public string TipoRegistro { get; set; } = "SoloCuenta";
     public string? NombreGrupo { get; set; } // Obligatorio si TipoRegistro == "CrearGrupo"
     public string? CodigoInvitacion { get; set; } // Obligatorio si TipoRegistro == "UnirseGrupo"
+}
+
+// NUEVO: nombre que la persona escribe la primera vez que entra
+public class ActualizarNombreDto
+{
+    [Required, MaxLength(120)] public string NombreCompleto { get; set; } = string.Empty;
 }
 
 public class LoginRequestDto

@@ -18,6 +18,7 @@ interface AuthContextType {
   signIn: (sessionData: UserSession) => Promise<void>;
   signOut: () => Promise<void>;
   cambiarGrupo: (grupo: MiGrupo | GrupoActivo) => Promise<void>;
+  actualizarNombre: (nombre: string) => void; // NUEVO (v8): tras "¿Cómo te llamas?"
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -54,6 +55,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(sessionData);
   };
 
+  const actualizarNombre = (nombre: string) => {
+    setUser((u) => (u ? { ...u, nombreCompleto: nombre } : u));
+  };
+
   const signOut = async () => {
     await storage.remove('jwt_token');
     await storage.remove('grupo_activo_id');
@@ -63,7 +68,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider
-      value={{ user, grupoActivo, esAdmin: grupoActivo?.rol === 'Admin', signIn, signOut, cambiarGrupo }}
+      value={{ user, grupoActivo, esAdmin: grupoActivo?.rol === 'Admin', signIn, signOut, cambiarGrupo, actualizarNombre }}
     >
       {children}
     </AuthContext.Provider>

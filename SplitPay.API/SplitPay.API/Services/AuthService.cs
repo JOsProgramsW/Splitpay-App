@@ -13,6 +13,7 @@ public interface IAuthService
 {
     Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto);
     Task<AuthResponseDto> LoginAsync(LoginRequestDto dto);
+    Task<string> ActualizarNombreAsync(int usuarioId, string nombreCompleto);
 }
 
 public class AuthService : IAuthService
@@ -24,6 +25,17 @@ public class AuthService : IAuthService
     {
         _context = context;
         _config = config;
+    }
+
+    // NUEVO: guarda el nombre de la persona (pantalla "¿Cómo te llamas?" de la app)
+    public async Task<string> ActualizarNombreAsync(int usuarioId, string nombreCompleto)
+    {
+        var nombre = (nombreCompleto ?? string.Empty).Trim();
+        if (nombre.Length == 0) throw new Exception("Escribe tu nombre.");
+        var usuario = await _context.Usuarios.FindAsync(usuarioId) ?? throw new Exception("Usuario no encontrado.");
+        usuario.NombreCompleto = nombre;
+        await _context.SaveChangesAsync();
+        return nombre;
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto)
@@ -61,7 +73,7 @@ public class AuthService : IAuthService
         var usuario = new Usuario
         {
             GrupoId = grupo?.GrupoId, // sin grupo si solo se creó la cuenta
-            NombreCompleto = dto.NombreCompleto.Trim(),
+            NombreCompleto = (dto.NombreCompleto ?? string.Empty).Trim(), // vacío = se pide después
             Email = dto.Email.Trim().ToLower(),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
             Rol = rolAsignado
