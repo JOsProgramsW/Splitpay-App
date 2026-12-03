@@ -6,6 +6,7 @@ export interface CuotaDetalle {
   estadoPago: 'Pendiente' | 'EnRevision' | 'Pagado' | string;
   fechaPago?: string | null; // NUEVO (registro de pagos)
   notaPago?: string | null;
+  tieneComprobante?: boolean; // NUEVO (mig2)
 }
 
 // NUEVO (registro de pagos): cuota que un miembro reportó y espera revisión del admin
@@ -19,6 +20,7 @@ export interface CuotaRevision {
   estadoPago: string;
   fechaPago?: string | null;
   notaPago?: string | null;
+  tieneComprobante?: boolean; // NUEVO (mig2)
 }
 
 export interface UpdateGastoRequest {
@@ -64,4 +66,6 @@ export interface GrupoResumen {
   totalRecaudadoGrupo: number;
   totalMiembros: number;
   miembros: MiembroGrupo[];
+  esPersonal?: boolean; // NUEVO (mig2): "Mis gastos" (sin grupo)
+  gastadoEsteMes?: number; // NUEVO (mig2)
 }

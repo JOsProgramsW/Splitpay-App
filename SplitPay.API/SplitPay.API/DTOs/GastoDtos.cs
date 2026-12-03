@@ -42,6 +42,7 @@ public class CuotaDetalleDto
     public string EstadoPago { get; set; } = string.Empty;
     public DateTime? FechaPago { get; set; }   // NUEVO (registro de pagos)
     public string? NotaPago { get; set; }      // NUEVO (registro de pagos)
+    public bool TieneComprobante { get; set; } // NUEVO (mig2): la foto se pide aparte, solo si se quiere ver
 }
 
 public class GastoResponseDto
@@ -77,4 +78,6 @@ public class GrupoResumenDto
     public decimal TotalRecaudadoGrupo { get; set; }
     public int TotalMiembros { get; set; }
     public List<MiembroGrupoDto> Miembros { get; set; } = new();
+    public bool EsPersonal { get; set; }        // NUEVO (mig2, sin grupo)
+    public decimal GastadoEsteMes { get; set; } // NUEVO (mig2): suma de los gastos de este mes
 }

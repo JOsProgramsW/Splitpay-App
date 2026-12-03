@@ -52,6 +52,13 @@ public class GruposController : GrupoControllerBase
         return Ok(grupo);
     }
 
+    /// <summary>NUEVO (mig2, sin grupo): abre "Mis gastos" (lo crea la primera vez).</summary>
+    [HttpPost("personal")]
+    public async Task<IActionResult> Personal()
+    {
+        return Ok(await _grupoService.ObtenerOCrearPersonalAsync(ObtenerUsuarioIdDesdeToken()));
+    }
+
     /// <summary>Se une a un grupo existente con su código de invitación.</summary>
     [HttpPost("unirse")]
     public async Task<IActionResult> Unirse([FromBody] UnirseGrupoDto dto)

@@ -23,9 +23,11 @@ export default function ProfileScreen() {
     }, [])
   );
 
-  const deudaTotal = (grupos ?? []).reduce((s, g) => s + g.deudaPendiente, 0);
-  const alCorriente = (grupos ?? []).filter((g) => g.deudaPendiente === 0).length;
-  const adminDe = (grupos ?? []).filter((g) => g.rol === 'Admin').length;
+  // CAMBIO (mig2): "Mis gastos" (sin grupo) no cuenta como grupo
+  const compartidos = (grupos ?? []).filter((g) => !g.esPersonal);
+  const deudaTotal = compartidos.reduce((s, g) => s + g.deudaPendiente, 0);
+  const alCorriente = compartidos.filter((g) => g.deudaPendiente === 0).length;
+  const adminDe = compartidos.filter((g) => g.rol === 'Admin').length;
 
   const cerrarSesion = async () => {
     if (await confirmar('Cerrar sesión', '¿Seguro que quieres salir?', 'Cerrar sesión', true)) signOut();
@@ -33,7 +35,7 @@ export default function ProfileScreen() {
 
   const datos = [
     { valor: formatMoney(deudaTotal), etiqueta: 'Debes en total', color: deudaTotal > 0 ? colors.label : colors.blue },
-    { valor: String(grupos?.length ?? 0), etiqueta: (grupos?.length ?? 0) === 1 ? 'Grupo' : 'Grupos', color: colors.label },
+    { valor: String(compartidos.length), etiqueta: compartidos.length === 1 ? 'Grupo' : 'Grupos', color: colors.label },
     { valor: String(adminDe), etiqueta: 'Administras', color: colors.label },
   ];
 
@@ -45,7 +47,7 @@ export default function ProfileScreen() {
         <Text style={styles.correo}>{user?.email}</Text>
         {grupoActivo ? (
           <Text style={styles.rol}>
-            {nombreRol(grupoActivo.rol)} en {grupoActivo.nombreGrupo}
+            {grupoActivo.esPersonal ? 'Usando Mis gastos' : `${nombreRol(grupoActivo.rol)} en ${grupoActivo.nombreGrupo}`}
           </Text>
         ) : null}
       </FadeIn>
@@ -66,11 +68,11 @@ export default function ProfileScreen() {
         ))}
       </View>
 
-      {grupos && grupos.length > 0 ? (
+      {compartidos.length > 0 ? (
         <Text style={styles.resumen}>
           {deudaTotal === 0
             ? 'No debes nada en ninguno de tus grupos.'
-            : `Estás al corriente en ${alCorriente} de ${grupos.length} ${grupos.length === 1 ? 'grupo' : 'grupos'}.`}
+            : `Estás al corriente en ${alCorriente} de ${compartidos.length} ${compartidos.length === 1 ? 'grupo' : 'grupos'}.`}
         </Text>
       ) : null}
 

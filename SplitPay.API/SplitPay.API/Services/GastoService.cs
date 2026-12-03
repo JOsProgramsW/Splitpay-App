@@ -34,6 +34,12 @@ public class GastoService : IGastoService
             .Where(c => c.EstadoPago == "Pagado")
             .Sum(c => c.MontoAsignado);
 
+        // NUEVO (mig2): lo que se gastó este mes (para "Mis gastos" personales)
+        var inicioMes = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var gastadoEsteMes = (await _repo.ObtenerGastosPorGrupoAsync(grupoId))
+            .Where(g => g.FechaGasto >= inicioMes)
+            .Sum(g => g.MontoTotal);
+
         return new GrupoResumenDto
         {
             GrupoId = grupo.GrupoId,
@@ -43,6 +49,8 @@ public class GastoService : IGastoService
             TotalPorRecaudarGrupo = totalPorRecaudar,
             TotalRecaudadoGrupo = totalRecaudado,
             TotalMiembros = miembros.Count,
+            EsPersonal = grupo.EsPersonal,
+            GastadoEsteMes = gastadoEsteMes,
             Miembros = miembros.Select(m => new MiembroGrupoDto
             {
                 UsuarioId = m.UsuarioId,
@@ -69,6 +77,9 @@ public class GastoService : IGastoService
         // Prorrateo en ReglasPago para poder probarlo con pruebas unitarias
         var montos = ReglasPago.Prorratear(dto.MontoTotal, participantes.Count);
 
+        // NUEVO (mig2, sin grupo): en "Mis gastos" no hay a quién cobrarle; el gasto queda pagado.
+        var esPersonal = (await _repo.ObtenerGrupoConMiembrosAsync(grupoId))?.EsPersonal ?? false;
+
         var nuevoGasto = new GastoComun
         {
             GrupoId = grupoId,
@@ -84,14 +95,14 @@ public class GastoService : IGastoService
         for (int i = 0; i < participantes.Count; i++)
         {
             // NUEVO (pagos mixtos): quien pagó la cuenta ya cubrió su propia parte
-            bool esQuienPago = participantes[i] == dto.PagadoPorId;
+            bool esQuienPago = participantes[i] == dto.PagadoPorId || esPersonal;
             cuotas.Add(new CuotaIndividual
             {
                 UsuarioId = participantes[i],
                 MontoAsignado = montos[i],
                 EstadoPago = esQuienPago ? ReglasPago.Pagado : ReglasPago.Pendiente,
                 FechaPago = esQuienPago ? DateTime.Now : null,
-                NotaPago = esQuienPago ? "Pagó la cuenta" : null
+                NotaPago = esPersonal ? "Gasto personal" : esQuienPago ? "Pagó la cuenta" : null
             });
         }
 
@@ -133,7 +144,8 @@ public class GastoService : IGastoService
                     MontoAsignado = c.MontoAsignado,
                     EstadoPago = c.EstadoPago,
                     FechaPago = c.FechaPago,
-                    NotaPago = c.NotaPago
+                    NotaPago = c.NotaPago,
+                    TieneComprobante = c.Comprobante != null // NUEVO (mig2)
                 }).ToList()
             };
 
@@ -179,7 +191,9 @@ public class GastoService : IGastoService
             return (false, "Gasto no encontrado.");
 
         // CAMBIO (pagos mixtos): la cuota de quien pagó la cuenta no cuenta como "pago aprobado"
-        if (await _repo.TieneCuotasPagadasAsync(gastoId, gasto.PagadoPorId))
+        // CAMBIO (mig2): en "Mis gastos" todo nace pagado y no hay a quién afectar, así que siempre se puede borrar
+        var esPersonal = (await _repo.ObtenerGrupoConMiembrosAsync(grupoId))?.EsPersonal ?? false;
+        if (!esPersonal && await _repo.TieneCuotasPagadasAsync(gastoId, gasto.PagadoPorId))
             return (false, "No se puede eliminar un gasto que ya cuenta con cuotas aprobadas.");
 
         await _repo.EliminarGastoAsync(gasto);

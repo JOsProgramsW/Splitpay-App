@@ -17,6 +17,11 @@ import { grupoService } from '../services/grupoService';
 import { nombreRol, plural } from '../utils/textos';
 import { Tutorial, PasoTutorial } from '../components/Tutorial';
 import { storage } from '../utils/storage';
+import { recurrenteService } from '../services/recurrenteService';
+import { GastoRecurrente } from '../types/recurrentes';
+import { iconoDeGasto } from '../utils/iconos';
+import { proximosCobros, cuandoSeCobra, programarRecordatorios } from '../utils/recordatorios';
+import { avisar, mensajeDeError } from '../utils/alerta';
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
@@ -27,8 +32,10 @@ import { storage } from '../utils/storage';
 // se movió a Mis grupos.
 // CAMBIO (mig2): tu foto abre "Mi perfil" (ahí está Cerrar sesión).
 // NUEVO (mig2): tutorial guiado la primera vez que entras a un grupo (se puede repetir desde Mi perfil).
+// NUEVO (mig2): "Próximos cobros" (pagos periódicos de los próximos 7 días) y modo "Mis gastos" para usar
+// la app sin grupo: la tarjeta dice lo que gastaste este mes y no hay deudas, cuotas ni miembros.
 export default function HomeScreen() {
-  const { user, grupoActivo, esAdmin } = useAuth();
+  const { user, grupoActivo, esAdmin, esPersonal, cambiarGrupo } = useAuth();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const esAncho = useEsAncho(); // en PC los accesos van en 4 columnas
@@ -39,6 +46,8 @@ export default function HomeScreen() {
   const [porAprobar, setPorAprobar] = useState(0); // NUEVO: pagos reportados que el admin debe revisar
   const [totalGrupos, setTotalGrupos] = useState(0); // NUEVO (mig2): para la fila "Mis grupos"
   const [cargando, setCargando] = useState(true);
+  const [periodicos, setPeriodicos] = useState<GastoRecurrente[]>([]); // NUEVO (mig2): para "Próximos cobros"
+  const [abriendo, setAbriendo] = useState(false); // NUEVO (mig2): creando "Mis gastos"
 
   // NUEVO (mig2): tutorial guiado. Se guarda por usuario si ya lo vio.
   const [verTutorial, setVerTutorial] = useState(false);
@@ -61,6 +70,10 @@ export default function HomeScreen() {
       // CAMBIO (pagos mixtos): cualquier miembro puede tener pagos por aprobar (si pagó una cuenta)
       setPorAprobar((await cuotaService.listarPorAprobar()).length);
       setTotalGrupos((await grupoService.misGrupos()).length);
+      // NUEVO (mig2): próximos cobros y recordatorios del teléfono al día
+      const recurrentes = await recurrenteService.listar();
+      setPeriodicos(recurrentes);
+      programarRecordatorios(recurrentes, grupoActivo);
     } catch (error) {
       console.error('Error al cargar dashboard:', error);
     } finally {
@@ -87,6 +100,18 @@ export default function HomeScreen() {
     }, [grupoActivo?.grupoId, user?.usuarioId])
   );
 
+  // NUEVO (mig2): usar la app sin grupo
+  const abrirMisGastos = async () => {
+    try {
+      setAbriendo(true);
+      await cambiarGrupo(await grupoService.personal());
+    } catch (error) {
+      avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
+    } finally {
+      setAbriendo(false);
+    }
+  };
+
   const terminarTutorial = () => {
     setVerTutorial(false);
     storage.set(claveTutorial, '1');
@@ -98,8 +123,10 @@ export default function HomeScreen() {
       ref: heroRef,
       y: () => 0,
       icon: 'wallet',
-      titulo: 'Lo que debes',
-      texto: esAdmin
+      titulo: esPersonal ? 'Lo que gastas' : 'Lo que debes',
+      texto: esPersonal
+        ? 'Aquí ves cuánto llevas gastado este mes. Cada gasto que anotes se suma aquí.'
+        : esAdmin
         ? 'Aquí ves cuánto te falta pagar en este grupo. Como administrador también ves cuánto se ha cobrado entre todos.'
         : 'Aquí ves cuánto te falta pagar en este grupo. Cuando llegue a $0.00, estás al corriente.',
     },
@@ -108,7 +135,9 @@ export default function HomeScreen() {
       y: () => posY.current.grid,
       icon: 'apps',
       titulo: 'Lo que puedes hacer',
-      texto: esAdmin
+      texto: esPersonal
+        ? 'En Nuevo gasto anotas lo que gastaste. Periódicos repite Netflix o la renta cada mes, y en Estado de cuenta lo descargas en PDF o Excel.'
+        : esAdmin
         ? 'En Nuevo gasto registras una cuenta y la app la divide. En Gastos ves todas y quién falta de pagar. Periódicos repite la renta o la luz cada mes.'
         : 'En Gastos ves las cuentas del grupo; abre una para marcar tu parte como pagada. En Estado de cuenta ves lo que has pagado.',
     },
@@ -116,8 +145,10 @@ export default function HomeScreen() {
       ref: grupoRef,
       y: () => posY.current.grupo,
       icon: 'people',
-      titulo: 'Tu grupo',
-      texto: 'Tócalo para ver a los miembros, compartir el código para invitar a alguien o cambiarte a otro grupo.',
+      titulo: esPersonal ? 'Con otras personas' : 'Tu grupo',
+      texto: esPersonal
+        ? 'Si compartes gastos (la renta, un viaje), aquí creas un grupo o te unes con un código. Tus gastos personales no se mezclan.'
+        : 'Tócalo para ver a los miembros, compartir el código para invitar a alguien o cambiarte a otro grupo.',
     },
     {
       ref: avatarRef,
@@ -140,13 +171,14 @@ export default function HomeScreen() {
       icon: 'add',
       tint: 'blue',
       titulo: 'Nuevo gasto',
-      sub: 'Registrar una cuenta',
+      sub: esPersonal ? 'Anotar lo que gastaste' : 'Registrar una cuenta',
       ir: () => navigation.navigate('CreateExpense', { totalMiembros: resumen?.totalMiembros ?? 1 }),
       soloAdmin: true,
     },
     { icon: 'repeat', tint: 'blue', titulo: 'Periódicos', sub: 'Renta, luz, internet', ir: () => navigation.navigate('Recurring') },
-    { icon: 'document-text', tint: 'blue', titulo: 'Estado de cuenta', sub: 'Lo que has pagado', ir: () => navigation.navigate('Statement') },
+    { icon: 'document-text', tint: 'blue', titulo: 'Estado de cuenta', sub: 'En PDF o Excel', ir: () => navigation.navigate('Statement') },
   ];
+  const proximos = proximosCobros(periodicos).slice(0, 3); // NUEVO (mig2)
   const visibles = acciones.filter((a) => !a.soloAdmin || esAdmin);
 
   // NUEVO: cuenta recién creada sin grupo → bienvenida para crear uno o unirse con código
@@ -164,14 +196,15 @@ export default function HomeScreen() {
         </FadeIn>
 
         <FadeIn index={1} style={[styles.bienvenida, softShadow]}>
-          <IconTile icon="people" tint="blue" size={56} />
-          <Text style={styles.bienvenidaTitulo}>Arma tu primer grupo</Text>
+          <IconTile icon="wallet" tint="blue" size={56} />
+          <Text style={styles.bienvenidaTitulo}>¿Cómo quieres empezar?</Text>
+          {/* CAMBIO (mig2): también se puede usar sin grupo, solo para organizar tus gastos */}
           <Text style={styles.bienvenidaTexto}>
-            Un grupo es con quien compartes gastos: tu depa, el viaje o la cena del viernes. Créalo e invita con un código, o
-            únete al de alguien más.
+            Lleva la cuenta de tus propios gastos, o arma un grupo para dividirlos con tu depa, un viaje o la cena del viernes.
           </Text>
           <View style={styles.bienvenidaBotones}>
-            <Button title="Crear un grupo" icon="add" onPress={() => navigation.navigate('Groups')} />
+            <Button title="Solo mis gastos" icon="wallet" onPress={abrirMisGastos} loading={abriendo} />
+            <Button title="Crear un grupo" variant="gray" icon="add" onPress={() => navigation.navigate('Groups')} />
             <Button title="Tengo un código" variant="gray" icon="enter-outline" onPress={() => navigation.navigate('Groups')} />
           </View>
         </FadeIn>
@@ -205,6 +238,17 @@ export default function HomeScreen() {
             {/* brillo natural muy tenue en la parte superior */}
             <LinearGradient colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
 
+            {esPersonal ? (
+              <>
+                {/* NUEVO (mig2): en "Mis gastos" no hay deuda, se muestra lo gastado en el mes */}
+                <Text style={styles.heroLabel}>Gastaste este mes</Text>
+                <Text style={styles.heroMonto}>{formatMoney(resumen?.gastadoEsteMes ?? 0)}</Text>
+                <Text style={styles.heroSub}>
+                  {totalGastos === 0 ? 'Anota tu primer gasto para empezar' : `${plural(totalGastos, 'gasto')} en Mis gastos`}
+                </Text>
+              </>
+            ) : (
+            <>
             <Text style={styles.heroLabel}>Tu deuda pendiente</Text>
             <Text style={styles.heroMonto}>{formatMoney(deuda)}</Text>
             {deuda === 0 ? (
@@ -231,6 +275,8 @@ export default function HomeScreen() {
                 <Progress value={avance} color="#FFFFFF" track="rgba(255,255,255,0.25)" height={6} />
               </View>
             ) : null}
+            </>
+            )}
           </View>
       </FadeIn>
 
@@ -264,8 +310,35 @@ export default function HomeScreen() {
         </Section>
       ) : null}
 
+      {/* NUEVO (mig2): recordatorio dentro de la app de los pagos periódicos que vienen */}
+      {proximos.length > 0 ? (
+        <Section title="Próximos cobros" index={6}>
+          {proximos.map((r) => (
+            <Row
+              key={r.recurrenteId}
+              left={<IconTile {...iconoDeGasto(r.concepto)} size={34} />}
+              title={r.concepto}
+              subtitle={`Se cobra ${cuandoSeCobra(r.proximaFecha)} · ${r.frecuencia.toLowerCase()}`}
+              value={formatMoney(r.montoTotal)}
+              onPress={() => navigation.navigate('Recurring')}
+            />
+          ))}
+        </Section>
+      ) : null}
+
       {/* Una sola fila: todo lo del grupo (miembros, código, cambiar o crear) está en Mis grupos */}
       <View ref={grupoRef} collapsable={false} style={styles.grupoWrap} onLayout={(e) => (posY.current.grupo = e.nativeEvent.layout.y)}>
+      {esPersonal ? (
+        <Section title="Con otras personas" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }} footer={totalGrupos > 1 ? 'Ahí también cambias entre Mis gastos y tus grupos.' : undefined}>
+          <Row
+            icon="people"
+            tint="indigo"
+            title={totalGrupos > 1 ? 'Mis grupos' : 'Dividir gastos con alguien'}
+            subtitle={totalGrupos > 1 ? plural(totalGrupos - 1, 'grupo') : 'Crea un grupo o únete con un código'}
+            onPress={() => navigation.navigate('Groups')}
+          />
+        </Section>
+      ) : (
       <Section title="Grupo" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }} footer={totalGrupos > 1 ? `Tienes ${totalGrupos} grupos. Ahí también puedes cambiar de grupo.` : 'Ahí ves a los miembros, el código para invitar y puedes crear o unirte a otro grupo.'}>
         <Row
           left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} tint="blue" />}
@@ -274,6 +347,7 @@ export default function HomeScreen() {
           onPress={() => navigation.navigate('Groups')}
         />
       </Section>
+      )}
       </View>
 
       {ultimosGastos.length > 0 ? (

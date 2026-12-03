@@ -7,7 +7,8 @@ CREATE TABLE Grupos (
     GrupoId INT PRIMARY KEY IDENTITY(1,1),
     NombreGrupo VARCHAR(100) NOT NULL,
     CodigoInvitacion VARCHAR(10) NOT NULL UNIQUE,
-    FechaCreacion DATETIME NOT NULL DEFAULT GETDATE()
+    FechaCreacion DATETIME NOT NULL DEFAULT GETDATE(),
+    EsPersonal BIT NOT NULL DEFAULT 0 -- NUEVO v6: "Mis gastos" de una sola persona
 );
 
 CREATE TABLE Usuarios (
@@ -37,7 +38,8 @@ CREATE TABLE CuotasIndividuales (
     MontoAsignado DECIMAL(10,2) NOT NULL CHECK (MontoAsignado > 0),
     EstadoPago VARCHAR(20) NOT NULL DEFAULT 'Pendiente' CHECK (EstadoPago IN ('Pendiente', 'EnRevision', 'Pagado')),
     FechaPago DATETIME NULL,          -- NUEVO (registro de pagos)
-    NotaPago NVARCHAR(150) NULL       -- NUEVO (registro de pagos)
+    NotaPago NVARCHAR(150) NULL,      -- NUEVO (registro de pagos)
+    Comprobante NVARCHAR(MAX) NULL    -- NUEVO v6: foto opcional del comprobante
 );
 
 CREATE TABLE PagosRegistrados (

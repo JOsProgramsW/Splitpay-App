@@ -9,12 +9,14 @@ export interface GrupoActivo {
   nombreGrupo: string;
   codigoInvitacion: string;
   rol: string;
+  esPersonal?: boolean; // NUEVO (mig2): "Mis gastos" (sin grupo)
 }
 
 interface AuthContextType {
   user: UserSession | null;
   grupoActivo: GrupoActivo | null;
   esAdmin: boolean;
+  esPersonal: boolean; // NUEVO (mig2)
   signIn: (sessionData: UserSession) => Promise<void>;
   signOut: () => Promise<void>;
   cambiarGrupo: (grupo: MiGrupo | GrupoActivo) => Promise<void>;
@@ -70,6 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       nombreGrupo: grupo.nombreGrupo,
       codigoInvitacion: grupo.codigoInvitacion,
       rol: grupo.rol,
+      esPersonal: !!grupo.esPersonal,
     };
     await storage.set('grupo_activo_id', String(grupo.grupoId));
     await storage.set('grupo_activo', JSON.stringify(activo)); // NUEVO (mig2): para recuperar la sesión
@@ -86,6 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         nombreGrupo: sessionData.nombreGrupo,
         codigoInvitacion: sessionData.codigoInvitacion,
         rol: sessionData.rol,
+        esPersonal: sessionData.esPersonal,
       });
     } else {
       await storage.remove('grupo_activo_id');
@@ -116,7 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider
-      value={{ user, grupoActivo, esAdmin: grupoActivo?.rol === 'Admin', signIn, signOut, cambiarGrupo, actualizarNombre, listo }}
+      value={{ user, grupoActivo, esAdmin: grupoActivo?.rol === 'Admin', esPersonal: !!grupoActivo?.esPersonal, signIn, signOut, cambiarGrupo, actualizarNombre, listo }}
     >
       {children}
     </AuthContext.Provider>

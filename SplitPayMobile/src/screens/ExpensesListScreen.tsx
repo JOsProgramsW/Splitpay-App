@@ -7,6 +7,7 @@ import { GastoResponse } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
 import { Section, Segmented, FadeIn, IconTile, Pressy, Esqueleto, Progress } from '../components/IOS';
 import { colors, type, formatMoney, softShadow } from '../theme/ios';
+import { useAuth } from '../context/AuthContext';
 
 // CAMBIO (iOS): filtros con control segmentado y lista agrupada.
 // CAMBIO (iOS v2): entrada animada y estado vacío ilustrado.
@@ -15,6 +16,7 @@ import { colors, type, formatMoney, softShadow } from '../theme/ios';
 // CAMBIO (mig2): resumen del grupo arriba (total, lo cobrado y lo que falta) y bloques que respiran al cargar.
 export default function ExpensesListScreen() {
   const navigation = useNavigation<any>();
+  const { esPersonal } = useAuth(); // NUEVO (mig2): en "Mis gastos" no hay nada "por cobrar"
   const [gastos, setGastos] = useState<GastoResponse[]>([]);
   const [filtro, setFiltro] = useState<'Todos' | 'Por cobrar'>('Todos');
   const [cargando, setCargando] = useState(true);
@@ -49,9 +51,13 @@ export default function ExpensesListScreen() {
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
-      <View style={styles.filtros}>
-        <Segmented options={['Todos', 'Por cobrar'] as const} value={filtro} onChange={setFiltro} />
-      </View>
+      {!esPersonal ? (
+        <View style={styles.filtros}>
+          <Segmented options={['Todos', 'Por cobrar'] as const} value={filtro} onChange={setFiltro} />
+        </View>
+      ) : (
+        <View style={{ height: 12 }} />
+      )}
 
       {cargando && gastos.length === 0 ? (
         <View style={{ marginHorizontal: 16, gap: 10 }}>
@@ -64,14 +70,26 @@ export default function ExpensesListScreen() {
           <IconTile icon={filtro === 'Por cobrar' ? 'checkmark' : 'receipt'} tint={filtro === 'Por cobrar' ? 'blue' : 'gray'} size={60} />
           <Text style={styles.vacioTitulo}>{filtro === 'Por cobrar' ? 'Todo liquidado' : 'Sin gastos todavía'}</Text>
           <Text style={styles.vacio}>
-            {filtro === 'Por cobrar' ? 'Todos los gastos del grupo ya están pagados.' : 'Cuando se registre un gasto aparecerá aquí.'}
+            {filtro === 'Por cobrar'
+              ? 'Todos los gastos del grupo ya están pagados.'
+              : esPersonal
+                ? 'Anota tu primer gasto desde Inicio con “Nuevo gasto”.'
+                : 'Cuando se registre un gasto aparecerá aquí.'}
           </Text>
         </FadeIn>
       ) : (
         <>
         <FadeIn style={[styles.resumen, softShadow]}>
-          <Text style={styles.resumenEtiqueta}>{filtro === 'Por cobrar' ? 'Por cobrar en estos gastos' : 'Total del grupo'}</Text>
+          <Text style={styles.resumenEtiqueta}>
+            {esPersonal ? 'Total gastado' : filtro === 'Por cobrar' ? 'Por cobrar en estos gastos' : 'Total del grupo'}
+          </Text>
           <Text style={styles.resumenMonto}>{formatMoney(filtro === 'Por cobrar' ? total - cobrado : total)}</Text>
+          {esPersonal ? (
+            <Text style={styles.resumenDato}>
+              {gastos.length} {gastos.length === 1 ? 'gasto' : 'gastos'} · promedio {formatMoney(total / gastos.length)}
+            </Text>
+          ) : (
+          <>
           <Progress value={total ? cobrado / total : 0} />
           <View style={styles.resumenFila}>
             <Text style={styles.resumenDato}>Cobrado {formatMoney(cobrado)}</Text>
@@ -79,13 +97,17 @@ export default function ExpensesListScreen() {
               {liquidados} de {gastos.length} liquidados
             </Text>
           </View>
+          </>
+          )}
         </FadeIn>
         <Section
           index={1}
           footer={
             filtro === 'Por cobrar'
               ? `${gastos.length} ${gastos.length === 1 ? 'gasto que alguien no ha pagado' : 'gastos que alguien no ha pagado'}. Toca uno para ver quién falta.`
-              : `${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}. Toca uno para ver las cuotas.`
+              : esPersonal
+                ? 'Toca un gasto para ver su detalle.'
+                : `${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}. Toca uno para ver las cuotas.`
           }
         >
           {gastos.map((g) => (

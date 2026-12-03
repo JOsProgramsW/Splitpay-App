@@ -37,4 +37,5 @@ public class AuthResponseDto
     public int? GrupoId { get; set; }  // null si todavía no tiene grupo
     public string NombreGrupo { get; set; } = string.Empty;
     public string CodigoInvitacion { get; set; } = string.Empty;
+    public bool EsPersonal { get; set; } // NUEVO (mig2): su grupo principal es "Mis gastos"
 }

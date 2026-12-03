@@ -7,7 +7,7 @@ import { grupoService } from '../services/grupoService';
 import { gastoService } from '../services/gastoService';
 import { MiGrupo } from '../types/grupos';
 import { MiembroGrupo } from '../types/gastos';
-import { Section, Row, Field, Button, Avatar, FadeIn } from '../components/IOS';
+import { Section, Row, Field, Button, Avatar, FadeIn, IconTile } from '../components/IOS';
 import { colors, type, formatMoney, radius, softShadow } from '../theme/ios';
 import { avisar, mensajeDeError } from '../utils/alerta';
 import { nombreRol, plural, compartirCodigo } from '../utils/textos';
@@ -19,6 +19,7 @@ import { nombreRol, plural, compartirCodigo } from '../utils/textos';
 //   3. "Miembros": quién está en el grupo y quién es administrador.
 //   4. "Cambiar de grupo": tus otros grupos, con lo que debes en cada uno.
 //   5. "Agregar un grupo": crear o unirse; cada opción se abre al tocarla (antes los dos formularios estaban siempre abiertos).
+// NUEVO (mig2): "Mis gastos" (sin grupo) aparece como una opción más; ahí no hay código ni miembros.
 export default function GroupsScreen() {
   const { user, grupoActivo, cambiarGrupo } = useAuth();
   const navigation = useNavigation<any>();
@@ -52,6 +53,20 @@ export default function GroupsScreen() {
 
   const actual = grupos.find((g) => g.grupoId === grupoActivo?.grupoId);
   const otros = grupos.filter((g) => g.grupoId !== grupoActivo?.grupoId);
+  const tienePersonal = grupos.some((g) => g.esPersonal);
+
+  // NUEVO (mig2): abre (o crea la primera vez) "Mis gastos"
+  const abrirPersonal = async () => {
+    try {
+      setGuardando(true);
+      await cambiarGrupo(await grupoService.personal());
+      navigation.goBack();
+    } catch (error) {
+      avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
 
   const seleccionar = async (g: MiGrupo) => {
     await cambiarGrupo(g);
@@ -105,6 +120,10 @@ export default function GroupsScreen() {
   filasAgregar.push(
     <Row key="unirse" icon="enter-outline" tint="blue" title="Unirme con un código" subtitle="Alguien del grupo te lo comparte" onPress={() => setAbierto(abierto === 'unirse' ? null : 'unirse')} />
   );
+  if (!cargando && !tienePersonal)
+    filasAgregar.push(
+      <Row key="personal" icon="wallet" tint="indigo" title="Llevar solo mis gastos" subtitle="Sin grupo: para organizar lo que gastas tú" onPress={abrirPersonal} />
+    );
   if (abierto === 'unirse') {
     filasAgregar.push(
       <View key="unirse-form" style={styles.form}>
@@ -126,22 +145,25 @@ export default function GroupsScreen() {
         <>
           {/* 1. Grupo actual */}
           <FadeIn style={[styles.actual, softShadow]}>
-            <Avatar nombre={grupoActivo.nombreGrupo} size={64} />
+            {grupoActivo.esPersonal ? <IconTile icon="wallet" tint="blue" size={64} /> : <Avatar nombre={grupoActivo.nombreGrupo} size={64} />}
             <Text style={styles.actualEtiqueta}>ESTÁS EN</Text>
             <Text style={styles.actualNombre} numberOfLines={2}>
               {grupoActivo.nombreGrupo}
             </Text>
             <Text style={styles.actualDetalle}>
-              {nombreRol(grupoActivo.rol)} · {plural(miembros.length || actual?.totalMiembros || 1, 'miembro')}
+              {grupoActivo.esPersonal
+                ? 'Solo tú · tus gastos personales'
+                : `${nombreRol(grupoActivo.rol)} · ${plural(miembros.length || actual?.totalMiembros || 1, 'miembro')}`}
             </Text>
-            {actual ? (
+            {actual && !grupoActivo.esPersonal ? (
               <Text style={[styles.actualDeuda, { color: actual.deudaPendiente > 0 ? colors.red : colors.green }]}>
                 {actual.deudaPendiente > 0 ? `Debes ${formatMoney(actual.deudaPendiente)}` : 'Estás al corriente'}
               </Text>
             ) : null}
           </FadeIn>
 
-          {/* 2. Invitar */}
+          {/* 2. Invitar (en "Mis gastos" no se invita a nadie) */}
+          {!grupoActivo.esPersonal ? (
           <Section title="Invitar al grupo" index={1} footer="Quien tenga este código puede unirse desde “Unirme con un código”.">
             <View style={styles.invitar}>
               <View style={{ flex: 1 }}>
@@ -159,9 +181,10 @@ export default function GroupsScreen() {
               />
             </View>
           </Section>
+          ) : null}
 
           {/* 3. Miembros */}
-          {miembros.length > 0 ? (
+          {miembros.length > 0 && !grupoActivo.esPersonal ? (
             <Section title={`Miembros (${miembros.length})`} index={2}>
               {miembros.map((m) => (
                 <Row
@@ -179,8 +202,11 @@ export default function GroupsScreen() {
 
       {/* 4. Cambiar de grupo */}
       {otros.length > 0 ? (
-        <Section title="Cambiar de grupo" index={3} footer="Toca un grupo para pasarte a él. La app mostrará sus gastos y cuotas.">
+        <Section title={grupoActivo?.esPersonal ? 'Mis grupos' : 'Cambiar de grupo'} index={3} footer="Toca uno para pasarte a él. La app mostrará sus gastos.">
           {otros.map((g) => (
+            g.esPersonal ? (
+              <Row key={g.grupoId} left={<IconTile icon="wallet" tint="blue" size={38} />} title={g.nombreGrupo} subtitle="Solo tú · tus gastos personales" onPress={() => seleccionar(g)} />
+            ) : (
             <Row
               key={g.grupoId}
               left={<Avatar nombre={g.nombreGrupo} size={38} />}
@@ -190,6 +216,7 @@ export default function GroupsScreen() {
               valueColor={g.deudaPendiente > 0 ? colors.red : colors.green}
               onPress={() => seleccionar(g)}
             />
+            )
           ))}
         </Section>
       ) : null}

@@ -10,9 +10,16 @@ export interface RespuestaPago {
 
 export const cuotaService = {
   // El miembro avisa que ya pagó su cuota (queda "En revisión")
-  reportarPago: async (cuotaId: number, nota?: string): Promise<RespuestaPago> => {
-    const response = await apiClient.post<RespuestaPago>(`/Cuotas/${cuotaId}/reportar`, { nota });
+  // CAMBIO (mig2): puede llevar la foto del comprobante (opcional)
+  reportarPago: async (cuotaId: number, nota?: string, comprobante?: string | null): Promise<RespuestaPago> => {
+    const response = await apiClient.post<RespuestaPago>(`/Cuotas/${cuotaId}/reportar`, { nota, comprobante: comprobante ?? undefined }, { timeout: 30000 });
     return response.data;
+  },
+
+  // NUEVO (mig2): la foto del comprobante ("data:image/jpeg;base64,...")
+  comprobante: async (cuotaId: number): Promise<string> => {
+    const response = await apiClient.get<{ comprobante: string }>(`/Cuotas/${cuotaId}/comprobante`, { timeout: 30000 });
+    return response.data.comprobante;
   },
 
   // Solo admin: confirma el pago (queda "Pagado")

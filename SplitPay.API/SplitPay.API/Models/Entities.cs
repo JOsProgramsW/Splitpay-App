@@ -9,6 +9,8 @@ public class Grupo
     [Required, MaxLength(100)] public string NombreGrupo { get; set; } = string.Empty;
     [Required, MaxLength(10)] public string CodigoInvitacion { get; set; } = string.Empty;
     public DateTime FechaCreacion { get; set; } = DateTime.Now;
+    // NUEVO (mig2, sin grupo): "Mis gastos" de una sola persona. No se puede invitar a nadie.
+    public bool EsPersonal { get; set; }
     public ICollection<Usuario> Usuarios { get; set; } = new List<Usuario>();
 }
 
@@ -60,6 +62,9 @@ public class CuotaIndividual
 
     [MaxLength(150)]
     public string? NotaPago { get; set; }
+
+    // NUEVO (mig2): foto opcional del comprobante, como "data:image/jpeg;base64,..." (la app la reduce antes de mandarla)
+    public string? Comprobante { get; set; }
 }
 // ===== NUEVO: Gestión multigrupo =====
 // Un usuario puede pertenecer a varios grupos y tener un rol distinto en cada uno.

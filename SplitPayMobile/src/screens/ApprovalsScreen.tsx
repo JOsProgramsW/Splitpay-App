@@ -7,6 +7,7 @@ import { CuotaRevision } from '../types/gastos';
 import { Section, FadeIn, IconTile, Avatar, Button, Pressy } from '../components/IOS';
 import { colors, type, formatMoney } from '../theme/ios';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
+import { VerComprobante } from '../components/Comprobante';
 
 // NUEVO (registro de pagos): el admin revisa los pagos que reportaron los miembros.
 // CAMBIO (pagos mixtos): también lo usa el miembro que pagó una cuenta; la API solo le manda los suyos.
@@ -15,6 +16,7 @@ export default function ApprovalsScreen() {
   const [pagos, setPagos] = useState<CuotaRevision[]>([]);
   const [cargando, setCargando] = useState(true);
   const [ocupado, setOcupado] = useState<number | null>(null);
+  const [verComprobante, setVerComprobante] = useState<number | null>(null); // NUEVO (mig2)
 
   const cargar = async () => {
     try {
@@ -89,6 +91,10 @@ export default function ApprovalsScreen() {
                 </View>
               </Pressy>
               <View style={styles.acciones}>
+                {/* NUEVO (mig2): si el miembro mandó foto del comprobante, se puede ver antes de aprobar */}
+                {p.tieneComprobante ? (
+                  <Button title="Comprobante" variant="plain" size="small" icon="image-outline" onPress={() => setVerComprobante(p.cuotaId)} />
+                ) : null}
                 <Button title="Rechazar" variant="gray" size="small" onPress={() => resolver(p, false)} disabled={ocupado !== null} />
                 <Button
                   title="Aprobar"
@@ -104,6 +110,7 @@ export default function ApprovalsScreen() {
           ))}
         </Section>
       )}
+      <VerComprobante cuotaId={verComprobante} onCerrar={() => setVerComprobante(null)} />
     </ScrollView>
   );
 }

@@ -10,14 +10,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, type, formatMoney, raisedShadow } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
 import { avisar, confirmar } from '../utils/alerta';
+import { recordatoriosSoportados, recordatoriosActivos, activarRecordatorios, desactivarRecordatorios, programarRecordatorios } from '../utils/recordatorios';
 
 // Pagos periódicos: lista de gastos que se repiten. El admin puede pausarlos (switch),
 // eliminarlos (mantener presionado) y crear nuevos (botón "+" del encabezado).
 // CAMBIO (iOS v2): icono por concepto, chips de frecuencia, resumen mensual y estado vacío ilustrado.
 // CAMBIO (mig2): para eliminar basta TOCAR el pago (antes había que mantenerlo presionado y nadie lo descubría,
 // y en la PC no funcionaba).
+// NUEVO (mig2): "Recordarme un día antes" (notificación en el teléfono a las 9:00 antes de cada cobro).
 export default function RecurringPaymentsScreen() {
-  const { esAdmin } = useAuth();
+  const { esAdmin, grupoActivo } = useAuth();
+  const [avisos, setAvisos] = useState(false); // NUEVO (mig2): recordatorios activados en este teléfono
   const navigation = useNavigation<any>();
   const [lista, setLista] = useState<GastoRecurrente[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -37,7 +40,10 @@ export default function RecurringPaymentsScreen() {
   const cargar = async () => {
     try {
       setCargando(true);
-      setLista(await recurrenteService.listar());
+      const datos = await recurrenteService.listar();
+      setLista(datos);
+      setAvisos(await recordatoriosActivos());
+      if (grupoActivo) programarRecordatorios(datos, grupoActivo); // NUEVO (mig2)
     } catch (error) {
       console.error('Error al cargar pagos periódicos:', error);
     } finally {
@@ -59,6 +65,18 @@ export default function RecurringPaymentsScreen() {
     } catch (error: any) {
       avisar('Error', error.response?.data?.mensaje || 'No se pudo actualizar.');
     }
+  };
+
+  // NUEVO (mig2): encender o apagar los recordatorios (pide permiso la primera vez)
+  const cambiarAvisos = async (valor: boolean) => {
+    if (!valor) {
+      await desactivarRecordatorios();
+      return setAvisos(false);
+    }
+    if (!(await activarRecordatorios()))
+      return avisar('Sin permiso', 'Para recibir recordatorios, permite las notificaciones de Expo Go en los ajustes del teléfono.');
+    setAvisos(true);
+    if (grupoActivo) await programarRecordatorios(lista, grupoActivo);
   };
 
   const eliminar = (r: GastoRecurrente) => {
@@ -97,7 +115,7 @@ export default function RecurringPaymentsScreen() {
               {/* NUEVO (mig2): ideas para empezar; abren el formulario con el concepto ya escrito */}
               <Text style={styles.ideasTitulo}>O empieza con uno de estos</Text>
               <View style={styles.ideas}>
-                {['Renta', 'Luz', 'Internet', 'Agua'].map((idea, i) => (
+                {['Renta', 'Luz', 'Internet', 'Agua', 'Celular', 'Netflix', 'Spotify', 'Gimnasio'].map((idea, i) => (
                   <FadeIn key={idea} index={i + 1}>
                     <Pressy onPress={() => navigation.navigate('CreateRecurring', { concepto: idea })} style={styles.idea}>
                       <IconTile {...iconoDeGasto(idea)} size={26} />
@@ -155,6 +173,26 @@ export default function RecurringPaymentsScreen() {
               );
             })}
           </Section>
+
+          {/* NUEVO (mig2): recordatorios en el teléfono */}
+          {recordatoriosSoportados ? (
+            <Section index={2} footer="Te llega un aviso a las 9:00 un día antes de cada cobro. Se guarda en este teléfono.">
+              <Row
+                icon="notifications"
+                tint="blue"
+                title="Recordarme un día antes"
+                chevron={false}
+                right={
+                  <Switch
+                    value={avisos}
+                    onValueChange={cambiarAvisos}
+                    trackColor={{ true: colors.green, false: colors.fill }}
+                    thumbColor="#FFFFFF"
+                  />
+                }
+              />
+            </Section>
+          ) : null}
         </>
       )}
     </ScrollView>

@@ -104,8 +104,20 @@ public class GastoRepository : IGastoRepository
             .Select(g => g.GastoId)
             .ToListAsync();
 
+        // CAMBIO (mig2): no se trae la foto del comprobante (pesa); solo se marca si existe con "".
         return await _context.CuotasIndividuales
             .Where(c => gastoIds.Contains(c.GastoId))
+            .Select(c => new CuotaIndividual
+            {
+                CuotaId = c.CuotaId,
+                GastoId = c.GastoId,
+                UsuarioId = c.UsuarioId,
+                MontoAsignado = c.MontoAsignado,
+                EstadoPago = c.EstadoPago,
+                FechaPago = c.FechaPago,
+                NotaPago = c.NotaPago,
+                Comprobante = c.Comprobante != null ? "" : null
+            })
             .ToListAsync();
     }
 }

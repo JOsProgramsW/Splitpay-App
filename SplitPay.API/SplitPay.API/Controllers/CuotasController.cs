@@ -42,7 +42,19 @@ public class CuotasController : GrupoControllerBase
         var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
         if (membresia == null) return SinAcceso();
 
-        return Resultado(await _cuotaService.ReportarAsync(id, membresia.GrupoId, usuarioId, membresia.Rol == "Admin", dto?.Nota));
+        return Resultado(await _cuotaService.ReportarAsync(id, membresia.GrupoId, usuarioId, membresia.Rol == "Admin", dto?.Nota, dto?.Comprobante));
+    }
+
+    // NUEVO (mig2): GET /api/Cuotas/{id}/comprobante  → { comprobante: "data:image/jpeg;base64,..." }
+    [HttpGet("{id:int}/comprobante")]
+    public async Task<IActionResult> Comprobante(int id)
+    {
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
+        if (membresia == null) return SinAcceso();
+
+        var foto = await _cuotaService.ObtenerComprobanteAsync(id, membresia.GrupoId, usuarioId, membresia.Rol == "Admin");
+        return foto == null ? NotFound(new { exito = false, mensaje = "Este pago no tiene comprobante." }) : Ok(new { comprobante = foto });
     }
 
     [HttpPost("{id:int}/aprobar")]

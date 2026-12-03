@@ -11,6 +11,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow, radius } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
+import { AdjuntarComprobante, VerComprobante } from '../components/Comprobante';
 
 const fechaCorta = (f?: string | null) =>
   f ? new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -25,13 +26,17 @@ const fechaCorta = (f?: string | null) =>
 //    si no estás en el reparto se explica, y la sección de cuotas lleva cuántas son y cuánto falta cobrar.
 // CAMBIO (mig2, "que se sienta viva"): mientras carga se ven bloques que respiran (no una pantalla vacía),
 //    el encabezado muestra quiénes participan y hay una sección "Actividad" con lo que ha pasado en el gasto.
+// NUEVO (mig2): al marcar tu parte como pagada puedes adjuntar una foto del comprobante (opcional),
+//    y quien revisa (o tú) puede verla. En "Mis gastos" (sin grupo) no hay partes ni cuotas que mostrar.
 export default function ExpenseDetailScreen() {
-  const { user, esAdmin } = useAuth();
+  const { user, esAdmin, esPersonal } = useAuth();
   const navigation = useNavigation<any>();
   const { gastoId } = useRoute<any>().params as { gastoId: number };
 
   const [gasto, setGasto] = useState<GastoResponse | null>(null);
   const [nota, setNota] = useState('');
+  const [comprobante, setComprobante] = useState<string | null>(null); // NUEVO (mig2)
+  const [verComprobante, setVerComprobante] = useState<number | null>(null); // cuota cuya foto se está viendo
   const [ocupado, setOcupado] = useState<number | null>(null); // cuota que se está procesando
   const [editando, setEditando] = useState(false);
   const [concepto, setConcepto] = useState('');
@@ -69,7 +74,10 @@ export default function ExpenseDetailScreen() {
     }
   };
 
-  const reportar = (c: CuotaDetalle) => accionCuota(c.cuotaId, () => cuotaService.reportarPago(c.cuotaId, nota.trim() || undefined));
+  const reportar = async (c: CuotaDetalle) => {
+    await accionCuota(c.cuotaId, () => cuotaService.reportarPago(c.cuotaId, nota.trim() || undefined, comprobante));
+    setComprobante(null);
+  };
   const aprobar = (c: CuotaDetalle) => accionCuota(c.cuotaId, () => cuotaService.aprobarPago(c.cuotaId));
   const rechazar = async (c: CuotaDetalle) => {
     if (await confirmar('Rechazar pago', `La cuota de ${c.nombreUsuario} volverá a quedar pendiente.`, 'Rechazar', true))
@@ -117,7 +125,7 @@ export default function ExpenseDetailScreen() {
   const completo = gasto.totalCuotas > 0 && gasto.cuotasPagadas === gasto.totalCuotas;
   const miCuota = gasto.cuotas.find((c) => c.usuarioId === user?.usuarioId);
   // La cuota de quien pagó la cuenta nace pagada; no cuenta para bloquear el borrado
-  const hayPagados = gasto.cuotas.some((c) => c.estadoPago === 'Pagado' && c.usuarioId !== gasto.pagadoPorId);
+  const hayPagados = !esPersonal && gasto.cuotas.some((c) => c.estadoPago === 'Pagado' && c.usuarioId !== gasto.pagadoPorId);
   // NUEVO (pagos mixtos): quién revisa los pagos de este gasto
   const esRevisor = gasto.pagadoPorId ? gasto.pagadoPorId === user?.usuarioId : esAdmin;
   const quienCobra = gasto.pagadoPorId ? gasto.pagadoPor ?? 'quien pagó' : 'el administrador';
@@ -130,7 +138,7 @@ export default function ExpenseDetailScreen() {
     { fecha: gasto.fechaGasto, icon: 'receipt' as IconName, texto: `${gasto.creadoPor} registró el gasto` },
     ...(gasto.pagadoPor ? [{ fecha: gasto.fechaGasto, icon: 'card' as IconName, texto: `${gasto.pagadoPor} pagó la cuenta completa` }] : []),
     ...gasto.cuotas
-      .filter((c) => c.fechaPago && c.usuarioId !== gasto.pagadoPorId)
+      .filter((c) => !esPersonal && c.fechaPago && c.usuarioId !== gasto.pagadoPorId)
       .map((c) => ({
         fecha: c.fechaPago!,
         icon: (c.estadoPago === 'Pagado' ? 'checkmark-circle' : 'time') as IconName,
@@ -138,7 +146,7 @@ export default function ExpenseDetailScreen() {
           c.estadoPago === 'Pagado'
             ? `${c.nombreUsuario.split(' ')[0]} pagó ${formatMoney(c.montoAsignado)}`
             : `${c.nombreUsuario.split(' ')[0]} avisó que ya pagó`,
-        nota: c.notaPago,
+        nota: [c.notaPago, c.tieneComprobante ? 'con comprobante' : null].filter(Boolean).join(' · '),
       })),
   ].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
 
@@ -153,24 +161,28 @@ export default function ExpenseDetailScreen() {
           {fechaCorta(gasto.fechaGasto)} · Registró {gasto.creadoPor}
         </Text>
         {gasto.pagadoPor ? <Text style={styles.meta}>Pagó la cuenta {gasto.pagadoPor}</Text> : null}
-        {/* NUEVO (mig2): quiénes participan */}
+        {/* NUEVO (mig2): quiénes participan (en "Mis gastos" solo estás tú, no se muestra) */}
+        {!esPersonal ? (
         <View style={styles.participantes}>
           <AvataresJuntos nombres={gasto.cuotas.map((c) => c.nombreUsuario)} size={26} />
           <Text style={styles.meta}>
             Entre {gasto.cuotas.length} {gasto.cuotas.length === 1 ? 'persona' : 'personas'} · {formatMoney(gasto.cuotas[0]?.montoAsignado ?? 0)} c/u
           </Text>
         </View>
+        ) : null}
         {gasto.descripcion ? <Text style={styles.descripcion}>{gasto.descripcion}</Text> : null}
+        {!esPersonal ? (
         <View style={styles.avance}>
           <Progress value={gasto.totalCuotas ? gasto.cuotasPagadas / gasto.totalCuotas : 0} color={completo ? colors.green : colors.blue} />
           <Text style={styles.avanceTexto}>
             {completo ? 'Liquidado' : `${gasto.cuotasPagadas} de ${gasto.totalCuotas} cuotas pagadas · faltan ${formatMoney(faltante)}`}
           </Text>
         </View>
+        ) : null}
       </FadeIn>
 
-      {/* Mi cuota */}
-      {miCuota ? (
+      {/* Mi cuota (en "Mis gastos" no hay partes que pagar) */}
+      {esPersonal ? null : miCuota ? (
         <Section
           title="Tu parte"
           index={1}
@@ -190,6 +202,7 @@ export default function ExpenseDetailScreen() {
           {miCuota.estadoPago === 'Pendiente' ? (
             <View style={styles.pagoBox}>
               <Field label="Nota" placeholder="Opcional: transferencia, efectivo…" value={nota} onChangeText={setNota} maxLength={150} />
+              {!esRevisor ? <AdjuntarComprobante valor={comprobante} onCambiar={setComprobante} /> : null}
               <Button
                 title="Marcar como pagado"
                 icon="checkmark-circle"
@@ -206,6 +219,7 @@ export default function ExpenseDetailScreen() {
       )}
 
       {/* Cuotas de todos */}
+      {!esPersonal ? (
       <Section title={`Cuotas (${gasto.cuotas.length})`} index={2} footer={
           esRevisor
             ? gasto.pagadoPorId
@@ -237,6 +251,12 @@ export default function ExpenseDetailScreen() {
               </View>
             </View>
 
+            {/* NUEVO (mig2): la foto la ven quien pagó y quien revisa */}
+            {c.tieneComprobante && (esRevisor || c.usuarioId === user?.usuarioId) ? (
+              <View style={styles.acciones}>
+                <Button title="Ver comprobante" variant="plain" size="small" icon="image-outline" onPress={() => setVerComprobante(c.cuotaId)} />
+              </View>
+            ) : null}
             {esRevisor && c.estadoPago === 'EnRevision' ? (
               <View style={styles.acciones}>
                 <Button title="Rechazar" variant="gray" size="small" onPress={() => rechazar(c)} disabled={ocupado !== null} />
@@ -258,6 +278,7 @@ export default function ExpenseDetailScreen() {
           </View>
         ))}
       </Section>
+      ) : null}
 
       {/* NUEVO (mig2): actividad del gasto */}
       <Section title="Actividad" index={3}>
@@ -292,6 +313,8 @@ export default function ExpenseDetailScreen() {
           </Section>
         )
       ) : null}
+
+      <VerComprobante cuotaId={verComprobante} onCerrar={() => setVerComprobante(null)} />
     </ScrollView>
   );
 }

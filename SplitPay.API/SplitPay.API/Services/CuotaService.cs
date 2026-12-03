@@ -10,7 +10,8 @@ namespace SplitPay.API.Services;
 // (el admin si lo cobra el grupo, o el miembro que pagó la cuenta). Ver ReglasPago.EsRevisor.
 public interface ICuotaService
 {
-    Task<(bool Exito, string Mensaje, string? Estado)> ReportarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin, string? nota);
+    Task<(bool Exito, string Mensaje, string? Estado)> ReportarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin, string? nota, string? comprobante = null);
+    Task<string?> ObtenerComprobanteAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin); // NUEVO (mig2)
     Task<(bool Exito, string Mensaje, string? Estado)> AprobarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin);
     Task<(bool Exito, string Mensaje, string? Estado)> RechazarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin);
     Task<List<CuotaRevisionDto>> ListarEnRevisionAsync(int grupoId, int usuarioId, bool esAdmin);
@@ -36,7 +37,7 @@ public class CuotaService : ICuotaService
         return (dato?.Cuota, dato?.PagadoPorId);
     }
 
-    public async Task<(bool, string, string?)> ReportarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin, string? nota)
+    public async Task<(bool, string, string?)> ReportarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin, string? nota, string? comprobante = null)
     {
         var (cuota, pagadoPorId) = await BuscarAsync(cuotaId, grupoId);
         if (cuota == null) return (false, "Cuota no encontrada en tu grupo.", null);
@@ -48,6 +49,8 @@ public class CuotaService : ICuotaService
         cuota.EstadoPago = nuevo;
         cuota.FechaPago = DateTime.Now;
         cuota.NotaPago = string.IsNullOrWhiteSpace(nota) ? null : nota.Trim();
+        // NUEVO (mig2): comprobante opcional; solo se aceptan imágenes en formato data URL
+        cuota.Comprobante = comprobante != null && comprobante.StartsWith("data:image/") ? comprobante : null;
         await _context.SaveChangesAsync();
         return (true, mensaje, nuevo);
     }
@@ -76,8 +79,21 @@ public class CuotaService : ICuotaService
 
         cuota.EstadoPago = nuevo;
         cuota.FechaPago = null;
+        cuota.Comprobante = null; // NUEVO (mig2): si se rechaza, el comprobante ya no sirve
         await _context.SaveChangesAsync();
         return (true, mensaje, nuevo);
+    }
+
+    // NUEVO (mig2): la foto del comprobante la ven quien pagó la cuota y quien la revisa
+    public async Task<string?> ObtenerComprobanteAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin)
+    {
+        var dato = await (from c in _context.CuotasIndividuales
+                          join g in _context.GastosComunes on c.GastoId equals g.GastoId
+                          where c.CuotaId == cuotaId && g.GrupoId == grupoId
+                          select new { c.UsuarioId, c.Comprobante, g.PagadoPorId }).FirstOrDefaultAsync();
+        if (dato == null) return null;
+        var puedeVer = dato.UsuarioId == usuarioId || ReglasPago.EsRevisor(usuarioId, esAdmin, dato.PagadoPorId);
+        return puedeVer ? dato.Comprobante : null;
     }
 
     // CAMBIO (pagos mixtos): cada quien ve solo los pagos que le toca revisar.
@@ -100,5 +116,6 @@ public class CuotaService : ICuotaService
                    EstadoPago = c.EstadoPago,
                    FechaPago = c.FechaPago,
                    NotaPago = c.NotaPago,
+                   TieneComprobante = c.Comprobante != null, // NUEVO (mig2)
                }).ToListAsync();
 }

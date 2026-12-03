@@ -12,6 +12,7 @@ public interface IGrupoService
     Task<List<MiGrupoDto>> ListarMisGruposAsync(int usuarioId);
     Task<MiGrupoDto> CrearGrupoAsync(int usuarioId, CrearGrupoDto dto);
     Task<MiGrupoDto> UnirseGrupoAsync(int usuarioId, UnirseGrupoDto dto);
+    Task<MiGrupoDto> ObtenerOCrearPersonalAsync(int usuarioId); // NUEVO (mig2, sin grupo)
 }
 
 public class GrupoService : IGrupoService
@@ -72,7 +73,8 @@ public class GrupoService : IGrupoService
     public async Task<MiGrupoDto> UnirseGrupoAsync(int usuarioId, UnirseGrupoDto dto)
     {
         var codigo = dto.CodigoInvitacion.Trim().ToUpper();
-        var grupo = await _context.Grupos.FirstOrDefaultAsync(g => g.CodigoInvitacion == codigo)
+        // CAMBIO (mig2): a "Mis gastos" de otra persona no se puede entrar
+        var grupo = await _context.Grupos.FirstOrDefaultAsync(g => g.CodigoInvitacion == codigo && !g.EsPersonal)
             ?? throw new InvalidOperationException("Código de invitación inválido.");
 
         if (await ObtenerMembresiaAsync(usuarioId, grupo.GrupoId) != null)
@@ -83,6 +85,32 @@ public class GrupoService : IGrupoService
         await _context.SaveChangesAsync();
 
         return await ArmarDtoAsync(grupo.GrupoId, usuarioId, "Miembro");
+    }
+
+    // NUEVO (mig2, sin grupo): "Mis gastos" es un grupo de una sola persona. Así se reusa todo
+    // (gastos, periódicos, estado de cuenta) sin tablas nuevas. Si ya existe, se regresa el mismo.
+    public async Task<MiGrupoDto> ObtenerOCrearPersonalAsync(int usuarioId)
+    {
+        var existente = await (from m in _context.UsuarioGrupos
+                               join g in _context.Grupos on m.GrupoId equals g.GrupoId
+                               where m.UsuarioId == usuarioId && g.EsPersonal
+                               select g.GrupoId).FirstOrDefaultAsync();
+        if (existente != 0) return await ArmarDtoAsync(existente, usuarioId, "Admin");
+
+        var grupo = new Grupo
+        {
+            NombreGrupo = "Mis gastos",
+            CodigoInvitacion = Guid.NewGuid().ToString("N")[..6].ToUpper(),
+            EsPersonal = true
+        };
+        _context.Grupos.Add(grupo);
+        await _context.SaveChangesAsync();
+
+        _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuarioId, GrupoId = grupo.GrupoId, Rol = "Admin" });
+        await AsignarGrupoPrincipalSiNoTieneAsync(usuarioId, grupo.GrupoId);
+        await _context.SaveChangesAsync();
+
+        return await ArmarDtoAsync(grupo.GrupoId, usuarioId, "Admin");
     }
 
     private async Task<MiGrupoDto> ArmarDtoAsync(int grupoId, int usuarioId, string rol)
@@ -102,7 +130,8 @@ public class GrupoService : IGrupoService
             CodigoInvitacion = grupo.CodigoInvitacion,
             Rol = rol,
             TotalMiembros = totalMiembros,
-            DeudaPendiente = deuda
+            DeudaPendiente = deuda,
+            EsPersonal = grupo.EsPersonal
         };
     }
 }

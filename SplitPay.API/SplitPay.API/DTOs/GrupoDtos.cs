@@ -11,6 +11,7 @@ public class MiGrupoDto
     public string Rol { get; set; } = string.Empty;
     public int TotalMiembros { get; set; }
     public decimal DeudaPendiente { get; set; }
+    public bool EsPersonal { get; set; } // NUEVO (mig2, sin grupo)
 }
 
 public class CrearGrupoDto

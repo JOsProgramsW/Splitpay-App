@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Share, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -13,7 +13,8 @@ import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow } from '../theme/ios';
 import { DateField } from '../components/DateField';
 import { esFechaValida, fechaLegible, rangoEsteMes, rangoMesPasado, rangoUltimos3Meses } from '../utils/fechas';
-import { avisar } from '../utils/alerta';
+import { avisar, mensajeDeError } from '../utils/alerta';
+import { exportarPdf, exportarExcel } from '../utils/exportar';
 
 type Rango = 'Mes' | 'Anterior' | 'Trimestre' | 'Otro';
 
@@ -22,6 +23,7 @@ type Rango = 'Mes' | 'Anterior' | 'Trimestre' | 'Otro';
 // CAMBIO (iOS v2): tarjeta de resumen con degradado, avatares por grupo e iconos por concepto.
 // CAMBIO (mig2): ya no hay que tocar "Generar": el estado de cuenta se arma solo al abrir la pantalla
 // (este mes, grupo activo) y cada vez que cambias el periodo o los grupos.
+// NUEVO (mig2): exportar a PDF y a Excel, además de compartir como texto.
 export default function AccountStatementScreen() {
   const { grupoActivo } = useAuth();
   const [grupos, setGrupos] = useState<MiGrupo[]>([]);
@@ -31,6 +33,7 @@ export default function AccountStatementScreen() {
   const [hasta, setHasta] = useState(rangoEsteMes().hasta);
   const [estado, setEstado] = useState<EstadoCuenta | null>(null);
   const [generando, setGenerando] = useState(false);
+  const [exportando, setExportando] = useState<'pdf' | 'excel' | null>(null); // NUEVO (mig2)
 
   useFocusEffect(
     useCallback(() => {
@@ -88,6 +91,20 @@ export default function AccountStatementScreen() {
     });
     texto += `TOTAL: ${formatMoney(estado.totalAsignado)}\nPagado: ${formatMoney(estado.totalPagado)}\nPendiente: ${formatMoney(estado.totalPendiente)}`;
     Share.share({ message: texto });
+  };
+
+  // NUEVO (mig2)
+  const exportar = async (tipo: 'pdf' | 'excel') => {
+    if (!estado || exportando) return;
+    try {
+      setExportando(tipo);
+      if (tipo === 'pdf') await exportarPdf(estado, desde, hasta);
+      else await exportarExcel(desde, hasta, seleccionados);
+    } catch (error) {
+      avisar('No se pudo exportar', mensajeDeError(error, 'Intenta de nuevo.'));
+    } finally {
+      setExportando(null);
+    }
   };
 
   return (
@@ -196,9 +213,24 @@ export default function AccountStatementScreen() {
             </Section>
           ))}
 
-          <View style={{ paddingHorizontal: 16 }}>
-            <Button title="Compartir estado de cuenta" variant="tinted" icon="share-outline" onPress={compartir} />
-          </View>
+          {/* CAMBIO (mig2): PDF y Excel además de compartir como texto */}
+          <Section title="Exportar" index={estado.grupos.length + 1} footer="El PDF y el Excel llevan este mismo periodo y los grupos marcados.">
+            <Row
+              icon="document-text"
+              tint="blue"
+              title="Descargar en PDF"
+              onPress={() => exportar('pdf')}
+              right={exportando === 'pdf' ? <ActivityIndicator /> : undefined}
+            />
+            <Row
+              icon="grid"
+              tint="teal"
+              title="Descargar en Excel"
+              onPress={() => exportar('excel')}
+              right={exportando === 'excel' ? <ActivityIndicator /> : undefined}
+            />
+            <Row icon="share-outline" tint="indigo" title="Compartir como texto" onPress={compartir} />
+          </Section>
         </>
       )}
       <View style={{ height: 40 }} />

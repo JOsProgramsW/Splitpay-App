@@ -174,7 +174,8 @@ public class AuthService : IAuthService
             Rol = rol,
             GrupoId = grupo?.GrupoId,
             NombreGrupo = grupo?.NombreGrupo ?? string.Empty,
-            CodigoInvitacion = grupo?.CodigoInvitacion ?? string.Empty
+            CodigoInvitacion = grupo?.CodigoInvitacion ?? string.Empty,
+            EsPersonal = grupo?.EsPersonal ?? false
         };
     }
 }

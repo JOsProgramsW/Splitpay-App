@@ -23,7 +23,7 @@ const Palomita = ({ visible }: { visible: boolean }) => (
 //   - Entre: todos los miembros o solo algunos.
 //   Al tocar una fila se abre su lista de opciones debajo, como en Ajustes de iOS.
 export default function CreateExpenseScreen({ navigation, route }: Props) {
-  const { user } = useAuth();
+  const { user, esPersonal } = useAuth(); // NUEVO (mig2): en "Mis gastos" no hay a quién dividir
   const totalMiembros: number = route.params?.totalMiembros || 1;
 
   const [concepto, setConcepto] = useState('');
@@ -90,7 +90,9 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       });
       avisar(
         'Listo',
-        pagadoPorId
+        esPersonal
+          ? 'Gasto guardado.'
+          : pagadoPorId
           ? pagadoPorId === user?.usuarioId
             ? 'Gasto registrado. Cada quien te paga su parte a ti.'
             : `Gasto registrado. Cada quien le paga su parte a ${nombreSimple(pagadoPorId)}.`
@@ -187,12 +189,13 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       </Section>
 
       {/* NUEVO (pagos mixtos) */}
-      {miembros.length > 0 ? (
+      {miembros.length > 0 && !esPersonal ? (
         <Section title="Cuenta" index={1} footer={pieCuenta}>
           {filasCuenta}
         </Section>
       ) : null}
 
+      {!esPersonal ? (
       <Section title="Prorrateo automático" index={2} footer={`Se dividirá entre ${cuantos} ${cuantos === 1 ? 'miembro' : 'miembros'}.`}>
         <View style={styles.preview}>
           <Text style={styles.previewMonto}>{formatMoney(cuotaEstimada)}</Text>
@@ -204,9 +207,10 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
           </View>
         </View>
       </Section>
+      ) : null}
 
       <View style={{ paddingHorizontal: 16 }}>
-        <Button title="Guardar y asignar cuotas" onPress={handleGuardar} loading={guardando} />
+        <Button title={esPersonal ? 'Guardar gasto' : 'Guardar y asignar cuotas'} onPress={handleGuardar} loading={guardando} />
       </View>
     </ScrollView>
   );
