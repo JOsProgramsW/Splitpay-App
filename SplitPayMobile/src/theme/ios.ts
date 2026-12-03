@@ -113,7 +113,7 @@ export const iniciales = (nombre?: string) =>
 
 // Color estable por texto (para avatares de grupos)
 export const tintePorTexto = (texto: string): TintName => {
-  const lista: TintName[] = ['blue', 'indigo', 'purple', 'teal', 'orange', 'green', 'red'];
+  const lista: TintName[] = ['blue', 'indigo', 'teal']; // CAMBIO (mig2): solo azul y sus variantes
   let suma = 0;
   // hash sencillo (multiplicar por 31) para que nombres parecidos no repitan color
   for (const ch of texto) suma = (suma * 31 + ch.charCodeAt(0)) % 100003;

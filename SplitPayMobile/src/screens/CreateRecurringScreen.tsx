@@ -73,7 +73,7 @@ export default function CreateRecurringScreen() {
         <IconTile {...iconoDeGasto(concepto)} size={60} />
         <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim() || 'Nuevo pago periódico'}</Text>
         <View style={styles.cabeceraFila}>
-          <Ionicons name="repeat" size={15} color={colors.orange} />
+          <Ionicons name="repeat" size={15} color={colors.blue} />
           <Text style={styles.cabeceraSub}>Cada {periodo}</Text>
         </View>
       </View>
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   cabecera: { alignItems: 'center', marginBottom: 22, gap: 8 },
   cabeceraTitulo: { ...type.title2, color: colors.label, paddingHorizontal: 30 },
   cabeceraFila: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cabeceraSub: { ...type.subhead, color: colors.orange, fontWeight: '600' },
+  cabeceraSub: { ...type.subhead, color: colors.blue, fontWeight: '600' },
   preview: { alignItems: 'center', paddingVertical: 16 },
   previewMonto: { fontSize: 34, fontWeight: '800', letterSpacing: -1, color: colors.blue, fontVariant: ['tabular-nums'] },
   previewDetalle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },

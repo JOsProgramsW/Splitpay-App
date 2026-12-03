@@ -1,3 +1,4 @@
+import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -8,7 +9,7 @@ import { MiGrupo } from '../types/grupos';
 import { MiembroGrupo } from '../types/gastos';
 import { Section, Row, Field, Button, Avatar, FadeIn } from '../components/IOS';
 import { colors, type, formatMoney, radius, softShadow } from '../theme/ios';
-import { avisar, mensajeDeError } from '../utils/alerta';
+import { avisar, mensajeDeError, confirmar } from '../utils/alerta';
 import { nombreRol, plural, compartirCodigo } from '../utils/textos';
 
 // Multigrupo: ver todos mis grupos, cambiar el grupo activo, crear uno nuevo o unirme con código.
@@ -19,7 +20,7 @@ import { nombreRol, plural, compartirCodigo } from '../utils/textos';
 //   4. "Cambiar de grupo": tus otros grupos, con lo que debes en cada uno.
 //   5. "Agregar un grupo": crear o unirse; cada opción se abre al tocarla (antes los dos formularios estaban siempre abiertos).
 export default function GroupsScreen() {
-  const { user, grupoActivo, cambiarGrupo } = useAuth();
+  const { user, grupoActivo, cambiarGrupo, signOut } = useAuth();
   const navigation = useNavigation<any>();
 
   const [grupos, setGrupos] = useState<MiGrupo[]>([]);
@@ -41,6 +42,7 @@ export default function GroupsScreen() {
       setCargando(false);
     }
   };
+  const refresco = useRefresco(cargar); // NUEVO (mig2): ya no se activa solo al volver a la pantalla
 
   useFocusEffect(
     useCallback(() => {
@@ -90,7 +92,7 @@ export default function GroupsScreen() {
 
   // Filas de "Agregar un grupo": cada opción se abre debajo de su fila
   const filasAgregar: React.ReactNode[] = [
-    <Row key="crear" icon="add" tint="green" title="Crear un grupo nuevo" subtitle="Serás el administrador" onPress={() => setAbierto(abierto === 'crear' ? null : 'crear')} />,
+    <Row key="crear" icon="add" tint="blue" title="Crear un grupo nuevo" subtitle="Serás el administrador" onPress={() => setAbierto(abierto === 'crear' ? null : 'crear')} />,
   ];
   if (abierto === 'crear') {
     filasAgregar.push(
@@ -118,7 +120,7 @@ export default function GroupsScreen() {
       contentContainerStyle={{ paddingTop: 12, paddingBottom: 40 }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={cargando && grupos.length > 0} onRefresh={cargar} tintColor={colors.blue} />}
+      refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
       {grupoActivo ? (
         <>
@@ -167,7 +169,7 @@ export default function GroupsScreen() {
                   left={<Avatar nombre={m.nombreCompleto} size={34} />}
                   title={m.usuarioId === user?.usuarioId ? `${m.nombreCompleto} (tú)` : m.nombreCompleto}
                   value={nombreRol(m.rol)}
-                  valueColor={m.rol === 'Admin' ? colors.indigo : undefined}
+                  valueColor={m.rol === 'Admin' ? colors.blue : undefined}
                 />
               ))}
             </Section>
@@ -195,6 +197,19 @@ export default function GroupsScreen() {
       {/* 5. Agregar un grupo */}
       <Section title="Agregar un grupo" index={4}>
         {filasAgregar}
+      </Section>
+
+      {/* NUEVO (mig2): "Cerrar sesión" se movió aquí desde Inicio */}
+      <Section title="Tu cuenta" index={5}>
+        <Row left={<Avatar nombre={user?.nombreCompleto ?? '?'} size={36} tint="blue" />} title={user?.nombreCompleto ?? ''} chevron={false} />
+        <Row
+          title="Cerrar sesión"
+          destructive
+          chevron={false}
+          onPress={async () => {
+            if (await confirmar('Cerrar sesión', '¿Seguro que quieres salir?', 'Cerrar sesión', true)) signOut();
+          }}
+        />
       </Section>
     </ScrollView>
   );

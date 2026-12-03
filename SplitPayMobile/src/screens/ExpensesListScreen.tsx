@@ -1,3 +1,4 @@
+import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -28,6 +29,7 @@ export default function ExpensesListScreen() {
       setCargando(false);
     }
   };
+  const refresco = useRefresco(cargarGastos); // NUEVO (mig2): ya no se activa solo al volver a la pantalla
 
   useFocusEffect(
     useCallback(() => {
@@ -39,7 +41,7 @@ export default function ExpensesListScreen() {
     <ScrollView
       style={styles.container}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={cargando && gastos.length > 0} onRefresh={cargarGastos} tintColor={colors.blue} />}
+      refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
       <View style={styles.filtros}>
         <Segmented options={['Todos', 'Por cobrar'] as const} value={filtro} onChange={setFiltro} />

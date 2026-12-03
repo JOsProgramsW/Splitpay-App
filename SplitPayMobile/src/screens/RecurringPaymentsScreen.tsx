@@ -1,3 +1,4 @@
+import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback, useLayoutEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Switch, RefreshControl, Platform } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -43,6 +44,7 @@ export default function RecurringPaymentsScreen() {
       setCargando(false);
     }
   };
+  const refresco = useRefresco(cargar); // NUEVO (mig2): ya no se activa solo al volver a la pantalla
 
   useFocusEffect(
     useCallback(() => {
@@ -71,7 +73,7 @@ export default function RecurringPaymentsScreen() {
   };
 
   const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
-  const colorFrecuencia = { Semanal: colors.purple, Quincenal: colors.teal, Mensual: colors.indigo } as Record<string, string>;
+  const colorFrecuencia = { Semanal: colors.teal, Quincenal: colors.indigo, Mensual: colors.blue } as Record<string, string>;
 
   // Equivalente mensual aproximado de lo activo (semanal ×4.33, quincenal ×2)
   const mensual = lista
@@ -82,11 +84,11 @@ export default function RecurringPaymentsScreen() {
     <ScrollView
       style={styles.container}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={cargando && lista.length > 0} onRefresh={cargar} tintColor={colors.blue} />}
+      refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
       {lista.length === 0 && !cargando ? (
         <FadeIn style={styles.vacio}>
-          <IconTile icon="repeat" tint="orange" size={60} />
+          <IconTile icon="repeat" tint="blue" size={60} />
           <Text style={styles.vacioTitulo}>Sin pagos periódicos</Text>
           <Text style={styles.vacioTexto}>Programa la renta, el internet o la luz una sola vez y SplitPay los divide cada periodo.</Text>
           {esAdmin ? (

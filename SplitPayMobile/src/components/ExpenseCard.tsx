@@ -31,8 +31,8 @@ export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
         </View>
         <View style={styles.meta}>
           <Text style={styles.fecha}>{fecha}</Text>
-          {esPeriodico ? <Chip icon="repeat" text="Periódico" color={colors.orange} /> : null}
-          {gasto.pagadoPor ? <Chip icon="person" text={`Pagó ${gasto.pagadoPor.split(' ')[0]}`} color={colors.indigo} /> : null}
+          {esPeriodico ? <Chip icon="repeat" text="Periódico" color={colors.secondaryLabel} /> : null}
+          {gasto.pagadoPor ? <Chip icon="person" text={`Pagó ${gasto.pagadoPor.split(' ')[0]}`} color={colors.blue} /> : null}
           <View style={{ flex: 1 }} />
           <Chip
             text={completo ? 'Liquidado' : `${gasto.cuotasPagadas} de ${gasto.totalCuotas} pagadas`}

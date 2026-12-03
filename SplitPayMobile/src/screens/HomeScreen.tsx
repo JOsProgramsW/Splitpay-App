@@ -1,3 +1,4 @@
+import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -12,7 +13,6 @@ import { ExpenseCard } from '../components/ExpenseCard';
 import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button } from '../components/IOS';
 import { useEsAncho } from '../utils/pantalla';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
-import { confirmar } from '../utils/alerta';
 import { grupoService } from '../services/grupoService';
 import { nombreRol, plural } from '../utils/textos';
 
@@ -20,8 +20,11 @@ import { nombreRol, plural } from '../utils/textos';
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
 // CAMBIO (mig2, frontend): rol en español, textos en singular/plural, la sección de grupos dice qué
 // se puede hacer ahí, y el avatar ya no cierra la sesión por sorpresa (queda el botón de abajo).
+// CAMBIO (mig2, frontend 2): Inicio más simple y en azul. La tarjeta grande solo dice tu deuda (ya no repite el
+// grupo), "Grupo" es una sola fila, "Últimos movimientos" solo aparece si hay gastos y "Cerrar sesión"
+// se movió a Mis grupos.
 export default function HomeScreen() {
-  const { user, grupoActivo, esAdmin, signOut } = useAuth();
+  const { user, grupoActivo, esAdmin } = useAuth();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const esAncho = useEsAncho(); // en PC los accesos van en 4 columnas
@@ -50,16 +53,13 @@ export default function HomeScreen() {
       setCargando(false);
     }
   };
+  const refresco = useRefresco(cargarDashboard); // NUEVO (mig2): ya no se activa solo al volver a la pantalla
 
   useFocusEffect(
     useCallback(() => {
       cargarDashboard();
     }, [grupoActivo?.grupoId, esAdmin])
   );
-
-  const confirmarCerrarSesion = async () => {
-    if (await confirmar('Cerrar sesión', '¿Seguro que quieres salir?', 'Cerrar sesión', true)) signOut();
-  };
 
   const porRecaudar = resumen?.totalPorRecaudarGrupo ?? 0;
   const recaudado = resumen?.totalRecaudadoGrupo ?? 0;
@@ -71,14 +71,14 @@ export default function HomeScreen() {
     { icon: 'list', tint: 'blue', titulo: 'Gastos', sub: plural(totalGastos, 'registrado'), ir: () => navigation.navigate('ExpensesList') },
     {
       icon: 'add',
-      tint: 'green',
+      tint: 'blue',
       titulo: 'Nuevo gasto',
-      sub: 'Dividir en partes',
+      sub: 'Registrar una cuenta',
       ir: () => navigation.navigate('CreateExpense', { totalMiembros: resumen?.totalMiembros ?? 1 }),
       soloAdmin: true,
     },
-    { icon: 'repeat', tint: 'orange', titulo: 'Periódicos', sub: 'Renta, luz, internet', ir: () => navigation.navigate('Recurring') },
-    { icon: 'document-text', tint: 'teal', titulo: 'Estado de cuenta', sub: 'Por fechas y grupos', ir: () => navigation.navigate('Statement') },
+    { icon: 'repeat', tint: 'blue', titulo: 'Periódicos', sub: 'Renta, luz, internet', ir: () => navigation.navigate('Recurring') },
+    { icon: 'document-text', tint: 'blue', titulo: 'Estado de cuenta', sub: 'Lo que has pagado', ir: () => navigation.navigate('Statement') },
   ];
   const visibles = acciones.filter((a) => !a.soloAdmin || esAdmin);
 
@@ -106,10 +106,6 @@ export default function HomeScreen() {
             <Button title="Tengo un código" variant="gray" icon="enter-outline" onPress={() => navigation.navigate('Groups')} />
           </View>
         </FadeIn>
-
-        <Section index={2}>
-          <Row title="Cerrar sesión" destructive chevron={false} onPress={confirmarCerrarSesion} />
-        </Section>
       </ScrollView>
     );
   }
@@ -118,7 +114,7 @@ export default function HomeScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30 }}
-      refreshControl={<RefreshControl refreshing={cargando && !!resumen} onRefresh={cargarDashboard} tintColor={colors.blue} />}
+      refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
       {/* Encabezado */}
       <FadeIn style={styles.header}>
@@ -130,51 +126,38 @@ export default function HomeScreen() {
       </FadeIn>
 
       {/* Tarjeta principal */}
-      <FadeIn index={1}>
-        <Pressy onPress={() => navigation.navigate('Groups')} escala={0.98} style={[styles.heroWrap, raisedShadow]}>
+      <FadeIn index={1} style={[styles.heroWrap, raisedShadow]}>
           <View style={styles.hero}>
             {/* brillo natural muy tenue en la parte superior */}
             <LinearGradient colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
-
-            <View style={styles.heroTop}>
-              <View style={styles.grupoPill}>
-                <Ionicons name="people" size={14} color="#FFFFFF" />
-                <Text style={styles.grupoPillText} numberOfLines={1}>
-                  {grupoActivo?.nombreGrupo ?? 'Sin grupo'}
-                </Text>
-                <Ionicons name="chevron-down" size={13} color="rgba(255,255,255,0.7)" />
-              </View>
-              <Text style={styles.heroRol}>{nombreRol(grupoActivo?.rol)}</Text>
-            </View>
 
             <Text style={styles.heroLabel}>Tu deuda pendiente</Text>
             <Text style={styles.heroMonto}>{formatMoney(deuda)}</Text>
             {deuda === 0 ? (
               <View style={styles.alCorriente}>
-                <Ionicons name="checkmark-circle" size={16} color={colors.green} />
-                <Text style={[styles.heroSub, { color: colors.green, marginTop: 0 }]}>Estás al corriente</Text>
+                <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
+                <Text style={[styles.heroSub, { color: '#FFFFFF', marginTop: 0 }]}>Estás al corriente</Text>
               </View>
             ) : (
-              <Text style={styles.heroSub}>Lo que te falta pagar en este grupo</Text>
+              <Text style={styles.heroSub}>Lo que te falta pagar en {grupoActivo?.nombreGrupo}</Text>
             )}
 
-            {esAdmin ? (
+            {esAdmin && porRecaudar + recaudado > 0 ? (
               <View style={styles.heroStats}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
                   <View>
-                    <Text style={styles.statLabel}>Recaudado</Text>
+                    <Text style={styles.statLabel}>Ya cobrado (todo el grupo)</Text>
                     <Text style={styles.statValor}>{formatMoney(recaudado)}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.statLabel}>Por recaudar</Text>
+                    <Text style={styles.statLabel}>Falta cobrar</Text>
                     <Text style={styles.statValor}>{formatMoney(porRecaudar)}</Text>
                   </View>
                 </View>
-                <Progress value={avance} color={colors.green} track="rgba(255,255,255,0.14)" height={6} />
+                <Progress value={avance} color="#FFFFFF" track="rgba(255,255,255,0.25)" height={6} />
               </View>
             ) : null}
           </View>
-        </Pressy>
       </FadeIn>
 
       {/* Accesos rápidos */}
@@ -194,52 +177,38 @@ export default function HomeScreen() {
         ))}
       </View>
 
-      {esAdmin || porAprobar > 0 ? (
-        <Section index={6} footer={porAprobar > 0 ? 'Miembros que marcaron su cuota como pagada.' : undefined}>
+      {porAprobar > 0 ? (
+        <Section index={6} footer="Miembros que marcaron su cuota como pagada.">
           <Row
             icon="checkmark-done"
-            tint={porAprobar > 0 ? 'orange' : 'green'}
+            tint="blue"
             title="Pagos por aprobar"
-            subtitle={porAprobar > 0 ? undefined : 'Todo revisado'}
-            value={porAprobar > 0 ? String(porAprobar) : undefined}
-            valueColor={colors.orange}
+            value={String(porAprobar)}
+            valueColor={colors.blue}
             onPress={() => navigation.navigate('Approvals')}
           />
         </Section>
       ) : null}
 
-      <Section title="Grupo" index={6}>
+      {/* Una sola fila: todo lo del grupo (miembros, código, cambiar o crear) está en Mis grupos */}
+      <Section title="Grupo" index={6} footer={totalGrupos > 1 ? `Tienes ${totalGrupos} grupos. Ahí también puedes cambiar de grupo.` : 'Ahí ves a los miembros, el código para invitar y puedes crear o unirte a otro grupo.'}>
         <Row
-          left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} />}
-          title="Miembros e invitación"
-          subtitle={`${plural(resumen?.totalMiembros ?? 0, 'miembro')} · código ${grupoActivo?.codigoInvitacion}`}
-          onPress={() => navigation.navigate('Groups')}
-        />
-        <Row
-          icon="swap-horizontal"
-          tint="indigo"
-          title="Mis grupos"
-          subtitle={totalGrupos > 1 ? 'Cambiar de grupo, crear uno o unirte' : 'Crear otro grupo o unirte a uno'}
-          value={totalGrupos > 0 ? String(totalGrupos) : undefined}
+          left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} tint="blue" />}
+          title={grupoActivo?.nombreGrupo ?? 'Mi grupo'}
+          subtitle={`${nombreRol(grupoActivo?.rol)} · ${plural(resumen?.totalMiembros ?? 0, 'miembro')}`}
           onPress={() => navigation.navigate('Groups')}
         />
       </Section>
 
-      <Section
-        title="Últimos movimientos"
-        index={7}
-        footer={ultimosGastos.length === 0 ? 'Aún no hay gastos registrados en el grupo.' : undefined}
-      >
-        {ultimosGastos.map((g) => (
-          <Pressy key={g.gastoId} onPress={() => navigation.navigate('ExpenseDetail', { gastoId: g.gastoId })} escala={0.985}>
-            <ExpenseCard gasto={g} />
-          </Pressy>
-        ))}
-      </Section>
-
-      <Section index={8}>
-        <Row title="Cerrar sesión" destructive chevron={false} onPress={confirmarCerrarSesion} />
-      </Section>
+      {ultimosGastos.length > 0 ? (
+        <Section title="Últimos movimientos" index={7}>
+          {ultimosGastos.map((g) => (
+            <Pressy key={g.gastoId} onPress={() => navigation.navigate('ExpenseDetail', { gastoId: g.gastoId })} escala={0.985}>
+              <ExpenseCard gasto={g} />
+            </Pressy>
+          ))}
+        </Section>
+      ) : null}
     </ScrollView>
   );
 }
@@ -252,7 +221,8 @@ const styles = StyleSheet.create({
 
   heroWrap: { marginHorizontal: 16, marginBottom: 18, borderRadius: 24 },
   // Tarjeta oscura sólida (como las tarjetas de Wallet) con borde fino para que se vea definida
-  hero: { borderRadius: 24, padding: 20, overflow: 'hidden', backgroundColor: '#1C1C1E', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  // CAMBIO (mig2): azul sólido de la paleta (antes negro)
+  hero: { borderRadius: 24, padding: 20, overflow: 'hidden', backgroundColor: colors.blue, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   alCorriente: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
   grupoPill: {
@@ -269,18 +239,18 @@ const styles = StyleSheet.create({
   },
   grupoPillText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
   heroRol: { color: 'rgba(255,255,255,0.6)', fontWeight: '600', fontSize: 13 },
-  heroLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 15, fontWeight: '500' },
+  heroLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 15, fontWeight: '500' },
   heroMonto: { color: '#FFFFFF', fontSize: 44, fontWeight: '800', letterSpacing: -1.2, marginTop: 2, fontVariant: ['tabular-nums'] },
-  heroSub: { color: 'rgba(255,255,255,0.6)', fontSize: 14, fontWeight: '500', marginTop: 2 },
+  heroSub: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '500', marginTop: 2 },
   heroStats: {
     marginTop: 18,
     padding: 14,
     borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'rgba(255,255,255,0.16)',
   },
-  statLabel: { color: 'rgba(255,255,255,0.55)', fontSize: 12, fontWeight: '600' },
+  statLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600' },
   statValor: { color: '#FFFFFF', fontSize: 17, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 11, marginBottom: 14 },

@@ -1,3 +1,4 @@
+import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -25,6 +26,7 @@ export default function ApprovalsScreen() {
       setCargando(false);
     }
   };
+  const refresco = useRefresco(cargar); // NUEVO (mig2): ya no se activa solo al volver a la pantalla
 
   useFocusEffect(
     useCallback(() => {
@@ -52,13 +54,13 @@ export default function ApprovalsScreen() {
     <ScrollView
       style={styles.container}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={cargando && pagos.length > 0} onRefresh={cargar} tintColor={colors.blue} />}
+      refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
       {cargando && pagos.length === 0 ? (
         <ActivityIndicator style={{ marginTop: 40 }} />
       ) : pagos.length === 0 ? (
         <FadeIn style={styles.vacioBox}>
-          <IconTile icon="checkmark-done" tint="green" size={60} />
+          <IconTile icon="checkmark-done" tint="blue" size={60} />
           <Text style={styles.vacioTitulo}>Nada por revisar</Text>
           <Text style={styles.vacio}>Cuando un miembro marque una cuota como pagada aparecerá aquí.</Text>
         </FadeIn>
