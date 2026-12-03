@@ -5,13 +5,15 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
-import { Section, Field, Button, FadeIn, tap } from '../components/IOS';
+import { Section, Field, Button, FadeIn, IconTile, Pressy, tap } from '../components/IOS';
 import { HeroSlides, Indicadores, SLIDES, useSlideActual } from '../components/HeroSlides';
 import { colors, type } from '../theme/ios';
 import { avisar } from '../utils/alerta';
 import { useEsAncho } from '../utils/pantalla';
 
-// CAMBIO (v6): fotos con un mismo tono azul, barra de 44 pt con logo y control de página,
+// CAMBIO (v7): logo arriba del título; los formularios siguen la misma regla de espacio que la bienvenida
+// (la foto llena lo que sobra y el contenido queda abajo); separador «o» con Google y Apple (solo diseño).
+// v6: fotos con un mismo tono azul, barra de 44 pt con logo y control de página,
 // tipografía y márgenes de iOS; la foto llena el espacio libre y el texto queda abajo.
 // v5: bienvenida con fotos a pantalla completa que cambian solas (cena, depa, viaje, súper),
 // botón "Comenzar" para crear cuenta e "Inicia sesión" para quien ya tiene una.
@@ -19,13 +21,32 @@ import { useEsAncho } from '../utils/pantalla';
 
 type Paso = 'inicio' | 'entrar' | 'registro';
 
-// En PC el panel de la foto es angosto: solo el nombre, sin el subtítulo
-const Logo: React.FC<{ compacto?: boolean }> = ({ compacto }) => (
+// Logo: ícono de la app y nombre, justo arriba del título
+const Logo: React.FC = () => (
   <View style={styles.logo}>
+    <IconTile icon="pie-chart" tint="blue" size={30} />
     <Text style={styles.logoTexto}>SplitPay</Text>
-    {compacto ? null : <Text style={styles.logoSub}>GASTOS COMPARTIDOS</Text>}
   </View>
 );
+
+// Botones de Google y Apple (por ahora solo diseño: avisan que aún no están conectados)
+const BotonSocial: React.FC<{ marca: 'google' | 'apple' }> = ({ marca }) => {
+  const apple = marca === 'apple';
+  const nombre = apple ? 'Apple' : 'Google';
+  return (
+    <Pressy
+      onPress={() => avisar('Muy pronto', `El acceso con ${nombre} todavía no está conectado. Por ahora usa tu correo.`)}
+      atenuar
+      accessibilityLabel={`Continuar con ${nombre}`}
+      style={[styles.social, apple ? styles.socialApple : styles.socialGoogle]}
+    >
+      <View style={styles.socialFila}>
+        <Ionicons name={apple ? 'logo-apple' : 'logo-google'} size={apple ? 20 : 17} color={apple ? '#FFFFFF' : colors.label} />
+        <Text style={[styles.socialTexto, { color: apple ? '#FFFFFF' : colors.label }]}>Continuar con {nombre}</Text>
+      </View>
+    </Pressy>
+  );
+};
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -77,10 +98,13 @@ export default function LoginScreen() {
   // El texto cambia junto con la foto; alto fijo para que el botón no brinque entre slides
   const bienvenida = (
     <View style={styles.contenido}>
-      <FadeIn key={actual} style={styles.bloqueTexto}>
+      <View style={styles.bloqueTexto}>
+        <Logo />
+        <FadeIn key={actual}>
         <Text style={styles.titulo}>{slide.titulo}</Text>
         <Text style={styles.subtitulo}>{slide.texto}</Text>
-      </FadeIn>
+        </FadeIn>
+      </View>
       <Button title="Comenzar" onPress={() => ir('registro')} />
       <Pressable onPress={() => ir('entrar')} style={styles.cambiar} accessibilityRole="button">
         <Text style={styles.cambiarTexto}>
@@ -125,6 +149,17 @@ export default function LoginScreen() {
       </Section>
 
       <Button title={registro ? 'Crear cuenta' : 'Iniciar sesión'} onPress={handleSubmit} loading={loading} />
+
+      <View style={styles.separador}>
+        <View style={styles.linea} />
+        <Text style={styles.separadorTexto}>o</Text>
+        <View style={styles.linea} />
+      </View>
+      <View style={{ gap: 10 }}>
+        <BotonSocial marca="google" />
+        <BotonSocial marca="apple" />
+      </View>
+
       <Pressable onPress={() => ir(registro ? 'entrar' : 'registro')} style={styles.cambiar} accessibilityRole="button">
         <Text style={styles.cambiarTexto}>
           {registro ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}
@@ -141,7 +176,7 @@ export default function LoginScreen() {
       <View style={[styles.barraFila, { flex: 1, justifyContent: 'space-between' }]}>
       {paso === 'inicio' ? (
         <>
-          <Logo compacto={esAncho} />
+          <View />
           <Indicadores actual={actual} onSelect={setActual} />
         </>
       ) : (
@@ -187,14 +222,14 @@ export default function LoginScreen() {
       <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 8 }}
           keyboardShouldPersistTaps="handled"
           bounces={false}
         >
-          <HeroSlides actual={actual} style={{ height: Math.max(220, Math.round(height * 0.3)) }}>
+          <HeroSlides actual={actual} style={{ flex: 1, minHeight: 150 + insets.top }}>
             {barra(insets.top)}
           </HeroSlides>
-          <View style={styles.debajoForm}>{formulario}</View>
+          <View style={styles.debajo}>{formulario}</View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -207,9 +242,8 @@ const styles = StyleSheet.create({
   // Barra de navegación: 44 pt de alto y márgenes de 20 pt, alineada con el texto de abajo
   barra: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   barraFila: { height: 44, flexDirection: 'row', alignItems: 'center' },
-  logo: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  logoTexto: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
-  logoSub: { color: 'rgba(255,255,255,0.72)', fontSize: 10, fontWeight: '600', letterSpacing: 1.4 },
+  logo: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 },
+  logoTexto: { ...type.headline, color: colors.label },
   atras: {
     width: 36,
     height: 36,
@@ -224,13 +258,21 @@ const styles = StyleSheet.create({
 
   // El texto sube sobre el fundido de la foto, como en la referencia
   debajo: { marginTop: -44 },
-  debajoForm: { marginTop: -16 },
   contenido: { paddingHorizontal: 20, gap: 16 },
-  bloqueTexto: { minHeight: 150, justifyContent: 'flex-end', paddingBottom: 8 },
+  bloqueTexto: { minHeight: 194, justifyContent: 'flex-end', paddingBottom: 8 },
   // Large Title de iOS (34 pt) y Body (17 pt) en gris secundario
   titulo: { ...type.largeTitle, fontWeight: '700', lineHeight: 40, color: colors.label },
   subtitulo: { ...type.body, color: colors.secondaryLabel, marginTop: 8, lineHeight: 23 },
   seccion: { marginHorizontal: 0, marginBottom: 0 },
+  separador: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  linea: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
+  separadorTexto: { ...type.footnote, color: colors.secondaryLabel },
+  // Mismo alto y radio que el botón principal (Apple pide que su botón no sea más chico que los demás)
+  social: { borderRadius: 12 },
+  socialFila: { height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  socialGoogle: { backgroundColor: colors.card, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(60,60,67,0.29)' },
+  socialApple: { backgroundColor: '#000000' },
+  socialTexto: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
   // Área táctil mínima de 44 pt
   cambiar: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   cambiarTexto: { ...type.subhead, color: colors.secondaryLabel },
