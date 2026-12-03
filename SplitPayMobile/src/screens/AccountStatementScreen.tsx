@@ -12,7 +12,7 @@ import { iconoDeGasto } from '../utils/iconos';
 import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow } from '../theme/ios';
 import { DateField } from '../components/DateField';
-import { esFechaValida, rangoEsteMes, rangoMesPasado, rangoUltimos3Meses } from '../utils/fechas';
+import { esFechaValida, fechaLegible, rangoEsteMes, rangoMesPasado, rangoUltimos3Meses } from '../utils/fechas';
 import { avisar } from '../utils/alerta';
 
 type Rango = 'Mes' | 'Anterior' | 'Trimestre' | 'Otro';
@@ -68,7 +68,7 @@ export default function AccountStatementScreen() {
     }
   };
 
-  const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' });
+  const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('-', ' '); // CAMBIO (mig2): "3 dic" en vez de "03-dic"
 
   const compartir = () => {
     if (!estado) return;
@@ -100,7 +100,7 @@ export default function AccountStatementScreen() {
         <DateField label="Hasta" value={hasta} onChange={(t) => { setHasta(t); setRango('Otro'); }} />
       </Section>
 
-      <Section title="Grupos" index={1} footer="Puedes combinar varios grupos en un solo estado de cuenta.">
+      <Section title="Grupos" index={1} footer="Marca uno o varios grupos. Verás cuánto te tocó pagar en ese periodo y cuánto te falta.">
         {grupos.map((g) => (
           <Row
             key={g.grupoId}
@@ -124,7 +124,10 @@ export default function AccountStatementScreen() {
       {estado && (
         <>
           <FadeIn style={styles.resumen}>
-              <Text style={styles.resumenLabel}>Total del periodo · {desde} a {hasta}</Text>
+              {/* CAMBIO (mig2): fechas legibles y aclara que es TU parte, no el gasto del grupo */}
+              <Text style={styles.resumenLabel}>
+                Tu parte del {fechaLegible(desde)} al {fechaLegible(hasta)}
+              </Text>
               <Text style={styles.resumenTotal}>{formatMoney(estado.totalAsignado)}</Text>
               <View style={{ marginTop: 14 }}>
                 <Progress

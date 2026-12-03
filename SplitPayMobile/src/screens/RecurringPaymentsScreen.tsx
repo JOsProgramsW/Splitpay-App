@@ -13,6 +13,8 @@ import { avisar, confirmar } from '../utils/alerta';
 // Pagos periódicos: lista de gastos que se repiten. El admin puede pausarlos (switch),
 // eliminarlos (mantener presionado) y crear nuevos (botón "+" del encabezado).
 // CAMBIO (iOS v2): icono por concepto, chips de frecuencia, resumen mensual y estado vacío ilustrado.
+// CAMBIO (mig2): para eliminar basta TOCAR el pago (antes había que mantenerlo presionado y nadie lo descubría,
+// y en la PC no funcionaba).
 export default function RecurringPaymentsScreen() {
   const { esAdmin } = useAuth();
   const navigation = useNavigation<any>();
@@ -106,7 +108,7 @@ export default function RecurringPaymentsScreen() {
             index={1}
             footer={
               esAdmin
-                ? 'Cada pago se genera automáticamente como gasto en su fecha. Mantén presionado para eliminar.'
+                ? 'Cada pago se genera solo como gasto en su fecha. El interruptor lo pausa; toca un pago para eliminarlo.'
                 : 'Cada pago se genera automáticamente como gasto en su fecha.'
             }
           >
@@ -118,7 +120,7 @@ export default function RecurringPaymentsScreen() {
                   left={<View style={{ opacity: r.activo ? 1 : 0.4 }}><IconTile icon={icon} tint={tint} size={34} /></View>}
                   title={r.concepto}
                   subtitle={r.activo ? `${formatMoney(r.montoTotal)} · próximo ${fecha(r.proximaFecha)}` : `${formatMoney(r.montoTotal)} · en pausa`}
-                  onLongPress={() => eliminar(r)}
+                  onPress={esAdmin ? () => eliminar(r) : undefined}
                   chevron={false}
                   right={
                     <View style={styles.derecha}>

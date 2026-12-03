@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect } from 'react';
 import { storage } from '../utils/storage';
 import { UserSession } from '../types/auth';
 import { MiGrupo } from '../types/grupos';
@@ -19,22 +19,61 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   cambiarGrupo: (grupo: MiGrupo | GrupoActivo) => Promise<void>;
   actualizarNombre: (nombre: string) => void; // NUEVO (v8): tras "¿Cómo te llamas?"
+  listo: boolean; // NUEVO (mig2): ya se revisó si había una sesión guardada
 }
+
+// NUEVO (mig2): ¿ya venció el token? Se lee la fecha "exp" (segundos) que viene dentro del JWT.
+// Si no se puede leer, se toma como vencido y se pide iniciar sesión otra vez.
+const tokenVencido = (token: string) => {
+  try {
+    const datos = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return !datos.exp || datos.exp * 1000 < Date.now();
+  } catch {
+    return true;
+  }
+};
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserSession | null>(null);
   const [grupoActivo, setGrupoActivo] = useState<GrupoActivo | null>(null);
+  const [listo, setListo] = useState(false);
+
+  // NUEVO (mig2): al abrir la app (o recargar la página en la PC) se recupera la sesión guardada,
+  // así ya no hay que iniciar sesión cada vez. Si el token venció, se borra y se muestra el inicio.
+  useEffect(() => {
+    (async () => {
+      try {
+        const sesion = await storage.get('sesion');
+        const grupo = await storage.get('grupo_activo');
+        if (sesion) {
+          const datos: UserSession = JSON.parse(sesion);
+          if (tokenVencido(datos.token)) {
+            await signOut();
+          } else {
+            if (grupo) setGrupoActivo(JSON.parse(grupo));
+            setUser(datos);
+          }
+        }
+      } catch {
+        // datos dañados: se empieza sin sesión
+      } finally {
+        setListo(true);
+      }
+    })();
+  }, []);
 
   const cambiarGrupo = async (grupo: MiGrupo | GrupoActivo) => {
-    await storage.set('grupo_activo_id', String(grupo.grupoId));
-    setGrupoActivo({
+    const activo: GrupoActivo = {
       grupoId: grupo.grupoId,
       nombreGrupo: grupo.nombreGrupo,
       codigoInvitacion: grupo.codigoInvitacion,
       rol: grupo.rol,
-    });
+    };
+    await storage.set('grupo_activo_id', String(grupo.grupoId));
+    await storage.set('grupo_activo', JSON.stringify(activo)); // NUEVO (mig2): para recuperar la sesión
+    setGrupoActivo(activo);
   };
 
   const signIn = async (sessionData: UserSession) => {
@@ -50,25 +89,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     } else {
       await storage.remove('grupo_activo_id');
+      await storage.remove('grupo_activo');
       setGrupoActivo(null);
     }
+    await storage.set('sesion', JSON.stringify(sessionData)); // NUEVO (mig2)
     setUser(sessionData);
   };
 
   const actualizarNombre = (nombre: string) => {
-    setUser((u) => (u ? { ...u, nombreCompleto: nombre } : u));
+    setUser((u) => {
+      if (!u) return u;
+      const nuevo = { ...u, nombreCompleto: nombre };
+      storage.set('sesion', JSON.stringify(nuevo)); // NUEVO (mig2): que el nombre también se recuerde
+      return nuevo;
+    });
   };
 
-  const signOut = async () => {
+  async function signOut() {
     await storage.remove('jwt_token');
     await storage.remove('grupo_activo_id');
+    await storage.remove('grupo_activo'); // NUEVO (mig2)
+    await storage.remove('sesion'); // NUEVO (mig2)
     setGrupoActivo(null);
     setUser(null);
-  };
+  }
 
   return (
     <AuthContext.Provider
-      value={{ user, grupoActivo, esAdmin: grupoActivo?.rol === 'Admin', signIn, signOut, cambiarGrupo, actualizarNombre }}
+      value={{ user, grupoActivo, esAdmin: grupoActivo?.rol === 'Admin', signIn, signOut, cambiarGrupo, actualizarNombre, listo }}
     >
       {children}
     </AuthContext.Provider>

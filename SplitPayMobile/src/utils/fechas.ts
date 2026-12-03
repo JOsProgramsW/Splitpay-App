@@ -27,3 +27,9 @@ export const rangoUltimos3Meses = () => {
   const hoy = new Date();
   return { desde: aISO(new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1)), hasta: aISO(hoy) };
 };
+
+// NUEVO (mig2): "2026-12-01" → "1 dic 2026" (se arma con la fecha local para que no se recorra un día)
+export const fechaLegible = (iso: string) => {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(a, m - 1, d).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+};

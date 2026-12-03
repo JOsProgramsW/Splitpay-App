@@ -9,16 +9,18 @@ import { colors, type } from '../theme/ios';
 
 // CAMBIO (iOS): filtros con control segmentado y lista agrupada.
 // CAMBIO (iOS v2): entrada animada y estado vacío ilustrado.
+// CAMBIO (mig2): el filtro dice "Por cobrar" (gastos que aún no pagan todos) y el texto vacío ya no confunde
+// las cuotas del grupo con las tuyas.
 export default function ExpensesListScreen() {
   const navigation = useNavigation<any>();
   const [gastos, setGastos] = useState<GastoResponse[]>([]);
-  const [filtro, setFiltro] = useState<'Todos' | 'Pendientes'>('Todos');
+  const [filtro, setFiltro] = useState<'Todos' | 'Por cobrar'>('Todos');
   const [cargando, setCargando] = useState(true);
 
   const cargarGastos = async () => {
     try {
       setCargando(true);
-      const data = await gastoService.listarGastos(filtro);
+      const data = await gastoService.listarGastos(filtro === 'Por cobrar' ? 'Pendientes' : 'Todos'); // la API usa "Pendientes"
       setGastos(data);
     } catch (error) {
       console.error('Error al cargar gastos:', error);
@@ -40,21 +42,28 @@ export default function ExpensesListScreen() {
       refreshControl={<RefreshControl refreshing={cargando && gastos.length > 0} onRefresh={cargarGastos} tintColor={colors.blue} />}
     >
       <View style={styles.filtros}>
-        <Segmented options={['Todos', 'Pendientes'] as const} value={filtro} onChange={setFiltro} />
+        <Segmented options={['Todos', 'Por cobrar'] as const} value={filtro} onChange={setFiltro} />
       </View>
 
       {cargando && gastos.length === 0 ? (
         <ActivityIndicator style={{ marginTop: 40 }} />
       ) : gastos.length === 0 ? (
         <FadeIn style={styles.vacioBox}>
-          <IconTile icon={filtro === 'Pendientes' ? 'checkmark' : 'receipt'} tint={filtro === 'Pendientes' ? 'green' : 'gray'} size={60} />
-          <Text style={styles.vacioTitulo}>{filtro === 'Pendientes' ? 'Todo liquidado' : 'Sin gastos todavía'}</Text>
+          <IconTile icon={filtro === 'Por cobrar' ? 'checkmark' : 'receipt'} tint={filtro === 'Por cobrar' ? 'green' : 'gray'} size={60} />
+          <Text style={styles.vacioTitulo}>{filtro === 'Por cobrar' ? 'Todo liquidado' : 'Sin gastos todavía'}</Text>
           <Text style={styles.vacio}>
-            {filtro === 'Pendientes' ? 'No tienes cuotas pendientes en este grupo.' : 'Cuando se registre un gasto aparecerá aquí.'}
+            {filtro === 'Por cobrar' ? 'Todos los gastos del grupo ya están pagados.' : 'Cuando se registre un gasto aparecerá aquí.'}
           </Text>
         </FadeIn>
       ) : (
-        <Section index={1} footer={`${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}`}>
+        <Section
+          index={1}
+          footer={
+            filtro === 'Por cobrar'
+              ? `${gastos.length} ${gastos.length === 1 ? 'gasto que alguien no ha pagado' : 'gastos que alguien no ha pagado'}. Toca uno para ver quién falta.`
+              : `${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}. Toca uno para ver las cuotas.`
+          }
+        >
           {gastos.map((g) => (
             // NUEVO: al tocar un gasto se abre su detalle (cuotas y pagos)
             <Pressy key={g.gastoId} onPress={() => navigation.navigate('ExpenseDetail', { gastoId: g.gastoId })} escala={0.985} atenuar>

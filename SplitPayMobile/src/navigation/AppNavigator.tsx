@@ -50,7 +50,10 @@ const modalSheet: NativeStackNavigationOptions = {
 };
 
 export default function AppNavigator() {
-  const { user } = useAuth();
+  const { user, listo } = useAuth();
+
+  // NUEVO (mig2): mientras se revisa si hay una sesión guardada no se dibuja nada (evita un parpadeo de la bienvenida)
+  if (!listo) return null;
 
   return (
     <NavigationContainer theme={iosTheme}>

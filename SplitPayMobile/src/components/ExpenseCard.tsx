@@ -11,6 +11,7 @@ interface Props {
 
 // CAMBIO (iOS v2): celda con icono de color según el concepto, estado como chip
 // y barra de progreso animada (verde al completarse).
+// CAMBIO (mig2): "1 de 3 pagadas" en vez de "1/3 pagado", y chip "Pagó …" en los gastos de restaurante.
 export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
   const progreso = gasto.totalCuotas > 0 ? gasto.cuotasPagadas / gasto.totalCuotas : 0;
   const completo = gasto.totalCuotas > 0 && gasto.cuotasPagadas === gasto.totalCuotas;
@@ -31,9 +32,10 @@ export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
         <View style={styles.meta}>
           <Text style={styles.fecha}>{fecha}</Text>
           {esPeriodico ? <Chip icon="repeat" text="Periódico" color={colors.orange} /> : null}
+          {gasto.pagadoPor ? <Chip icon="person" text={`Pagó ${gasto.pagadoPor.split(' ')[0]}`} color={colors.indigo} /> : null}
           <View style={{ flex: 1 }} />
           <Chip
-            text={completo ? 'Liquidado' : `${gasto.cuotasPagadas}/${gasto.totalCuotas} pagado`}
+            text={completo ? 'Liquidado' : `${gasto.cuotasPagadas} de ${gasto.totalCuotas} pagadas`}
             color={completo ? colors.green : colors.blue}
           />
         </View>

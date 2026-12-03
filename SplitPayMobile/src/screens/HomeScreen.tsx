@@ -13,9 +13,13 @@ import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, But
 import { useEsAncho } from '../utils/pantalla';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
 import { confirmar } from '../utils/alerta';
+import { grupoService } from '../services/grupoService';
+import { nombreRol, plural } from '../utils/textos';
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
+// CAMBIO (mig2, frontend): rol en español, textos en singular/plural, la sección de grupos dice qué
+// se puede hacer ahí, y el avatar ya no cierra la sesión por sorpresa (queda el botón de abajo).
 export default function HomeScreen() {
   const { user, grupoActivo, esAdmin, signOut } = useAuth();
   const navigation = useNavigation<any>();
@@ -26,6 +30,7 @@ export default function HomeScreen() {
   const [ultimosGastos, setUltimosGastos] = useState<GastoResponse[]>([]);
   const [totalGastos, setTotalGastos] = useState(0);
   const [porAprobar, setPorAprobar] = useState(0); // NUEVO: pagos reportados que el admin debe revisar
+  const [totalGrupos, setTotalGrupos] = useState(0); // NUEVO (mig2): para la fila "Mis grupos"
   const [cargando, setCargando] = useState(true);
 
   const cargarDashboard = async () => {
@@ -38,6 +43,7 @@ export default function HomeScreen() {
       setTotalGastos(listaGastos.length);
       // CAMBIO (pagos mixtos): cualquier miembro puede tener pagos por aprobar (si pagó una cuenta)
       setPorAprobar((await cuotaService.listarPorAprobar()).length);
+      setTotalGrupos((await grupoService.misGrupos()).length);
     } catch (error) {
       console.error('Error al cargar dashboard:', error);
     } finally {
@@ -62,7 +68,7 @@ export default function HomeScreen() {
   const hoy = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const acciones: { icon: IconName; tint: TintName; titulo: string; sub: string; ir: () => void; soloAdmin?: boolean }[] = [
-    { icon: 'list', tint: 'blue', titulo: 'Gastos', sub: `${totalGastos} registrados`, ir: () => navigation.navigate('ExpensesList') },
+    { icon: 'list', tint: 'blue', titulo: 'Gastos', sub: plural(totalGastos, 'registrado'), ir: () => navigation.navigate('ExpensesList') },
     {
       icon: 'add',
       tint: 'green',
@@ -120,9 +126,7 @@ export default function HomeScreen() {
           <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
           <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
         </View>
-        <Pressy onPress={confirmarCerrarSesion}>
-          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
-        </Pressy>
+        <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
       </FadeIn>
 
       {/* Tarjeta principal */}
@@ -140,7 +144,7 @@ export default function HomeScreen() {
                 </Text>
                 <Ionicons name="chevron-down" size={13} color="rgba(255,255,255,0.7)" />
               </View>
-              <Text style={styles.heroRol}>{grupoActivo?.rol}</Text>
+              <Text style={styles.heroRol}>{nombreRol(grupoActivo?.rol)}</Text>
             </View>
 
             <Text style={styles.heroLabel}>Tu deuda pendiente</Text>
@@ -151,9 +155,7 @@ export default function HomeScreen() {
                 <Text style={[styles.heroSub, { color: colors.green, marginTop: 0 }]}>Estás al corriente</Text>
               </View>
             ) : (
-              <Text style={styles.heroSub}>
-                Código {grupoActivo?.codigoInvitacion} · {resumen?.totalMiembros ?? 0} miembros
-              </Text>
+              <Text style={styles.heroSub}>Lo que te falta pagar en este grupo</Text>
             )}
 
             {esAdmin ? (
@@ -206,11 +208,19 @@ export default function HomeScreen() {
         </Section>
       ) : null}
 
-      <Section title="Mis grupos" index={6}>
+      <Section title="Grupo" index={6}>
         <Row
           left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} />}
-          title={grupoActivo?.nombreGrupo ?? 'Sin grupo'}
-          subtitle="Cambiar de grupo, crear uno o unirte con código"
+          title="Miembros e invitación"
+          subtitle={`${plural(resumen?.totalMiembros ?? 0, 'miembro')} · código ${grupoActivo?.codigoInvitacion}`}
+          onPress={() => navigation.navigate('Groups')}
+        />
+        <Row
+          icon="swap-horizontal"
+          tint="indigo"
+          title="Mis grupos"
+          subtitle={totalGrupos > 1 ? 'Cambiar de grupo, crear uno o unirte' : 'Crear otro grupo o unirte a uno'}
+          value={totalGrupos > 0 ? String(totalGrupos) : undefined}
           onPress={() => navigation.navigate('Groups')}
         />
       </Section>
