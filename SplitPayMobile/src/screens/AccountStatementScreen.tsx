@@ -179,7 +179,7 @@ export default function AccountStatementScreen() {
           ))}
 
           <View style={{ paddingHorizontal: 16 }}>
-            <Button title="Compartir estado de cuenta" variant="tinted" onPress={compartir} />
+            <Button title="Compartir estado de cuenta" variant="tinted" icon="share-outline" onPress={compartir} />
           </View>
         </>
       )}

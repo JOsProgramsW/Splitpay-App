@@ -21,6 +21,7 @@ export const colors = {
   groupedBackground: '#F2F2F7',
   card: '#FFFFFF',
   fill: '#E9E9EE',
+  tertiaryFill: 'rgba(118,118,128,0.12)', // relleno gris de iOS (botón Gray, pista del segmentado)
   pressed: '#E5E5EA',
 
   // Texto
@@ -52,7 +53,7 @@ export const sheen = ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0)'] as const;
 export const radius = {
   card: 16,
   tile: 9,
-  button: 14,
+  button: 12, // botón grande (50 pt); el mediano usa 10 y el chico es cápsula
   pill: 999,
 };
 
@@ -76,16 +77,17 @@ export const type = {
 };
 
 // Sombras neutras: suave para tarjetas y un poco más marcada para elementos elevados
+// (mismas sombras que los estilos "iOS/Shadow Card" y "iOS/Shadow Button" del kit de Figma)
 export const softShadow = Platform.select({
-  ios: { shadowColor: '#1C1C3C', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
-  web: { boxShadow: '0 4px 14px rgba(28,28,60,0.07)' } as object,
+  ios: { shadowColor: '#000000', shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } },
+  web: { boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 4px 14px rgba(0,0,0,0.06)' } as object,
   default: { elevation: 2 },
 });
 
 export const raisedShadow = Platform.select({
-  ios: { shadowColor: '#000000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  web: { boxShadow: '0 4px 12px rgba(0,0,0,0.12)' } as object,
-  default: { elevation: 4 },
+  ios: { shadowColor: '#000000', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  web: { boxShadow: '0 1px 2px rgba(0,0,0,0.10), 0 4px 10px rgba(0,0,0,0.08)' } as object,
+  default: { elevation: 3 },
 });
 
 // Curvas y tiempos de animación (rápidos: la UI responde de inmediato)

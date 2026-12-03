@@ -118,14 +118,14 @@ export default function GroupsScreen() {
         <Field label="Nombre" placeholder="Ej. Viaje a Oaxaca" value={nombreNuevo} onChangeText={setNombreNuevo} />
       </Section>
       <View style={styles.btn}>
-        <Button title="Crear grupo" variant="tinted" onPress={crear} loading={guardando} />
+        <Button title="Crear grupo" variant="tinted" icon="add" onPress={crear} loading={guardando} />
       </View>
 
       <Section title="Unirme a un grupo" index={2}>
         <Field label="Código" placeholder="6 caracteres" autoCapitalize="characters" value={codigo} onChangeText={setCodigo} />
       </Section>
       <View style={styles.btn}>
-        <Button title="Unirme" variant="tinted" onPress={unirse} loading={guardando} />
+        <Button title="Unirme" variant="gray" icon="enter-outline" onPress={unirse} loading={guardando} />
       </View>
     </ScrollView>
   );

@@ -8,7 +8,8 @@
 // - Avatar:     círculo con iniciales
 // - Section:    lista "inset grouped" (encabezado + tarjeta con borde)
 // - Row:        celda de lista
-// - Button:     botón sólido con brillo tenue y sombra neutra
+// - Button:     estilos Filled / Tinted / Gray / Plain / Destructive en tamaños large / medium / small
+//               (medidas del kit "SplitPay — UI iOS" en Figma); se encoge y atenúa al presionar
 // - Segmented:  control segmentado con indicador que se desliza
 // - Field:      campo de texto dentro de una celda
 // - Chip:       etiqueta de color
@@ -68,7 +69,9 @@ export const Pressy: React.FC<{
   escala?: number;
   haptic?: boolean;
   accessibilityLabel?: string;
-}> = ({ onPress, onLongPress, disabled, style, children, escala = 0.97, haptic = true, accessibilityLabel }) => {
+  /** Además de encoger, baja la opacidad a 70 % al presionar (botones). */
+  atenuar?: boolean;
+}> = ({ onPress, onLongPress, disabled, style, children, escala = 0.97, haptic = true, accessibilityLabel, atenuar }) => {
   const s = useRef(new Animated.Value(1)).current;
   const animar = (a: number, d: number) =>
     Animated.timing(s, { toValue: a, duration: d, easing: motion.easeOut, useNativeDriver: motion.native }).start();
@@ -86,7 +89,15 @@ export const Pressy: React.FC<{
       onPressIn={() => animar(escala, motion.pressIn)}
       onPressOut={() => animar(1, motion.pressOut)}
     >
-      <Animated.View style={[style, { transform: [{ scale: s }] }]}>{children}</Animated.View>
+      <Animated.View
+        style={[
+          style,
+          { transform: [{ scale: s }] },
+          atenuar ? { opacity: s.interpolate({ inputRange: [escala, 1], outputRange: [0.7, 1], extrapolate: 'clamp' }) } : null,
+        ]}
+      >
+        {children}
+      </Animated.View>
     </Pressable>
   );
 };
@@ -116,9 +127,9 @@ export const FadeIn: React.FC<{ index?: number; style?: StyleProp<ViewStyle>; ch
 // ---------- IconTile / Avatar / Chip ----------
 
 export const IconTile: React.FC<{ icon: IconName; tint?: TintName; size?: number }> = ({ icon, tint = 'blue', size = 30 }) => (
-  <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.27, backgroundColor: tints[tint] }]}>
+  <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.225, backgroundColor: tints[tint] }]}>
     <Brillo />
-    <Ionicons name={icon} size={size * 0.56} color="#FFFFFF" />
+    <Ionicons name={icon} size={size * 0.62} color="#FFFFFF" />
   </View>
 );
 
@@ -130,7 +141,7 @@ export const Avatar: React.FC<{ nombre: string; size?: number; tint?: TintName }
 );
 
 export const Chip: React.FC<{ text: string; color?: string; solid?: boolean; icon?: IconName }> = ({ text, color = colors.blue, solid, icon }) => (
-  <View style={[styles.chip, { backgroundColor: solid ? color : color + '1F' }]}>
+  <View style={[styles.chip, { backgroundColor: solid ? color : color + '26' }]}>
     {icon ? <Ionicons name={icon} size={11} color={solid ? '#FFFFFF' : color} /> : null}
     <Text style={[styles.chipText, { color: solid ? '#FFFFFF' : color }]}>{text}</Text>
   </View>
@@ -229,34 +240,55 @@ export const Row: React.FC<{
 
 // ---------- Button ----------
 
+export type ButtonVariant = 'filled' | 'tinted' | 'gray' | 'plain' | 'destructive';
+export type ButtonSize = 'large' | 'medium' | 'small';
+
+// Medidas tomadas del componente "Button" del kit de Figma (SplitPay — UI iOS)
+const tamanos: Record<ButtonSize, { h: number; px: number; r: number; font: number }> = {
+  large: { h: 50, px: 20, r: radius.button, font: 17 },
+  medium: { h: 36, px: 14, r: 10, font: 15 },
+  small: { h: 28, px: 12, r: 14, font: 13 }, // cápsula
+};
+
 export const Button: React.FC<{
   title: string;
   onPress: () => void;
-  variant?: 'filled' | 'tinted' | 'plain' | 'destructive';
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: IconName;
   color?: string;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
-}> = ({ title, onPress, variant = 'filled', color = colors.blue, loading, disabled, style }) => {
-  const fg = variant === 'filled' ? '#FFFFFF' : variant === 'destructive' ? colors.red : colors.blue;
-  const contenido = loading ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>;
+}> = ({ title, onPress, variant = 'filled', size = 'large', icon, color = colors.blue, loading, disabled, style }) => {
+  const t = tamanos[size];
+  const tono = variant === 'destructive' ? colors.red : color;
+  const fg = variant === 'filled' ? '#FFFFFF' : tono;
+  const bg =
+    variant === 'filled' ? tono : variant === 'tinted' || variant === 'destructive' ? tono + '26' : variant === 'gray' ? colors.tertiaryFill : 'transparent';
 
-  if (variant === 'filled') {
-    return (
-      <Pressy onPress={onPress} disabled={disabled || loading} style={[raisedShadow, { borderRadius: radius.button, opacity: disabled ? 0.5 : 1 }, style]}>
-        <View style={[styles.button, { backgroundColor: color, overflow: 'hidden' }]}>
-          <Brillo />
-          {contenido}
-        </View>
-      </Pressy>
-    );
-  }
-
-  const bg = variant === 'tinted' ? '#007AFF14' : variant === 'destructive' ? '#FF3B3014' : 'transparent';
-  const borde = variant === 'tinted' ? '#007AFF33' : variant === 'destructive' ? '#FF3B3033' : 'transparent';
   return (
-    <Pressy onPress={onPress} disabled={disabled || loading} style={[styles.button, { backgroundColor: bg, borderWidth: 1, borderColor: borde }, style]}>
-      {contenido}
+    <Pressy
+      onPress={onPress}
+      disabled={disabled || loading}
+      atenuar
+      style={[
+        variant === 'filled' ? raisedShadow : null,
+        { borderRadius: t.r, alignSelf: size === 'large' ? 'stretch' : 'flex-start', opacity: disabled ? 0.35 : 1 },
+        style,
+      ]}
+    >
+      <View style={[styles.button, { height: t.h, paddingHorizontal: t.px, borderRadius: t.r, backgroundColor: bg }]}>
+        {variant === 'filled' ? <Brillo /> : null}
+        {loading ? (
+          <ActivityIndicator color={fg} />
+        ) : (
+          <>
+            {icon ? <Ionicons name={icon} size={t.font + 1} color={fg} /> : null}
+            <Text style={[styles.buttonText, { color: fg, fontSize: t.font }]}>{title}</Text>
+          </>
+        )}
+      </View>
     </Pressy>
   );
 };
@@ -372,28 +404,28 @@ const styles = StyleSheet.create({
   rowSubtitle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
   rowValue: { ...type.body, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] },
 
-  button: { height: 52, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  buttonText: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  button: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  buttonText: { fontWeight: '600', letterSpacing: -0.4 },
 
-  segmented: { flexDirection: 'row', backgroundColor: colors.fill, borderRadius: 10, padding: 2, height: 36 },
+  segmented: { flexDirection: 'row', backgroundColor: colors.tertiaryFill, borderRadius: 9, padding: 2, height: 32 },
   thumb: {
     position: 'absolute',
     top: 2,
     left: 2,
     bottom: 2,
-    borderRadius: 8,
+    borderRadius: 7,
     backgroundColor: '#FFFFFF',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(0,0,0,0.06)',
+    borderColor: 'rgba(0,0,0,0.04)',
     ...Platform.select({
-      ios: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-      web: { boxShadow: '0 2px 6px rgba(0,0,0,0.12)' } as object,
+      ios: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+      web: { boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 3px 1px rgba(0,0,0,0.04)' } as object,
       default: { elevation: 2 },
     }),
   },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  segmentText: { fontSize: 13, fontWeight: '500', color: colors.label, letterSpacing: -0.1 },
-  segmentTextActive: { fontWeight: '700' },
+  segmentText: { fontSize: 13, fontWeight: '400', color: colors.label, letterSpacing: -0.1 },
+  segmentTextActive: { fontWeight: '600' },
 
   fieldInput: { flex: 1, ...type.body, color: colors.label, paddingVertical: 0 },
 });
