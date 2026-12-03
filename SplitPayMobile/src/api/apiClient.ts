@@ -1,10 +1,18 @@
 import axios from 'axios';
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import { storage } from '../utils/storage';
 
 // En el navegador de la PC la API está en localhost.
-// En un teléfono (Expo Go) hay que poner la IP de la PC en la red Wi-Fi (ipconfig → "Dirección IPv4").
-export const API_URL = Platform.OS === 'web' ? 'http://localhost:5000/api' : 'http://192.168.1.23:5000/api';
+// CAMBIO: en un teléfono (Expo Go) la IP de la PC se toma sola de la dirección desde donde Expo
+// cargó la app (ej. http://172.20.10.3:8081/...). Así no hay que editarla cada vez que cambia la red.
+// Si no se puede saber, se usa la IP escrita aquí abajo (ipconfig → "Dirección IPv4").
+const IP_RESPALDO = '192.168.1.23';
+const ipDeLaPc = (): string => {
+  const url: string | undefined = NativeModules?.SourceCode?.scriptURL;
+  const host = url?.match(/^https?:\/\/([^/:]+)/)?.[1];
+  return host && host !== 'localhost' ? host : IP_RESPALDO;
+};
+export const API_URL = Platform.OS === 'web' ? 'http://localhost:5000/api' : `http://${ipDeLaPc()}:5000/api`;
 
 const apiClient = axios.create({
   baseURL: API_URL,
