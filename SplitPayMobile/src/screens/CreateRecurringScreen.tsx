@@ -1,17 +1,31 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { recurrenteService } from '../services/recurrenteService';
+import { gastoService } from '../services/gastoService';
 import { Frecuencia } from '../types/recurrentes';
 import { Ionicons } from '@expo/vector-icons';
 import { Section, Field, Button, Segmented, IconTile } from '../components/IOS';
 import { DateField } from '../components/DateField';
 import { iconoDeGasto } from '../utils/iconos';
-import { colors, type } from '../theme/ios';
-import { hoyISO, esFechaValida } from '../utils/fechas';
+import { colors, type, formatMoney } from '../theme/ios';
+import { hoyISO, esFechaValida, fechaLegible, aISO } from '../utils/fechas';
 import { avisar } from '../utils/alerta';
 
 // NUEVO (pagos periódicos): alta de un gasto que se repite cada semana, quincena o mes.
+// CAMBIO (mig2, frontend): se muestra cuánto le toca a cada quien y cuándo serán el primer y el segundo cobro,
+// para que se entienda qué va a pasar antes de guardar.
+
+// Siguiente fecha según la frecuencia (las mismas reglas que la API: +7 días, +15 días o +1 mes)
+const siguienteFecha = (iso: string, frecuencia: Frecuencia) => {
+  const [a, m, d] = iso.split('-').map(Number);
+  const f = new Date(a, m - 1, d);
+  if (frecuencia === 'Semanal') f.setDate(f.getDate() + 7);
+  else if (frecuencia === 'Quincenal') f.setDate(f.getDate() + 15);
+  else f.setMonth(f.getMonth() + 1);
+  return aISO(f);
+};
+
 export default function CreateRecurringScreen() {
   const navigation = useNavigation<any>();
   const [concepto, setConcepto] = useState('');
@@ -20,12 +34,19 @@ export default function CreateRecurringScreen() {
   const [frecuencia, setFrecuencia] = useState<Frecuencia>('Mensual');
   const [fechaInicio, setFechaInicio] = useState(hoyISO());
   const [guardando, setGuardando] = useState(false);
+  const [miembros, setMiembros] = useState(0); // NUEVO (mig2): para calcular cuánto le toca a cada quien
+
+  useEffect(() => {
+    gastoService.obtenerResumenGrupo().then((r) => setMiembros(r.totalMiembros)).catch(() => {});
+  }, []);
+
+  const montoNum = parseFloat(monto) || 0;
+  const periodo = frecuencia === 'Semanal' ? 'semana' : frecuencia === 'Quincenal' ? 'quincena' : 'mes';
 
   const guardar = async () => {
-    const montoNum = parseFloat(monto) || 0;
-    if (!concepto.trim()) return avisar('Validación', 'Ingresa el concepto.');
-    if (montoNum <= 0) return avisar('Validación', 'El monto debe ser mayor a $0.00.');
-    if (!esFechaValida(fechaInicio)) return avisar('Validación', 'La fecha debe tener el formato AAAA-MM-DD.');
+    if (!concepto.trim()) return avisar('Falta el concepto', 'Escribe qué se paga, por ejemplo "Renta".');
+    if (montoNum <= 0) return avisar('Falta el monto', 'El monto debe ser mayor a $0.00.');
+    if (!esFechaValida(fechaInicio)) return avisar('Fecha no válida', 'Elige la fecha del primer cobro en el calendario.');
 
     try {
       setGuardando(true);
@@ -36,7 +57,7 @@ export default function CreateRecurringScreen() {
         frecuencia,
         fechaInicio,
       });
-      avisar('Listo', 'Pago periódico programado.');
+      avisar('Listo', `"${concepto.trim()}" se cobrará cada ${periodo}, empezando el ${fechaLegible(fechaInicio)}.`);
       navigation.goBack();
     } catch (error: any) {
       avisar('Error', error.response?.data?.mensaje || 'No se pudo guardar.');
@@ -53,7 +74,7 @@ export default function CreateRecurringScreen() {
         <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim() || 'Nuevo pago periódico'}</Text>
         <View style={styles.cabeceraFila}>
           <Ionicons name="repeat" size={15} color={colors.orange} />
-          <Text style={styles.cabeceraSub}>Cada {frecuencia === 'Semanal' ? 'semana' : frecuencia === 'Quincenal' ? 'quincena' : 'mes'}</Text>
+          <Text style={styles.cabeceraSub}>Cada {periodo}</Text>
         </View>
       </View>
 
@@ -74,9 +95,25 @@ export default function CreateRecurringScreen() {
         </View>
       </Section>
 
-      <Section title="Primer cobro" index={2} footer="Si la fecha es hoy o ya pasó, el gasto se genera de inmediato.">
+      <Section
+        title="Primer cobro"
+        index={2}
+        footer={
+          esFechaValida(fechaInicio)
+            ? `El siguiente será el ${fechaLegible(siguienteFecha(fechaInicio, frecuencia))}. Si la fecha del primero es hoy o ya pasó, el gasto se crea de inmediato.`
+            : undefined
+        }
+      >
         {/* CAMBIO: calendario en lugar de escribir AAAA-MM-DD */}
         <DateField label="Fecha" value={fechaInicio} onChange={setFechaInicio} />
+      </Section>
+
+      {/* NUEVO (mig2): vista previa del reparto, igual que en Nuevo gasto */}
+      <Section title="Cada periodo" index={3} footer={miembros > 0 ? `Se divide entre ${miembros} ${miembros === 1 ? 'miembro' : 'miembros'} del grupo.` : undefined}>
+        <View style={styles.preview}>
+          <Text style={styles.previewMonto}>{formatMoney(miembros > 0 ? montoNum / miembros : montoNum)}</Text>
+          <Text style={styles.previewDetalle}>por persona cada {periodo}</Text>
+        </View>
       </Section>
 
       <View style={{ paddingHorizontal: 16 }}>
@@ -92,4 +129,7 @@ const styles = StyleSheet.create({
   cabeceraTitulo: { ...type.title2, color: colors.label, paddingHorizontal: 30 },
   cabeceraFila: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   cabeceraSub: { ...type.subhead, color: colors.orange, fontWeight: '600' },
+  preview: { alignItems: 'center', paddingVertical: 16 },
+  previewMonto: { fontSize: 34, fontWeight: '800', letterSpacing: -1, color: colors.blue, fontVariant: ['tabular-nums'] },
+  previewDetalle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
 });

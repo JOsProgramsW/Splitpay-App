@@ -20,6 +20,8 @@ const fechaCorta = (f?: string | null) =>
 //    y puede editar o eliminar el gasto.
 // CAMBIO (pagos mixtos): si un miembro pagó la cuenta, ESE miembro es quien aprueba o rechaza
 //    los pagos y tiene el botón "Ya me pagó". Editar y eliminar siguen siendo del admin.
+// CAMBIO (mig2, frontend): el encabezado dice cuánto falta, "Tu parte" dice a quién le debes,
+//    si no estás en el reparto se explica, y la sección de cuotas lleva cuántas son y cuánto falta cobrar.
 export default function ExpenseDetailScreen() {
   const { user, esAdmin } = useAuth();
   const navigation = useNavigation<any>();
@@ -102,6 +104,9 @@ export default function ExpenseDetailScreen() {
   // NUEVO (pagos mixtos): quién revisa los pagos de este gasto
   const esRevisor = gasto.pagadoPorId ? gasto.pagadoPorId === user?.usuarioId : esAdmin;
   const quienCobra = gasto.pagadoPorId ? gasto.pagadoPor ?? 'quien pagó' : 'el administrador';
+  // NUEVO (mig2): lo que falta por pagar entre todos
+  const faltante = gasto.cuotas.filter((c) => c.estadoPago !== 'Pagado').reduce((s, c) => s + c.montoAsignado, 0);
+  const porRevisar = gasto.cuotas.filter((c) => c.estadoPago === 'EnRevision').length;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
@@ -118,7 +123,7 @@ export default function ExpenseDetailScreen() {
         <View style={styles.avance}>
           <Progress value={gasto.totalCuotas ? gasto.cuotasPagadas / gasto.totalCuotas : 0} color={completo ? colors.green : colors.blue} />
           <Text style={styles.avanceTexto}>
-            {completo ? 'Liquidado' : `${gasto.cuotasPagadas} de ${gasto.totalCuotas} cuotas pagadas`}
+            {completo ? 'Liquidado' : `${gasto.cuotasPagadas} de ${gasto.totalCuotas} cuotas pagadas · faltan ${formatMoney(faltante)}`}
           </Text>
         </View>
       </FadeIn>
@@ -126,7 +131,7 @@ export default function ExpenseDetailScreen() {
       {/* Mi cuota */}
       {miCuota ? (
         <Section
-          title="Mi cuota"
+          title="Tu parte"
           index={1}
           footer={
             miCuota.estadoPago === 'EnRevision'
@@ -137,10 +142,10 @@ export default function ExpenseDetailScreen() {
                   : `Pagada el ${fechaCorta(miCuota.fechaPago)}.`
                 : esRevisor
                   ? 'Como tú cobras este gasto, tu pago queda registrado al momento.'
-                  : `Cuando le pagues a ${quienCobra}, márcalo aquí para que lo confirme.`
+                  : `Le debes ${formatMoney(miCuota.montoAsignado)} a ${quienCobra}. Cuando le pagues, márcalo aquí para que lo confirme.`
           }
         >
-          <Row title="Monto" value={formatMoney(miCuota.montoAsignado)} right={<StatusBadge estado={miCuota.estadoPago} />} />
+          <Row title="Te toca pagar" value={formatMoney(miCuota.montoAsignado)} right={<StatusBadge estado={miCuota.estadoPago} />} />
           {miCuota.estadoPago === 'Pendiente' ? (
             <View style={styles.pagoBox}>
               <Field label="Nota" placeholder="Opcional: transferencia, efectivo…" value={nota} onChangeText={setNota} maxLength={150} />
@@ -153,15 +158,21 @@ export default function ExpenseDetailScreen() {
             </View>
           ) : null}
         </Section>
-      ) : null}
+      ) : (
+        <Section title="Tu parte" index={1} footer="Este gasto se dividió solo entre las personas de abajo.">
+          <Row icon="remove-circle-outline" tint="gray" title="No participas en este gasto" />
+        </Section>
+      )}
 
       {/* Cuotas de todos */}
-      <Section title="Cuotas del grupo" index={2} footer={
+      <Section title={`Cuotas (${gasto.cuotas.length})`} index={2} footer={
           esRevisor
             ? gasto.pagadoPorId
-              ? 'Tú pagaste la cuenta: aprueba los pagos que te reporten o toca "Ya me pagó".'
-              : 'Aprueba los pagos reportados o registra un pago en efectivo.'
-            : undefined
+              ? `Tú pagaste la cuenta: aprueba los pagos que te reporten o toca "Ya me pagó".${porRevisar ? ` Tienes ${porRevisar} por revisar.` : ''}`
+              : `Aprueba los pagos reportados o registra un pago en efectivo.${porRevisar ? ` Hay ${porRevisar} por revisar.` : ''}`
+            : completo
+              ? 'Todos ya pagaron.'
+              : `Faltan ${formatMoney(faltante)} por cobrar.`
         }
       >
         {gasto.cuotas.map((c) => (
@@ -213,7 +224,7 @@ export default function ExpenseDetailScreen() {
           <Section title="Editar gasto" index={3} footer="El monto no se puede cambiar porque ya está repartido en cuotas.">
             <View style={styles.pagoBox}>
               <Field label="Concepto" value={concepto} onChangeText={setConcepto} maxLength={100} />
-              <Field label="Descripción" value={descripcion} onChangeText={setDescripcion} maxLength={250} />
+              <Field label="Notas" placeholder="Opcional" value={descripcion} onChangeText={setDescripcion} maxLength={250} />
               <View style={styles.acciones}>
                 <Button title="Cancelar" variant="gray" size="medium" onPress={() => setEditando(false)} />
                 <Button title="Guardar" size="medium" onPress={guardarEdicion} />
@@ -222,7 +233,7 @@ export default function ExpenseDetailScreen() {
           </Section>
         ) : (
           <Section index={3} footer={hayPagados ? 'No se puede eliminar un gasto que ya tiene cuotas pagadas.' : undefined}>
-            <Row title="Editar concepto y descripción" icon="create" tint="blue" onPress={() => setEditando(true)} />
+            <Row title="Editar concepto y notas" icon="create" tint="blue" onPress={() => setEditando(true)} />
             {!hayPagados ? <Row title="Eliminar gasto" destructive chevron={false} onPress={eliminar} /> : null}
           </Section>
         )
