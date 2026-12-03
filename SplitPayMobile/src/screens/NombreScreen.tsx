@@ -1,5 +1,18 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Pressable, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  Animated,
+  Easing,
+  Keyboard,
+  TextInput,
+  useWindowDimensions,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient from '../api/apiClient';
@@ -13,6 +26,9 @@ import { avisar, mensajeDeError } from '../utils/alerta';
 // NUEVO (v8): la primera vez que alguien entra sin nombre, se le pide aquí (crear cuenta ya no lo pide).
 // Se guarda con PUT /api/Auth/nombre y luego pasa directo a Inicio.
 // v9: misma franja de fotos que los formularios de entrada y el contenido centrado.
+// v10 (arreglo): el campo ya no se enfoca solo al montar (en iPhone el teclado brincaba mientras
+// cambiaba la pantalla); se enfoca cuando la pantalla ya entró. Con el teclado abierto la franja
+// de fotos se encoge con la misma animación del teclado para que todo quepa sin encimarse.
 export default function NombreScreen() {
   const { actualizarNombre, signOut } = useAuth();
   const insets = useSafeAreaInsets();
@@ -21,13 +37,40 @@ export default function NombreScreen() {
   const { height: alto } = useWindowDimensions();
   const [actual] = useSlideActual();
   const altoFranja = Math.max(insets.top + 120, Math.round(alto * 0.22));
+  const campo = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const franja = useRef(new Animated.Value(altoFranja)).current;
+
+  // Enfocar el campo cuando la pantalla ya terminó de entrar
+  useEffect(() => {
+    const t = setTimeout(() => campo.current?.focus(), 550);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Con el teclado abierto la franja se encoge (y vuelve al cerrarlo), al ritmo del teclado
+  useEffect(() => {
+    const animar = (valor: number, duracion?: number) =>
+      Animated.timing(franja, {
+        toValue: valor,
+        duration: duracion ?? 250,
+        easing: Easing.bezier(0.32, 0.72, 0, 1),
+        useNativeDriver: false,
+      }).start();
+    const ios = Platform.OS === 'ios';
+    const abre = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => animar(insets.top + 56, e?.duration));
+    const cierra = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => animar(altoFranja, e?.duration));
+    return () => {
+      abre.remove();
+      cierra.remove();
+    };
+  }, [altoFranja, insets.top]);
 
   const guardar = async () => {
     const limpio = nombre.trim();
     if (!limpio) {
-      avisar('Falta tu nombre', 'Escribe cómo quieres que te vean en tus grupos.');
+      avisar('Falta tu nombre', 'Escribe cómo quieres que te vean los demás usuarios.');
       return;
     }
+    Keyboard.dismiss();
     setGuardando(true);
     try {
       const { data } = await apiClient.put('/Auth/nombre', { nombreCompleto: limpio });
@@ -43,7 +86,9 @@ export default function NombreScreen() {
     <View style={styles.fondo}>
       <StatusBar style="light" />
       {/* Franja de las mismas fotos de la bienvenida */}
-      <HeroSlides actual={actual} style={{ height: altoFranja }} />
+      <Animated.View style={{ height: franja }}>
+        <HeroSlides actual={actual} style={StyleSheet.absoluteFill} />
+      </Animated.View>
       <KeyboardAvoidingView style={{ flex: 1, marginTop: -44 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 8 }]}
@@ -56,12 +101,12 @@ export default function NombreScreen() {
               <IconTile icon="person" tint="blue" size={52} />
               <View>
                 <Text style={styles.titulo}>¿Cómo te llamas?</Text>
-                <Text style={styles.subtitulo}>Así te verán las personas de tus grupos.</Text>
+                <Text style={styles.subtitulo}>Así te verán los demás usuarios.</Text>
               </View>
               <GrupoEntradas>
                 <Entrada
+                  ref={campo}
                   placeholder="Tu nombre"
-                  autoFocus
                   autoCapitalize="words"
                   autoComplete="name"
                   textContentType="name"

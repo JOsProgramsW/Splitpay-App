@@ -19,14 +19,16 @@ export const GrupoEntradas: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 };
 
-export const Entrada: React.FC<TextInputProps> = ({ style, ...props }) => (
+export const Entrada = React.forwardRef<React.ComponentRef<typeof TextInput>, TextInputProps>(({ style, ...props }, ref) => (
   <TextInput
+    ref={ref}
     placeholderTextColor={colors.tertiaryLabel}
     selectionColor={colors.blue}
     style={[styles.entrada, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null, style]}
     {...props}
   />
-);
+));
+Entrada.displayName = 'Entrada';
 
 const styles = StyleSheet.create({
   tarjeta: { backgroundColor: colors.card, borderRadius: radius.card },

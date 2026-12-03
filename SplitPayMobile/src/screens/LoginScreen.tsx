@@ -9,6 +9,7 @@ import {
   Pressable,
   Animated,
   Easing,
+  Keyboard,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -104,6 +105,7 @@ export default function LoginScreen() {
 
   const ir = (p: Paso) => {
     if (p === paso || cambiando.current) return;
+    Keyboard.dismiss();
     tap();
     cambiando.current = true;
     Animated.timing(fase, {
@@ -130,6 +132,9 @@ export default function LoginScreen() {
       return;
     }
 
+    // El teclado se cierra antes de pasar a la siguiente pantalla; si se queda abierto
+    // mientras cambia la pantalla, en iPhone el acomodo con el teclado brinca
+    Keyboard.dismiss();
     setLoading(true);
     try {
       const endpoint = registro ? '/Auth/register' : '/Auth/login';
