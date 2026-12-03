@@ -12,7 +12,7 @@ CREATE TABLE Grupos (
 
 CREATE TABLE Usuarios (
     UsuarioId INT PRIMARY KEY IDENTITY(1,1),
-    GrupoId INT NOT NULL FOREIGN KEY REFERENCES Grupos(GrupoId),
+    GrupoId INT NULL FOREIGN KEY REFERENCES Grupos(GrupoId), -- CAMBIO v4: NULL si aún no tiene grupo
     NombreCompleto VARCHAR(120) NOT NULL,
     Email VARCHAR(150) NOT NULL UNIQUE,
     PasswordHash VARCHAR(255) NOT NULL,

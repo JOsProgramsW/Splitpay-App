@@ -22,8 +22,9 @@ public abstract class GrupoControllerBase : ControllerBase
         if (int.TryParse(header, out var grupoId))
             return grupoId;
 
+        // Sin header ni grupo en el token (usuario sin grupo): 0 = ningún grupo, la membresía no existirá
         var claim = User.FindFirst("GrupoId");
-        return int.Parse(claim!.Value);
+        return claim != null ? int.Parse(claim.Value) : 0;
     }
 
     protected IActionResult SinAcceso() =>

@@ -4,7 +4,7 @@ export interface UserSession {
   nombreCompleto: string;
   email: string;
   rol: 'Admin' | 'Miembro';
-  grupoId: number;
+  grupoId: number | null; // CAMBIO: null si la cuenta aún no tiene grupo
   nombreGrupo: string;
   codigoInvitacion: string;
 }

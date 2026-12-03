@@ -9,7 +9,7 @@ import { gastoService } from '../services/gastoService';
 import { cuotaService } from '../services/cuotaService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName } from '../components/IOS';
+import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button } from '../components/IOS';
 import { useEsAncho } from '../utils/pantalla';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
 import { confirmar } from '../utils/alerta';
@@ -29,6 +29,7 @@ export default function HomeScreen() {
   const [cargando, setCargando] = useState(true);
 
   const cargarDashboard = async () => {
+    if (!grupoActivo) return setCargando(false); // cuenta sin grupo: no hay nada que cargar
     try {
       setCargando(true);
       const [datosResumen, listaGastos] = await Promise.all([gastoService.obtenerResumenGrupo(), gastoService.listarGastos()]);
@@ -73,6 +74,38 @@ export default function HomeScreen() {
     { icon: 'document-text', tint: 'teal', titulo: 'Estado de cuenta', sub: 'Por fechas y grupos', ir: () => navigation.navigate('Statement') },
   ];
   const visibles = acciones.filter((a) => !a.soloAdmin || esAdmin);
+
+  // NUEVO: cuenta recién creada sin grupo → bienvenida para crear uno o unirse con código
+  if (!grupoActivo) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30 }}>
+        <FadeIn style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
+            <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
+          </View>
+          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+        </FadeIn>
+
+        <FadeIn index={1} style={[styles.bienvenida, softShadow]}>
+          <IconTile icon="people" tint="blue" size={56} />
+          <Text style={styles.bienvenidaTitulo}>Arma tu primer grupo</Text>
+          <Text style={styles.bienvenidaTexto}>
+            Un grupo es con quien compartes gastos: tu depa, el viaje o la cena del viernes. Créalo e invita con un código, o
+            únete al de alguien más.
+          </Text>
+          <View style={styles.bienvenidaBotones}>
+            <Button title="Crear un grupo" icon="add" onPress={() => navigation.navigate('Groups')} />
+            <Button title="Tengo un código" variant="gray" icon="enter-outline" onPress={() => navigation.navigate('Groups')} />
+          </View>
+        </FadeIn>
+
+        <Section index={2}>
+          <Row title="Cerrar sesión" destructive chevron={false} onPress={confirmarCerrarSesion} />
+        </Section>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -251,5 +284,18 @@ const styles = StyleSheet.create({
     ...softShadow,
   },
   tileTitulo: { ...type.headline, color: colors.label, marginTop: 8 },
+  bienvenida: {
+    marginHorizontal: 16,
+    marginBottom: 26,
+    padding: 24,
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  bienvenidaTitulo: { ...type.title2, color: colors.label, marginTop: 16, textAlign: 'center' },
+  bienvenidaTexto: { ...type.subhead, color: colors.secondaryLabel, textAlign: 'center', marginTop: 6, lineHeight: 21 },
+  bienvenidaBotones: { alignSelf: 'stretch', gap: 10, marginTop: 22 },
   tileSub: { ...type.footnote, color: colors.secondaryLabel },
 });

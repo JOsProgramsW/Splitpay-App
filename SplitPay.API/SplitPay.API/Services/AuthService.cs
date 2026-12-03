@@ -31,8 +31,8 @@ public class AuthService : IAuthService
         if (await _context.Usuarios.AnyAsync(u => u.Email == dto.Email))
             throw new Exception("El correo electrónico ya está registrado.");
 
-        Grupo grupo;
-        string rolAsignado;
+        Grupo? grupo = null;
+        string rolAsignado = "Miembro";
 
         if (dto.TipoRegistro == "CrearGrupo")
         {
@@ -48,7 +48,7 @@ public class AuthService : IAuthService
             await _context.SaveChangesAsync();
             rolAsignado = "Admin";
         }
-        else
+        else if (dto.TipoRegistro == "UnirseGrupo")
         {
             if (string.IsNullOrWhiteSpace(dto.CodigoInvitacion))
                 throw new Exception("Debe ingresar un código de invitación.");
@@ -60,7 +60,7 @@ public class AuthService : IAuthService
 
         var usuario = new Usuario
         {
-            GrupoId = grupo.GrupoId,
+            GrupoId = grupo?.GrupoId, // sin grupo si solo se creó la cuenta
             NombreCompleto = dto.NombreCompleto.Trim(),
             Email = dto.Email.Trim().ToLower(),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
@@ -71,10 +71,13 @@ public class AuthService : IAuthService
         await _context.SaveChangesAsync();
 
         // NUEVO (multigrupo): se registra también la membresía con su rol en ese grupo
-        _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuario.UsuarioId, GrupoId = grupo.GrupoId, Rol = rolAsignado });
-        await _context.SaveChangesAsync();
+        if (grupo != null)
+        {
+            _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuario.UsuarioId, GrupoId = grupo.GrupoId, Rol = rolAsignado });
+            await _context.SaveChangesAsync();
+        }
 
-        return GenerarRespuestaConToken(usuario, grupo);
+        return GenerarRespuestaConToken(usuario, grupo, rolAsignado);
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginRequestDto dto)
@@ -87,27 +90,36 @@ public class AuthService : IAuthService
             throw new Exception("Credenciales incorrectas.");
 
         // NUEVO (multigrupo): usuarios creados antes de este cambio no tienen membresía; se crea al vuelo.
-        if (!await _context.UsuarioGrupos.AnyAsync(m => m.UsuarioId == usuario.UsuarioId && m.GrupoId == usuario.GrupoId))
+        if (usuario.GrupoId != null &&
+            !await _context.UsuarioGrupos.AnyAsync(m => m.UsuarioId == usuario.UsuarioId && m.GrupoId == usuario.GrupoId))
         {
-            _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuario.UsuarioId, GrupoId = usuario.GrupoId, Rol = usuario.Rol });
+            _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuario.UsuarioId, GrupoId = usuario.GrupoId.Value, Rol = usuario.Rol });
             await _context.SaveChangesAsync();
         }
 
-        return GenerarRespuestaConToken(usuario, usuario.Grupo!);
+        // Grupo con el que entra: el principal; si no tiene, el primero al que se unió; si no, ninguno
+        var membresia = await _context.UsuarioGrupos
+            .Where(m => m.UsuarioId == usuario.UsuarioId)
+            .OrderByDescending(m => m.GrupoId == usuario.GrupoId)
+            .ThenBy(m => m.FechaUnion)
+            .FirstOrDefaultAsync();
+        var grupo = membresia == null ? null : await _context.Grupos.FindAsync(membresia.GrupoId);
+
+        return GenerarRespuestaConToken(usuario, grupo, membresia?.Rol ?? "Miembro");
     }
 
-    private AuthResponseDto GenerarRespuestaConToken(Usuario usuario, Grupo grupo)
+    private AuthResponseDto GenerarRespuestaConToken(Usuario usuario, Grupo? grupo, string rol)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, usuario.UsuarioId.ToString()),
             new Claim(JwtRegisteredClaimNames.Email, usuario.Email),
-            new Claim(ClaimTypes.Role, usuario.Rol),
-            new Claim("GrupoId", usuario.GrupoId.ToString())
+            new Claim(ClaimTypes.Role, rol),
         };
+        if (grupo != null) claims.Add(new Claim("GrupoId", grupo.GrupoId.ToString()));
 
         var token = new JwtSecurityToken(
             issuer: _config["Jwt:Issuer"],
@@ -123,10 +135,10 @@ public class AuthService : IAuthService
             UsuarioId = usuario.UsuarioId,
             NombreCompleto = usuario.NombreCompleto,
             Email = usuario.Email,
-            Rol = usuario.Rol,
-            GrupoId = grupo.GrupoId,
-            NombreGrupo = grupo.NombreGrupo,
-            CodigoInvitacion = grupo.CodigoInvitacion
+            Rol = rol,
+            GrupoId = grupo?.GrupoId,
+            NombreGrupo = grupo?.NombreGrupo ?? string.Empty,
+            CodigoInvitacion = grupo?.CodigoInvitacion ?? string.Empty
         };
     }
 }

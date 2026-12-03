@@ -23,6 +23,14 @@ public class GrupoService : IGrupoService
         _context = context;
     }
 
+    // NUEVO (registro sin grupo): el primer grupo que crea o al que se une queda como su grupo principal
+    private async Task AsignarGrupoPrincipalSiNoTieneAsync(int usuarioId, int grupoId)
+    {
+        var usuario = await _context.Usuarios.FindAsync(usuarioId);
+        if (usuario != null && usuario.GrupoId == null)
+            usuario.GrupoId = grupoId;
+    }
+
     public async Task<UsuarioGrupo?> ObtenerMembresiaAsync(int usuarioId, int grupoId)
     {
         return await _context.UsuarioGrupos
@@ -55,6 +63,7 @@ public class GrupoService : IGrupoService
 
         // Quien crea el grupo queda como Admin de ese grupo
         _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuarioId, GrupoId = grupo.GrupoId, Rol = "Admin" });
+        await AsignarGrupoPrincipalSiNoTieneAsync(usuarioId, grupo.GrupoId);
         await _context.SaveChangesAsync();
 
         return await ArmarDtoAsync(grupo.GrupoId, usuarioId, "Admin");
@@ -70,6 +79,7 @@ public class GrupoService : IGrupoService
             throw new InvalidOperationException("Ya perteneces a este grupo.");
 
         _context.UsuarioGrupos.Add(new UsuarioGrupo { UsuarioId = usuarioId, GrupoId = grupo.GrupoId, Rol = "Miembro" });
+        await AsignarGrupoPrincipalSiNoTieneAsync(usuarioId, grupo.GrupoId);
         await _context.SaveChangesAsync();
 
         return await ArmarDtoAsync(grupo.GrupoId, usuarioId, "Miembro");

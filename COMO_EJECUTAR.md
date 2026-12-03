@@ -10,6 +10,7 @@ Si algún día necesitas crearla de nuevo, abre `Base de datos/SplitPayDB.sql` e
 
 > Si ya tenías una base **anterior** a la v2, ejecuta `Base de datos/SplitPayDB_migracion_v2.sql`.
 > Si tu base es de la v2, ejecuta `Base de datos/SplitPayDB_migracion_v3.sql` (registro de pagos).
+> Después ejecuta `Base de datos/SplitPayDB_migracion_v4.sql` (crear cuenta sin grupo).
 
 ## 2. API (terminal 1)
 

@@ -38,13 +38,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = async (sessionData: UserSession) => {
     await storage.set('jwt_token', sessionData.token);
-    // Al iniciar sesión se trabaja en el grupo principal (el del registro)
-    await cambiarGrupo({
-      grupoId: sessionData.grupoId,
-      nombreGrupo: sessionData.nombreGrupo,
-      codigoInvitacion: sessionData.codigoInvitacion,
-      rol: sessionData.rol,
-    });
+    // Al iniciar sesión se trabaja en el grupo principal.
+    // CAMBIO: una cuenta nueva puede no tener grupo todavía; Inicio le ofrece crear uno o unirse.
+    if (sessionData.grupoId) {
+      await cambiarGrupo({
+        grupoId: sessionData.grupoId,
+        nombreGrupo: sessionData.nombreGrupo,
+        codigoInvitacion: sessionData.codigoInvitacion,
+        rol: sessionData.rol,
+      });
+    } else {
+      await storage.remove('grupo_activo_id');
+      setGrupoActivo(null);
+    }
     setUser(sessionData);
   };
 

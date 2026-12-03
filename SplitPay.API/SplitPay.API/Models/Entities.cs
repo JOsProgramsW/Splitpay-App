@@ -15,7 +15,8 @@ public class Grupo
 public class Usuario
 {
     [Key] public int UsuarioId { get; set; }
-    public int GrupoId { get; set; }
+    // CAMBIO (registro sin grupo): null mientras el usuario no cree un grupo ni se una a uno
+    public int? GrupoId { get; set; }
     [ForeignKey("GrupoId")] public Grupo? Grupo { get; set; }
     [Required, MaxLength(120)] public string NombreCompleto { get; set; } = string.Empty;
     [Required, MaxLength(150)] public string Email { get; set; } = string.Empty;
