@@ -4,7 +4,7 @@ import { storage } from '../utils/storage';
 
 // En el navegador de la PC la API está en localhost.
 // En un teléfono (Expo Go) hay que poner la IP de la PC en la red Wi-Fi (ipconfig → "Dirección IPv4").
-export const API_URL = Platform.OS === 'web' ? 'http://localhost:5000/api' : 'http://192.168.199.61:5000/api';
+export const API_URL = Platform.OS === 'web' ? 'http://localhost:5000/api' : 'http://192.168.1.23:5000/api';
 
 const apiClient = axios.create({
   baseURL: API_URL,

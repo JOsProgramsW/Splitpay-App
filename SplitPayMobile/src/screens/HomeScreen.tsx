@@ -10,6 +10,7 @@ import { cuotaService } from '../services/cuotaService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
 import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName } from '../components/IOS';
+import { useEsAncho } from '../utils/pantalla';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
 import { confirmar } from '../utils/alerta';
 
@@ -19,6 +20,7 @@ export default function HomeScreen() {
   const { user, grupoActivo, esAdmin, signOut } = useAuth();
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
+  const esAncho = useEsAncho(); // en PC los accesos van en 4 columnas
 
   const [resumen, setResumen] = useState<GrupoResumen | null>(null);
   const [ultimosGastos, setUltimosGastos] = useState<GastoResponse[]>([]);
@@ -142,7 +144,7 @@ export default function HomeScreen() {
       {/* Accesos rápidos */}
       <View style={styles.grid}>
         {visibles.map((a, i) => (
-          <FadeIn key={a.titulo} index={i + 2} style={styles.tileWrap}>
+          <FadeIn key={a.titulo} index={i + 2} style={[styles.tileWrap, esAncho && { width: '25%' }]}>
             <Pressy onPress={a.ir} style={styles.tileCard}>
               <IconTile icon={a.icon} tint={a.tint} size={34} />
               <Text style={styles.tileTitulo} numberOfLines={1}>

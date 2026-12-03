@@ -1,8 +1,11 @@
 import React from 'react';
+import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
+import { colors } from './src/theme/ios';
+import { ANCHO_MAX } from './src/utils/pantalla';
 
 export default function App() {
   return (
@@ -10,8 +13,18 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <StatusBar style="dark" />
-        <AppNavigator />
+        {/* CAMBIO (PC): columna centrada con ancho máximo; en el teléfono no cambia nada */}
+        <View style={styles.fondo}>
+          <View style={styles.columna}>
+            <AppNavigator />
+          </View>
+        </View>
       </AuthProvider>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  fondo: { flex: 1, backgroundColor: colors.groupedBackground, alignItems: 'center' },
+  columna: { flex: 1, width: '100%', maxWidth: ANCHO_MAX },
+});
