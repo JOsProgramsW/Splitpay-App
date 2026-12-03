@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { storage } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { MiGrupo } from '../types/grupos';
@@ -14,6 +15,7 @@ import { nombreRol } from '../utils/textos';
 export default function ProfileScreen() {
   const { user, grupoActivo, signOut } = useAuth();
   const [grupos, setGrupos] = useState<MiGrupo[] | null>(null);
+  const navigation = useNavigation<any>();
 
   useFocusEffect(
     useCallback(() => {
@@ -72,7 +74,22 @@ export default function ProfileScreen() {
         </Text>
       ) : null}
 
-      <Section index={4}>
+      {/* NUEVO (mig2): vuelve a Inicio y el tutorial empieza otra vez */}
+      {grupoActivo ? (
+        <Section index={4}>
+          <Row
+            icon="help-buoy"
+            tint="blue"
+            title="Ver el tutorial otra vez"
+            onPress={async () => {
+              await storage.remove(`tutorial_visto_${user?.usuarioId}`);
+              navigation.navigate('Home');
+            }}
+          />
+        </Section>
+      ) : null}
+
+      <Section index={5}>
         <Row title="Cerrar sesión" destructive chevron={false} onPress={cerrarSesion} />
       </Section>
     </ScrollView>

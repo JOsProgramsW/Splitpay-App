@@ -1,5 +1,5 @@
 import { useRefresco } from '../utils/refresco';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,8 @@ import { useEsAncho } from '../utils/pantalla';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
 import { grupoService } from '../services/grupoService';
 import { nombreRol, plural } from '../utils/textos';
+import { Tutorial, PasoTutorial } from '../components/Tutorial';
+import { storage } from '../utils/storage';
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
@@ -24,6 +26,7 @@ import { nombreRol, plural } from '../utils/textos';
 // grupo), "Grupo" es una sola fila, "Últimos movimientos" solo aparece si hay gastos y "Cerrar sesión"
 // se movió a Mis grupos.
 // CAMBIO (mig2): tu foto abre "Mi perfil" (ahí está Cerrar sesión).
+// NUEVO (mig2): tutorial guiado la primera vez que entras a un grupo (se puede repetir desde Mi perfil).
 export default function HomeScreen() {
   const { user, grupoActivo, esAdmin } = useAuth();
   const navigation = useNavigation<any>();
@@ -36,6 +39,16 @@ export default function HomeScreen() {
   const [porAprobar, setPorAprobar] = useState(0); // NUEVO: pagos reportados que el admin debe revisar
   const [totalGrupos, setTotalGrupos] = useState(0); // NUEVO (mig2): para la fila "Mis grupos"
   const [cargando, setCargando] = useState(true);
+
+  // NUEVO (mig2): tutorial guiado. Se guarda por usuario si ya lo vio.
+  const [verTutorial, setVerTutorial] = useState(false);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const avatarRef = useRef<React.ComponentRef<typeof View>>(null);
+  const heroRef = useRef<React.ComponentRef<typeof View>>(null);
+  const gridRef = useRef<React.ComponentRef<typeof View>>(null);
+  const grupoRef = useRef<React.ComponentRef<typeof View>>(null);
+  const posY = useRef({ grid: 0, grupo: 0 }); // dónde está cada parte dentro de la lista
+  const claveTutorial = `tutorial_visto_${user?.usuarioId}`;
 
   const cargarDashboard = async () => {
     if (!grupoActivo) return setCargando(false); // cuenta sin grupo: no hay nada que cargar
@@ -61,6 +74,59 @@ export default function HomeScreen() {
       cargarDashboard();
     }, [grupoActivo?.grupoId, esAdmin])
   );
+
+  // NUEVO (mig2): si no lo ha visto, el tutorial empieza solo (después de que entra la pantalla)
+  useFocusEffect(
+    useCallback(() => {
+      if (!grupoActivo || !user) return;
+      let t: ReturnType<typeof setTimeout> | undefined;
+      storage.get(claveTutorial).then((visto) => {
+        if (!visto) t = setTimeout(() => setVerTutorial(true), 900);
+      });
+      return () => t && clearTimeout(t);
+    }, [grupoActivo?.grupoId, user?.usuarioId])
+  );
+
+  const terminarTutorial = () => {
+    setVerTutorial(false);
+    storage.set(claveTutorial, '1');
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  const pasosTutorial: PasoTutorial[] = [
+    {
+      ref: heroRef,
+      y: () => 0,
+      icon: 'wallet',
+      titulo: 'Lo que debes',
+      texto: esAdmin
+        ? 'Aquí ves cuánto te falta pagar en este grupo. Como administrador también ves cuánto se ha cobrado entre todos.'
+        : 'Aquí ves cuánto te falta pagar en este grupo. Cuando llegue a $0.00, estás al corriente.',
+    },
+    {
+      ref: gridRef,
+      y: () => posY.current.grid,
+      icon: 'apps',
+      titulo: 'Lo que puedes hacer',
+      texto: esAdmin
+        ? 'En Nuevo gasto registras una cuenta y la app la divide. En Gastos ves todas y quién falta de pagar. Periódicos repite la renta o la luz cada mes.'
+        : 'En Gastos ves las cuentas del grupo; abre una para marcar tu parte como pagada. En Estado de cuenta ves lo que has pagado.',
+    },
+    {
+      ref: grupoRef,
+      y: () => posY.current.grupo,
+      icon: 'people',
+      titulo: 'Tu grupo',
+      texto: 'Tócalo para ver a los miembros, compartir el código para invitar a alguien o cambiarte a otro grupo.',
+    },
+    {
+      ref: avatarRef,
+      y: () => 0,
+      icon: 'person-circle',
+      titulo: 'Tu perfil',
+      texto: 'Tu foto abre Mi perfil: ahí ves cuánto debes en todos tus grupos, puedes repetir este tutorial y cerrar sesión.',
+    },
+  ];
 
   const porRecaudar = resumen?.totalPorRecaudarGrupo ?? 0;
   const recaudado = resumen?.totalRecaudadoGrupo ?? 0;
@@ -115,6 +181,7 @@ export default function HomeScreen() {
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.container}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30 }}
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
@@ -126,13 +193,15 @@ export default function HomeScreen() {
           <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
         </View>
         <Pressy onPress={() => navigation.navigate('Profile')} accessibilityLabel="Mi perfil">
-          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+          <View ref={avatarRef} collapsable={false}>
+            <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+          </View>
         </Pressy>
       </FadeIn>
 
       {/* Tarjeta principal */}
       <FadeIn index={1} style={[styles.heroWrap, raisedShadow]}>
-          <View style={styles.hero}>
+          <View ref={heroRef} collapsable={false} style={styles.hero}>
             {/* brillo natural muy tenue en la parte superior */}
             <LinearGradient colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
 
@@ -166,7 +235,7 @@ export default function HomeScreen() {
       </FadeIn>
 
       {/* Accesos rápidos */}
-      <View style={styles.grid}>
+      <View ref={gridRef} collapsable={false} style={styles.grid} onLayout={(e) => (posY.current.grid = e.nativeEvent.layout.y)}>
         {visibles.map((a, i) => (
           <FadeIn key={a.titulo} index={i + 2} style={[styles.tileWrap, esAncho && { width: '25%' }]}>
             <Pressy onPress={a.ir} style={styles.tileCard}>
@@ -196,7 +265,8 @@ export default function HomeScreen() {
       ) : null}
 
       {/* Una sola fila: todo lo del grupo (miembros, código, cambiar o crear) está en Mis grupos */}
-      <Section title="Grupo" index={6} footer={totalGrupos > 1 ? `Tienes ${totalGrupos} grupos. Ahí también puedes cambiar de grupo.` : 'Ahí ves a los miembros, el código para invitar y puedes crear o unirte a otro grupo.'}>
+      <View ref={grupoRef} collapsable={false} style={styles.grupoWrap} onLayout={(e) => (posY.current.grupo = e.nativeEvent.layout.y)}>
+      <Section title="Grupo" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }} footer={totalGrupos > 1 ? `Tienes ${totalGrupos} grupos. Ahí también puedes cambiar de grupo.` : 'Ahí ves a los miembros, el código para invitar y puedes crear o unirte a otro grupo.'}>
         <Row
           left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} tint="blue" />}
           title={grupoActivo?.nombreGrupo ?? 'Mi grupo'}
@@ -204,6 +274,7 @@ export default function HomeScreen() {
           onPress={() => navigation.navigate('Groups')}
         />
       </Section>
+      </View>
 
       {ultimosGastos.length > 0 ? (
         <Section title="Últimos movimientos" index={7}>
@@ -214,6 +285,8 @@ export default function HomeScreen() {
           ))}
         </Section>
       ) : null}
+
+      <Tutorial visible={verTutorial} pasos={pasosTutorial} scrollRef={scrollRef} onTerminar={terminarTutorial} />
     </ScrollView>
   );
 }
@@ -258,7 +331,8 @@ const styles = StyleSheet.create({
   statLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600' },
   statValor: { color: '#FFFFFF', fontSize: 17, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 11, marginBottom: 14 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 11, marginBottom: 14 },
+  grupoWrap: { marginHorizontal: 16, marginBottom: 26 },
   tileWrap: { width: '50%', padding: 5 },
   tileCard: {
     backgroundColor: colors.card,
