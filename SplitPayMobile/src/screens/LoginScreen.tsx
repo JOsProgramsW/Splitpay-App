@@ -1,78 +1,46 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Animated, Pressable } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
-import { Section, Field, Button, FadeIn, Avatar, Chip, Progress, IconTile, tap } from '../components/IOS';
-import { colors, type, raisedShadow, softShadow, motion, formatMoney } from '../theme/ios';
+import { Section, Field, Button, FadeIn, tap } from '../components/IOS';
+import { HeroSlides, Indicadores, SLIDES, useSlideActual } from '../components/HeroSlides';
+import { colors, type } from '../theme/ios';
 import { avisar } from '../utils/alerta';
 import { useEsAncho } from '../utils/pantalla';
 
-// CAMBIO (v4): pantalla de bienvenida con una ilustración de tarjetas que muestra para qué sirve la app.
-// Crear cuenta ya solo pide nombre, correo y contraseña; el grupo se crea o se une después desde Inicio.
+// CAMBIO (v5): bienvenida con fotos a pantalla completa que cambian solas (cena, depa, viaje, súper),
+// botón "Comenzar" para crear cuenta e "Inicia sesión" para quien ya tiene una.
+// Crear cuenta solo pide nombre, correo y contraseña; el grupo se arma después desde Inicio.
 
-// Ilustración: dos tarjetas apiladas (como en Wallet) con un gasto repartido entre amigos
-const Ilustracion: React.FC = () => {
-  const entrada = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(entrada, { toValue: 1, duration: 700, delay: 120, easing: motion.easeOut, useNativeDriver: motion.native }).start();
-  }, []);
-  const giro = entrada.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-4deg'] });
-  const subir = entrada.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
+type Paso = 'inicio' | 'entrar' | 'registro';
 
-  return (
-    <View style={styles.ilustracion}>
-      {/* Tarjeta de atrás: clara y girada */}
-      <Animated.View style={[styles.cartaAtras, softShadow, { opacity: entrada, transform: [{ rotate: giro }, { translateY: -14 }] }]}>
-        <IconTile icon="home" tint="indigo" size={28} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.atrasTitulo}>Renta</Text>
-          <Text style={styles.atrasSub}>Cada mes</Text>
-        </View>
-        <Text style={styles.atrasMonto}>{formatMoney(9000)}</Text>
-      </Animated.View>
-
-      {/* Tarjeta de enfrente: oscura, con el gasto repartido */}
-      <Animated.View style={[styles.carta, raisedShadow, { opacity: entrada, transform: [{ translateY: subir }] }]}>
-        <View style={styles.cartaFila}>
-          <View style={styles.cartaPill}>
-            <Ionicons name="restaurant" size={13} color="#FFFFFF" />
-            <Text style={styles.cartaPillTexto}>Cena del viernes</Text>
-          </View>
-          <Text style={styles.cartaFecha}>Hoy</Text>
-        </View>
-        <Text style={styles.cartaMonto}>{formatMoney(1240)}</Text>
-        <Text style={styles.cartaSub}>{formatMoney(310)} por persona</Text>
-
-        <View style={[styles.cartaFila, { marginTop: 16 }]}>
-          <View style={styles.avatares}>
-            {['Ana Prueba', 'Beto Ruiz', 'Carla Díaz', 'Dani Soto'].map((n, i) => (
-              <View key={n} style={[styles.avatarBorde, { marginLeft: i === 0 ? 0 : -9 }]}>
-                <Avatar nombre={n} size={30} />
-              </View>
-            ))}
-          </View>
-          <Chip text="3 de 4 pagaron" color={colors.green} icon="checkmark" />
-        </View>
-        <View style={{ marginTop: 12 }}>
-          <Progress value={0.75} color={colors.green} track="rgba(255,255,255,0.14)" height={5} />
-        </View>
-      </Animated.View>
-    </View>
-  );
-};
+const Logo: React.FC = () => (
+  <View style={styles.logo}>
+    <Text style={styles.logoTexto}>SplitPay</Text>
+    <Text style={styles.logoSub}>GASTOS COMPARTIDOS</Text>
+  </View>
+);
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const esAncho = useEsAncho();
-  const [registro, setRegistro] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [actual, setActual] = useSlideActual();
 
+  const [paso, setPaso] = useState<Paso>('inicio');
+  const [loading, setLoading] = useState(false);
   const [nombreCompleto, setNombreCompleto] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const registro = paso === 'registro';
+
+  const ir = (p: Paso) => {
+    tap();
+    setPaso(p);
+  };
 
   const handleSubmit = async () => {
     if (!email || !password || (registro && !nombreCompleto)) {
@@ -87,7 +55,6 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const endpoint = registro ? '/Auth/register' : '/Auth/login';
-      // CAMBIO: el registro ya no pide grupo (TipoRegistro "SoloCuenta" es el valor por defecto en la API)
       const payload = registro ? { nombreCompleto, email, password } : { email, password };
       const response = await apiClient.post(endpoint, payload);
       await signIn(response.data);
@@ -99,29 +66,35 @@ export default function LoginScreen() {
     }
   };
 
-  const cambiarModo = () => {
-    tap();
-    setRegistro(!registro);
-  };
+  const slide = SLIDES[actual];
 
-  const portada = (
-    <View style={esAncho ? styles.columnaPortada : null}>
-      <Ilustracion />
-      <FadeIn index={3} style={styles.textos}>
-        <Text style={styles.marca}>SplitPay</Text>
-        <Text style={styles.titulo}>Divide gastos sin perseguir a nadie</Text>
-        <Text style={styles.subtitulo}>Registra lo que se compra, repártelo en partes y ve quién ya pagó.</Text>
+  // ----- Contenido de cada paso -----
+
+  const bienvenida = (
+    <View style={styles.contenido}>
+      <Indicadores actual={actual} onSelect={setActual} />
+      {/* El texto cambia junto con la foto */}
+      <FadeIn key={actual} style={{ minHeight: 150 }}>
+        <Text style={styles.titulo}>{slide.titulo}</Text>
+        <Text style={styles.subtitulo}>{slide.texto}</Text>
       </FadeIn>
+      <Button title="Comenzar" onPress={() => ir('registro')} />
+      <Pressable onPress={() => ir('entrar')} style={styles.cambiar} hitSlop={8} accessibilityRole="button">
+        <Text style={styles.cambiarTexto}>
+          ¿Ya tienes cuenta? <Text style={styles.cambiarLink}>Inicia sesión</Text>
+        </Text>
+      </Pressable>
     </View>
   );
 
   const formulario = (
-    <FadeIn index={5} style={esAncho ? styles.columnaForm : null}>
-      <Section
-        title={registro ? 'Crea tu cuenta' : 'Inicia sesión'}
-        footer={registro ? 'Después podrás crear un grupo o unirte al de alguien con un código.' : undefined}
-        style={styles.seccion}
-      >
+    <FadeIn key={paso} style={styles.contenido}>
+      <Text style={styles.titulo}>{registro ? 'Crea tu cuenta' : 'Qué gusto verte'}</Text>
+      <Text style={[styles.subtitulo, { marginBottom: 22 }]}>
+        {registro ? 'Solo necesitas tu nombre y un correo. El grupo lo armas después.' : 'Entra para ver tus grupos y lo que te toca pagar.'}
+      </Text>
+
+      <Section style={styles.seccion}>
         {registro ? (
           <Field label="Nombre" placeholder="Tu nombre" value={nombreCompleto} onChangeText={setNombreCompleto} autoComplete="name" />
         ) : null}
@@ -145,8 +118,7 @@ export default function LoginScreen() {
       </Section>
 
       <Button title={registro ? 'Crear cuenta' : 'Iniciar sesión'} onPress={handleSubmit} loading={loading} />
-
-      <Pressable onPress={cambiarModo} style={styles.cambiar} accessibilityRole="button" hitSlop={8}>
+      <Pressable onPress={() => ir(registro ? 'entrar' : 'registro')} style={styles.cambiar} hitSlop={8} accessibilityRole="button">
         <Text style={styles.cambiarTexto}>
           {registro ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}
           <Text style={styles.cambiarLink}>{registro ? 'Inicia sesión' : 'Crea una'}</Text>
@@ -155,19 +127,46 @@ export default function LoginScreen() {
     </FadeIn>
   );
 
+  const atras =
+    paso !== 'inicio' ? (
+      <Pressable onPress={() => ir('inicio')} style={styles.atras} accessibilityLabel="Atrás" hitSlop={8}>
+        <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+      </Pressable>
+    ) : null;
+
+  // ----- PC: foto a la izquierda, contenido a la derecha -----
+  if (esAncho) {
+    return (
+      <View style={[styles.fondo, styles.filaAncha]}>
+        <HeroSlides actual={actual} fundido={false} style={styles.heroAncho}>
+          <View style={[styles.barra, { paddingTop: 22 }]}>
+            {atras}
+            <Logo />
+          </View>
+        </HeroSlides>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.columnaAncha} keyboardShouldPersistTaps="handled">
+          {paso === 'inicio' ? bienvenida : formulario}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ----- Teléfono: foto arriba que se funde con el fondo -----
   return (
     <View style={styles.fondo}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={[
-            styles.scroll,
-            esAncho && styles.scrollAncho,
-            { paddingTop: insets.top + (esAncho ? 48 : 28), paddingBottom: insets.bottom + 28 },
-          ]}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }}
           keyboardShouldPersistTaps="handled"
+          bounces={false}
         >
-          {portada}
-          {formulario}
+          <HeroSlides actual={actual} style={{ height: paso === 'inicio' ? Math.round(height * 0.6) : 260 }}>
+            <View style={[styles.barra, { paddingTop: insets.top + 14 }]}>
+              {atras}
+              <Logo />
+            </View>
+          </HeroSlides>
+          <View style={styles.debajo}>{paso === 'inicio' ? bienvenida : formulario}</View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -176,63 +175,31 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   fondo: { flex: 1, backgroundColor: colors.groupedBackground },
-  scroll: { flexGrow: 1, paddingHorizontal: 20 },
-  // En PC: ilustración a la izquierda y formulario a la derecha
-  scrollAncho: { flexDirection: 'row', alignItems: 'center', gap: 40, justifyContent: 'center' },
-  columnaPortada: { flex: 1 },
-  columnaForm: { flex: 1 },
 
-  ilustracion: { height: 274, justifyContent: 'flex-end', marginBottom: 26 },
-  cartaAtras: {
-    position: 'absolute',
-    top: 6,
-    left: 18,
-    right: 18,
-    flexDirection: 'row',
+  barra: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 },
+  logo: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  logoTexto: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  logoSub: { color: 'rgba(255,255,255,0.75)', fontSize: 10, fontWeight: '700', letterSpacing: 1.6 },
+  atras: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.35)',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 14,
-    paddingBottom: 60,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    justifyContent: 'center',
   },
-  atrasTitulo: { ...type.headline, color: colors.label },
-  atrasSub: { ...type.footnote, color: colors.secondaryLabel },
-  atrasMonto: { ...type.headline, color: colors.label, fontVariant: ['tabular-nums'] },
 
-  carta: {
-    backgroundColor: '#1C1C1E',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  cartaFila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cartaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  cartaPillTexto: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  cartaFecha: { color: 'rgba(255,255,255,0.55)', fontSize: 13, fontWeight: '600' },
-  cartaMonto: { color: '#FFFFFF', fontSize: 34, fontWeight: '800', letterSpacing: -0.8, marginTop: 14, fontVariant: ['tabular-nums'] },
-  cartaSub: { color: 'rgba(255,255,255,0.6)', fontSize: 14, fontWeight: '500', marginTop: 2 },
-  avatares: { flexDirection: 'row' },
-  avatarBorde: { borderRadius: 17, borderWidth: 2, borderColor: '#1C1C1E' },
-
-  textos: { marginBottom: 28 },
-  marca: { fontSize: 15, fontWeight: '700', color: colors.blue, letterSpacing: 0.2 },
-  titulo: { fontSize: 30, fontWeight: '800', letterSpacing: -0.8, color: colors.label, marginTop: 6, lineHeight: 35 },
+  // El contenido sube un poco sobre el fundido de la foto, como en la referencia
+  debajo: { marginTop: -36 },
+  contenido: { paddingHorizontal: 20, gap: 14 },
+  titulo: { fontSize: 34, fontWeight: '700', letterSpacing: -1, lineHeight: 39, color: colors.label },
   subtitulo: { ...type.body, color: colors.secondaryLabel, marginTop: 8, lineHeight: 23 },
-
-  seccion: { marginHorizontal: 0, marginBottom: 18 },
-  cambiar: { alignSelf: 'center', marginTop: 18, paddingVertical: 6 },
+  seccion: { marginHorizontal: 0, marginBottom: 4 },
+  cambiar: { alignSelf: 'center', paddingVertical: 6 },
   cambiarTexto: { ...type.subhead, color: colors.secondaryLabel },
   cambiarLink: { color: colors.blue, fontWeight: '600' },
+
+  filaAncha: { flexDirection: 'row', padding: 20, gap: 28 },
+  heroAncho: { flex: 1, borderRadius: 28 },
+  columnaAncha: { flexGrow: 1, justifyContent: "center", paddingVertical: 24 },
 });
