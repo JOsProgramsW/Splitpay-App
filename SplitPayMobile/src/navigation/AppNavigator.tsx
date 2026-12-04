@@ -5,7 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import { colors } from '../theme/ios';
+import { colors, colorDeModo } from '../theme/ios';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
 import ExpensesListScreen from '../screens/ExpensesListScreen';
@@ -83,11 +83,11 @@ const iconos: Record<string, [React.ComponentProps<typeof Ionicons>['name'], Rea
 };
 
 // Botón azul del centro: abre "Nuevo gasto" como hoja
-function BotonMas({ onPress }: { onPress: () => void }) {
+function BotonMas({ onPress, color }: { onPress: () => void; color: string }) {
   return (
     <View style={styles.masLugar}>
       <Pressy onPress={onPress} haptic accessibilityLabel="Anotar un gasto">
-        <View style={styles.mas}>
+        <View style={[styles.mas, { backgroundColor: color, shadowColor: color }]}>
           <Ionicons name="add" size={30} color="#FFFFFF" />
         </View>
       </Pressy>
@@ -96,12 +96,13 @@ function BotonMas({ onPress }: { onPress: () => void }) {
 }
 
 function Pestanas({ navigation }: { navigation: any }) {
-  const { grupoActivo, esAdmin } = useAuth();
+  const { grupoActivo, esAdmin, esPersonal } = useAuth();
+  const color = colorDeModo(esPersonal); // NUEVO (mig3): índigo en Mis gastos, azul en un grupo
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.blue,
+        tabBarActiveTintColor: color,
         tabBarInactiveTintColor: colors.secondaryLabel,
         tabBarLabelStyle: { fontSize: 10.5, fontWeight: '600' },
         tabBarStyle: grupoActivo ? styles.barra : { display: 'none' },
@@ -116,7 +117,7 @@ function Pestanas({ navigation }: { navigation: any }) {
         <Tab.Screen
           name="NuevoGasto"
           component={Vacio}
-          options={{ title: '', tabBarButton: () => <BotonMas onPress={() => navigation.navigate('CreateExpense', {})} /> }}
+          options={{ title: '', tabBarButton: () => <BotonMas color={color} onPress={() => navigation.navigate('CreateExpense', {})} /> }}
         />
       )}
       <Tab.Screen name="Resumen" component={ResumenPestana} />

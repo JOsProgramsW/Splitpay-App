@@ -47,6 +47,10 @@ export const tints = {
 };
 export type TintName = keyof typeof tints;
 
+// NUEVO (mig3): color de cada modo, para que siempre se note dónde estás.
+// Índigo = Mis gastos (solo tú) · Azul = un grupo (gastos compartidos).
+export const colorDeModo = (esPersonal: boolean) => (esPersonal ? colors.indigo : colors.blue);
+
 // Brillo natural: luz blanca muy tenue arriba que se desvanece (como los iconos de iOS).
 export const sheen = ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0)'] as const;
 

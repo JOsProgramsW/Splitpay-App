@@ -1,6 +1,6 @@
 import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, useWindowDimensions, Animated, LayoutAnimation } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
 import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button, useContador, Esqueleto } from '../components/IOS';
 import { useEsAncho } from '../utils/pantalla';
-import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
+import { colors, TintName, type, formatMoney, raisedShadow, softShadow, colorDeModo } from '../theme/ios';
 import { grupoService } from '../services/grupoService';
 import { nombreRol, plural } from '../utils/textos';
 import { Tutorial, PasoTutorial } from '../components/Tutorial';
@@ -24,6 +24,7 @@ import { iconoDeGasto } from '../utils/iconos';
 import { proximosCobros, cuandoSeCobra, programarRecordatorios } from '../utils/recordatorios';
 import { mensajeDeError } from '../utils/alerta';
 import { PrimerosPasos, PasoId } from '../components/PrimerosPasos'; // NUEVO (mig3)
+import { SelectorModo } from '../components/SelectorModo'; // NUEVO (mig3)
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
@@ -59,6 +60,31 @@ export default function HomeScreen() {
   const heroRef = useRef<React.ComponentRef<typeof View>>(null);
   const gridRef = useRef<React.ComponentRef<typeof View>>(null);
   const grupoRef = useRef<React.ComponentRef<typeof View>>(null);
+  const modoRef = useRef<React.ComponentRef<typeof View>>(null); // NUEVO (mig3): selector de modo
+
+  // NUEVO (mig3): al cambiar a Mis gastos o a otro grupo, un aviso del color del modo dice dónde quedaste
+  const [cambio, setCambio] = useState<{ texto: string; personal: boolean } | null>(null);
+  const verCambio = useRef(new Animated.Value(0)).current;
+  const grupoAnterior = useRef(grupoActivo?.grupoId);
+  useEffect(() => {
+    const id = grupoActivo?.grupoId;
+    if (grupoAnterior.current && id && id !== grupoAnterior.current) {
+      const personal = !!grupoActivo?.esPersonal;
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); // lo de abajo se recorre suave
+      setCambio({ personal, texto: personal ? 'Estás en Mis gastos · solo tú' : `Estás en ${grupoActivo?.nombreGrupo} · gastos compartidos` });
+      verCambio.setValue(0);
+      Animated.sequence([
+        Animated.timing(verCambio, { toValue: 1, duration: 200, useNativeDriver: true }),
+        Animated.delay(2200),
+        Animated.timing(verCambio, { toValue: 0, duration: 300, useNativeDriver: true }),
+      ]).start(({ finished }) => {
+        if (!finished) return;
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        setCambio(null);
+      });
+    }
+    grupoAnterior.current = id;
+  }, [grupoActivo?.grupoId]);
   const posY = useRef({ grid: 0, grupo: 0 }); // dónde está cada parte dentro de la lista
   const claveTutorial = `tutorial_visto_${user?.usuarioId}`;
 
@@ -165,13 +191,14 @@ export default function HomeScreen() {
         : 'En Estado de cuenta ves lo que has pagado y lo que te falta.',
     },
     {
-      ref: grupoRef,
-      y: () => posY.current.grupo,
-      icon: 'people',
-      titulo: esPersonal ? 'Con otras personas' : 'Tu grupo',
+      // CAMBIO (mig3): este paso ilumina el selector de arriba (dónde estás y cómo cambiar)
+      ref: modoRef,
+      y: () => 0,
+      icon: esPersonal ? 'person' : 'people',
+      titulo: 'Dónde estás',
       texto: esPersonal
-        ? 'Si compartes gastos (la renta, un viaje), aquí creas un grupo o te unes con un código. Tus gastos personales no se mezclan.'
-        : 'Tócalo para ver a los miembros, compartir el código para invitar a alguien o cambiarte a otro grupo.',
+        ? 'Estás en Mis gastos: solo tú, en color índigo. Tócalo para pasar a un grupo, crear uno o unirte con un código. Tus gastos personales no se mezclan.'
+        : 'Estás en un grupo: gastos compartidos, en color azul. Tócalo para pasar a Mis gastos o a otro grupo.',
     },
     {
       // CAMBIO (mig3): este paso ahora ilumina la barra de pestañas de abajo
@@ -254,10 +281,20 @@ export default function HomeScreen() {
         {/* CAMBIO (mig3): Mi perfil está en la barra; la foto solo acompaña el saludo */}
         <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
       </FadeIn>
+      {/* NUEVO (mig3): dónde estás (Mis gastos o un grupo) y cambiar en un toque */}
+      <FadeIn style={styles.modo}>
+        <SelectorModo ref={modoRef} onAgregarGrupo={() => navigation.navigate('Groups')} />
+      </FadeIn>
+      {cambio ? (
+        <Animated.View style={[styles.cambio, { backgroundColor: colorDeModo(cambio.personal), opacity: verCambio }]}>
+          <Ionicons name={cambio.personal ? 'person' : 'people'} size={18} color="#FFFFFF" />
+          <Text style={styles.cambioTexto}>{cambio.texto}</Text>
+        </Animated.View>
+      ) : null}
 
       {/* Tarjeta principal */}
       <FadeIn index={1} style={[styles.heroWrap, raisedShadow]}>
-          <View ref={heroRef} collapsable={false} style={styles.hero}>
+          <View ref={heroRef} collapsable={false} style={[styles.hero, { backgroundColor: colorDeModo(esPersonal) }]}>
             {/* brillo natural muy tenue en la parte superior */}
             <LinearGradient colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
 
@@ -361,20 +398,11 @@ export default function HomeScreen() {
         </Section>
       ) : null}
 
-      {/* Una sola fila: todo lo del grupo (miembros, código, cambiar o crear) está en Mis grupos */}
+      {/* Una sola fila: miembros y código del grupo. CAMBIO (mig3): cambiar de grupo o a Mis gastos
+          se hace con el selector de arriba, así que en Mis gastos ya no hace falta esta sección */}
+      {!esPersonal ? (
       <View ref={grupoRef} collapsable={false} style={styles.grupoWrap} onLayout={(e) => (posY.current.grupo = e.nativeEvent.layout.y)}>
-      {esPersonal ? (
-        <Section title="Con otras personas" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }} footer={totalGrupos > 1 ? 'Ahí también cambias entre Mis gastos y tus grupos.' : undefined}>
-          <Row
-            icon="people"
-            tint="indigo"
-            title={totalGrupos > 1 ? 'Mis grupos' : 'Dividir gastos con alguien'}
-            subtitle={totalGrupos > 1 ? plural(totalGrupos - 1, 'grupo') : 'Crea un grupo o únete con un código'}
-            onPress={() => navigation.navigate('Groups')}
-          />
-        </Section>
-      ) : (
-      <Section title="Grupo" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }} footer={totalGrupos > 1 ? `Tienes ${totalGrupos} grupos. Ahí también puedes cambiar de grupo.` : 'Ahí ves a los miembros, el código para invitar y puedes crear o unirte a otro grupo.'}>
+      <Section title="Grupo" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }} footer="Ahí ves a los miembros y el código para invitar a alguien.">
         <Row
           left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} tint="blue" />}
           title={grupoActivo?.nombreGrupo ?? 'Mi grupo'}
@@ -382,8 +410,8 @@ export default function HomeScreen() {
           onPress={() => navigation.navigate('Groups')}
         />
       </Section>
-      )}
       </View>
+      ) : null}
 
       {ultimosGastos.length > 0 ? (
         <Section title="Últimos movimientos" index={7}>
@@ -405,6 +433,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 16 },
   fecha: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, letterSpacing: 0.3 },
   saludo: { ...type.largeTitle, color: colors.label, marginTop: 2 },
+  modo: { paddingHorizontal: 20, marginTop: -6, marginBottom: 16 },
+  cambio: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 14, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14 },
+  cambioTexto: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', flexShrink: 1 },
 
   heroWrap: { marginHorizontal: 16, marginBottom: 18, borderRadius: 24 },
   // Tarjeta oscura sólida (como las tarjetas de Wallet) con borde fino para que se vea definida
