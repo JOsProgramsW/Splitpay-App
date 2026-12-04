@@ -6,6 +6,7 @@ import { AuthProvider } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { colors } from './src/theme/ios';
 import { ANCHO_MAX } from './src/utils/pantalla';
+import AlertHost from './src/components/AlertHost';
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <View style={styles.fondo}>
           <View style={styles.columna}>
             <AppNavigator />
+            <AlertHost />
           </View>
         </View>
       </AuthProvider>
