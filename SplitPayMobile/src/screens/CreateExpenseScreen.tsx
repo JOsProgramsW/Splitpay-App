@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { gastoService } from '../services/gastoService';
@@ -11,12 +11,19 @@ import { iconoDeGasto } from '../utils/iconos';
 import { gastadoEnMes, nombreMes, umbralCruzado } from '../utils/resumenMes';
 import { colors, type, formatMoney } from '../theme/ios';
 import { avisar, mensajeDeError } from '../utils/alerta';
+import { repartir } from '../utils/reparto'; // NUEVO (mig3): monto por persona
+import { HojaMonto } from '../components/HojaMonto'; // NUEVO (mig3)
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
 
 // Palomita azul de iOS para la opción elegida
 const Palomita = ({ visible }: { visible: boolean }) => (
   <Ionicons name="checkmark" size={20} color={visible ? colors.blue : 'transparent'} />
+);
+
+// NUEVO (mig3): en "Entre" cada persona tiene una casilla, para que se lea como lista de selección
+const Casilla = ({ marcada }: { marcada: boolean }) => (
+  <Ionicons name={marcada ? 'checkbox' : 'square-outline'} size={24} color={marcada ? colors.blue : colors.tertiaryLabel} />
 );
 
 // CAMBIO (iOS): formulario agrupado; la lógica de guardado es la misma.
@@ -40,6 +47,11 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const [pagadoPorId, setPagadoPorId] = useState<number | null>(null); // null = el grupo
   const [participantes, setParticipantes] = useState<number[]>([]);
   const [abierto, setAbierto] = useState<'pago' | 'entre' | null>(null);
+  // NUEVO (mig3): montos fijados por persona (usuarioId → monto) y de quién está abierta la hoja "…"
+  const [fijos, setFijos] = useState<Record<number, number>>({});
+  const [hojaDe, setHojaDe] = useState<number | null>(null);
+  const ultimaHoja = useRef<number | null>(null); // la hoja sigue mostrando a la misma persona mientras se cierra
+  if (hojaDe !== null) ultimaHoja.current = hojaDe;
 
   useEffect(() => {
     gastoService
@@ -63,14 +75,34 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const montoNumerico = parseFloat(montoTotal) || 0;
   const cuotaEstimada = cuantos > 0 ? montoNumerico / cuantos : 0;
 
+  // NUEVO (mig3): cuánto le toca a cada quien (mismo orden que la API: el de la lista de miembros)
+  const enOrden = miembros.map((m) => m.usuarioId).filter((id) => participantes.includes(id));
+  const hayFijos = Object.keys(fijos).length > 0;
+  const reparto = repartir(montoNumerico, enOrden, fijos);
+  const errorReparto = hayFijos && montoNumerico > 0 ? reparto.error : null;
+
   // Marca o desmarca a alguien en "Entre" (siempre debe quedar al menos uno)
   const alternarParticipante = (id: number) => {
     if (participantes.includes(id)) {
       if (participantes.length === 1) return;
       setParticipantes(participantes.filter((x) => x !== id));
+      quitarFijo(id); // si sale de la cuenta, su monto ya no aplica
     } else {
       setParticipantes([...participantes, id]);
     }
+  };
+
+  const quitarFijo = (id: number) =>
+    setFijos((f) => {
+      const { [id]: _, ...resto } = f;
+      return resto;
+    });
+
+  const ponerMonto = (id: number, monto: number) => {
+    setFijos((f) => ({ ...f, [id]: monto }));
+    if (!participantes.includes(id)) setParticipantes([...participantes, id]); // poner monto lo agrega
+    setHojaDe(null);
+    vibrar('exito');
   };
 
   // NUEVO (mig3): ¿con este gasto se llegó al 80 % o se pasó del presupuesto del mes? Regresa el aviso o null.
@@ -103,6 +135,10 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       avisar('Validación', 'El monto total debe ser mayor a $0.00.');
       return;
     }
+    if (errorReparto) {
+      avisar('Revisa los montos', errorReparto);
+      return;
+    }
 
     try {
       setGuardando(true);
@@ -112,6 +148,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         montoTotal: montoNumerico,
         pagadoPorId: pagadoPorId ?? undefined,
         participantesIds: entreTodos ? undefined : participantes,
+        montos: hayFijos ? Object.entries(fijos).map(([id, monto]) => ({ usuarioId: Number(id), monto })) : undefined,
       });
       // NUEVO (mig3): si se cruzó el 80 % o el 100 % del presupuesto, eso es lo que se avisa
       const aviso = await avisoPresupuesto(montoNumerico);
@@ -176,22 +213,42 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
     <Row
       key="entre"
       title="Entre"
-      value={entreTodos ? `Todos (${cuantos})` : `${cuantos} ${cuantos === 1 ? 'persona' : 'personas'}`}
+      value={(entreTodos ? `Todos (${cuantos})` : `${cuantos} ${cuantos === 1 ? 'persona' : 'personas'}`) + (hayFijos ? ' · montos propios' : '')}
       onPress={() => setAbierto(abierto === 'entre' ? null : 'entre')}
     />
   );
   if (abierto === 'entre') {
     filasCuenta.push(
-      ...miembros.map((m) => (
-        <Row
-          key={`entre-${m.usuarioId}`}
-          title={nombre(m.usuarioId)}
-          left={<Avatar nombre={m.nombreCompleto} size={28} />}
-          right={<Palomita visible={participantes.includes(m.usuarioId)} />}
-          chevron={false}
-          onPress={() => alternarParticipante(m.usuarioId)}
-        />
-      ))
+      // CAMBIO (mig3): casilla en lugar de palomita, cuánto le toca y el botón "…" con más opciones
+      ...miembros.map((m) => {
+        const marcado = participantes.includes(m.usuarioId);
+        const fijo = fijos[m.usuarioId];
+        return (
+          <Row
+            key={`entre-${m.usuarioId}`}
+            title={nombre(m.usuarioId)}
+            subtitle={fijo !== undefined ? 'Monto propio' : undefined}
+            left={<Casilla marcada={marcado} />}
+            right={
+              <View style={styles.derecha}>
+                <Text style={[styles.parte, fijo !== undefined && styles.parteFija]}>
+                  {marcado ? formatMoney(reparto.montos[m.usuarioId] ?? 0) : '—'}
+                </Text>
+                <Pressable
+                  onPress={() => setHojaDe(m.usuarioId)}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.mas, pressed && { opacity: 0.5 }]}
+                  accessibilityLabel={`Más opciones para ${m.nombreCompleto}`}
+                >
+                  <Ionicons name="ellipsis-horizontal-circle" size={26} color={colors.blue} />
+                </Pressable>
+              </View>
+            }
+            chevron={false}
+            onPress={() => alternarParticipante(m.usuarioId)}
+          />
+        );
+      })
     );
   }
 
@@ -225,7 +282,35 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       ) : null}
 
       {!esPersonal ? (
-      <Section title="Prorrateo automático" index={2} footer={`Se dividirá entre ${cuantos} ${cuantos === 1 ? 'miembro' : 'miembros'}.`}>
+      <Section
+        title="Prorrateo automático"
+        index={2}
+        footer={
+          hayFijos
+            ? 'Quien tiene monto propio paga eso; lo demás se reparte en partes iguales.'
+            : `Se dividirá entre ${cuantos} ${cuantos === 1 ? 'miembro' : 'miembros'}.`
+        }
+      >
+        {/* NUEVO (mig3): con montos propios se ve lo de cada quien en lugar de una sola cuota */}
+        {hayFijos ? (
+          <View style={styles.varia}>
+            <Text style={styles.variaTitulo}>Varía por persona</Text>
+            {enOrden.map((id) => (
+              <View key={id} style={styles.variaFila}>
+                <Text style={styles.variaNombre} numberOfLines={1}>{nombre(id)}</Text>
+                <Text style={[styles.variaMonto, fijos[id] !== undefined && { color: colors.blue }]}>
+                  {formatMoney(reparto.montos[id] ?? 0)}
+                </Text>
+              </View>
+            ))}
+            {errorReparto ? (
+              <View style={styles.error}>
+                <Ionicons name="alert-circle" size={18} color={colors.red} />
+                <Text style={styles.errorTexto}>{errorReparto}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : (
         <View style={styles.preview}>
           <Text style={styles.previewMonto}>{formatMoney(cuotaEstimada)}</Text>
           <Text style={styles.previewDetalle}>por persona</Text>
@@ -235,6 +320,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
             ))}
           </View>
         </View>
+        )}
       </Section>
       ) : null}
 
@@ -242,6 +328,25 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         <Button title={esPersonal ? 'Guardar gasto' : 'Guardar y asignar cuotas'} onPress={handleGuardar} loading={guardando} />
       </View>
     </FormScroll>
+    <HojaMonto
+      visible={hojaDe !== null}
+      nombre={ultimaHoja.current !== null ? nombreSimple(ultimaHoja.current) : ''}
+      enCuenta={ultimaHoja.current !== null && participantes.includes(ultimaHoja.current)}
+      montoFijo={ultimaHoja.current !== null ? fijos[ultimaHoja.current] : undefined}
+      parteIgual={ultimaHoja.current !== null ? reparto.montos[ultimaHoja.current] ?? cuotaEstimada : undefined}
+      hayOtrosFijos={Object.keys(fijos).some((id) => Number(id) !== ultimaHoja.current)}
+      puedeQuitar={participantes.length > 1}
+      onPonerMonto={(monto) => hojaDe !== null && ponerMonto(hojaDe, monto)}
+      onParteIgual={() => {
+        if (hojaDe !== null) quitarFijo(hojaDe);
+        setHojaDe(null);
+      }}
+      onAlternar={() => {
+        if (hojaDe !== null) alternarParticipante(hojaDe);
+        setHojaDe(null);
+      }}
+      onCerrar={() => setHojaDe(null)}
+    />
     <ExitoCheck
       visible={!!exito}
       texto={exito?.texto}
@@ -264,4 +369,16 @@ const styles = StyleSheet.create({
   personas: { flexDirection: 'row', marginTop: 12 },
   persona: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.fill, borderWidth: 2, borderColor: '#FFFFFF' },
   previewDetalle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
+  // NUEVO (mig3): monto por persona
+  derecha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  parte: { ...type.subhead, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] },
+  parteFija: { color: colors.blue, fontWeight: '700' },
+  mas: { padding: 2 },
+  varia: { paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
+  variaTitulo: { ...type.headline, color: colors.label, marginBottom: 2 },
+  variaFila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  variaNombre: { ...type.body, color: colors.label, flex: 1 },
+  variaMonto: { ...type.body, color: colors.label, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  error: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 },
+  errorTexto: { ...type.subhead, color: colors.red, flex: 1 },
 });

@@ -48,6 +48,7 @@ export interface CreateGastoRequest {
   montoTotal: number;
   pagadoPorId?: number; // NUEVO (pagos mixtos): vacío = lo cobra el grupo
   participantesIds?: number[]; // NUEVO (pagos mixtos): vacío = entre todos
+  montos?: { usuarioId: number; monto: number }[]; // NUEVO (mig3): cuánto paga alguien; el resto, partes iguales
 }
 
 export interface MiembroGrupo {
