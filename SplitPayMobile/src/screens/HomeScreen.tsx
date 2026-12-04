@@ -1,5 +1,5 @@
 import { useRefresco } from '../utils/refresco';
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -11,7 +11,7 @@ import { gastoService } from '../services/gastoService';
 import { cuotaService } from '../services/cuotaService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button, useContador } from '../components/IOS';
+import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button, useContador, Esqueleto } from '../components/IOS';
 import { useEsAncho } from '../utils/pantalla';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
 import { grupoService } from '../services/grupoService';
@@ -22,7 +22,7 @@ import { recurrenteService } from '../services/recurrenteService';
 import { GastoRecurrente } from '../types/recurrentes';
 import { iconoDeGasto } from '../utils/iconos';
 import { proximosCobros, cuandoSeCobra, programarRecordatorios } from '../utils/recordatorios';
-import { avisar, mensajeDeError } from '../utils/alerta';
+import { mensajeDeError } from '../utils/alerta';
 import { PrimerosPasos, PasoId } from '../components/PrimerosPasos'; // NUEVO (mig3)
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
@@ -104,16 +104,23 @@ export default function HomeScreen() {
   );
 
   // NUEVO (mig2): usar la app sin grupo
+  // CAMBIO (mig3): sin grupo ya no se pregunta "¿Cómo quieres empezar?": se abre Mis gastos directo.
+  // Desde ahí, "Dividir gastos con alguien" lleva a crear un grupo o unirse con un código.
+  const [errorPersonal, setErrorPersonal] = useState<string | null>(null);
   const abrirMisGastos = async () => {
     try {
       setAbriendo(true);
+      setErrorPersonal(null);
       await cambiarGrupo(await grupoService.personal());
     } catch (error) {
-      avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
+      setErrorPersonal(mensajeDeError(error, 'Revisa tu conexión e intenta de nuevo.'));
     } finally {
       setAbriendo(false);
     }
   };
+  useEffect(() => {
+    if (!grupoActivo && user && !abriendo && !errorPersonal) abrirMisGastos();
+  }, [grupoActivo?.grupoId, user?.usuarioId]);
 
   // NUEVO (mig3): a dónde lleva cada paso de "Primeros pasos"
   const irAPaso = (paso: PasoId) => {
@@ -196,7 +203,7 @@ export default function HomeScreen() {
   const proximos = proximosCobros(periodicos).slice(0, 3); // NUEVO (mig2)
   const visibles = acciones.filter((a) => !a.soloAdmin || esAdmin);
 
-  // NUEVO: cuenta recién creada sin grupo → bienvenida para crear uno o unirse con código
+  // CAMBIO (mig3): sin grupo se está abriendo Mis gastos; se ve el esqueleto de Inicio mientras tanto
   if (!grupoActivo) {
     return (
       <ScrollView style={styles.container} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30 }}>
@@ -211,19 +218,22 @@ export default function HomeScreen() {
           </Pressy>
         </FadeIn>
 
-        <FadeIn index={1} style={[styles.bienvenida, softShadow]}>
-          <IconTile icon="wallet" tint="blue" size={56} />
-          <Text style={styles.bienvenidaTitulo}>¿Cómo quieres empezar?</Text>
-          {/* CAMBIO (mig2): también se puede usar sin grupo, solo para organizar tus gastos */}
-          <Text style={styles.bienvenidaTexto}>
-            Lleva la cuenta de tus propios gastos, o arma un grupo para dividirlos con tu depa, un viaje o la cena del viernes.
-          </Text>
-          <View style={styles.bienvenidaBotones}>
-            <Button title="Solo mis gastos" icon="wallet" onPress={abrirMisGastos} loading={abriendo} />
-            <Button title="Crear un grupo" variant="gray" icon="add" onPress={() => navigation.navigate('Groups')} />
-            <Button title="Tengo un código" variant="gray" icon="enter-outline" onPress={() => navigation.navigate('Groups')} />
+        {errorPersonal ? (
+          <FadeIn index={1} style={[styles.bienvenida, softShadow]}>
+            <IconTile icon="cloud-offline" tint="gray" size={56} />
+            <Text style={styles.bienvenidaTitulo}>No se pudo abrir Mis gastos</Text>
+            <Text style={styles.bienvenidaTexto}>{errorPersonal}</Text>
+            <View style={styles.bienvenidaBotones}>
+              <Button title="Intentar de nuevo" icon="refresh" onPress={abrirMisGastos} loading={abriendo} />
+            </View>
+          </FadeIn>
+        ) : (
+          <View style={{ marginHorizontal: 16, gap: 14 }}>
+            <Esqueleto alto={150} redondeo={22} />
+            <Esqueleto alto={230} redondeo={18} />
+            <Esqueleto alto={110} redondeo={18} />
           </View>
-        </FadeIn>
+        )}
       </ScrollView>
     );
   }
