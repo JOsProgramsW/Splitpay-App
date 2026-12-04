@@ -185,7 +185,7 @@ export default function ResumenScreen() {
           </Section>
 
           {r.mayor ? (
-            <Section title="Tu gasto más grande" index={2}>
+            <Section title={esPersonal ? "Tu gasto más grande" : "El gasto más grande"} index={2}>
               <Row
                 title={r.mayor.concepto}
                 subtitle={new Date(r.mayor.fechaGasto).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}
