@@ -124,11 +124,12 @@ export default function LoginScreen() {
 
   const handleSubmit = async () => {
     if (!email.trim() || !password) {
-      avisar('Faltan datos', 'Escribe tu correo y tu contraseña.');
+      avisar('Completa tus datos', 'Introduce tu correo y contraseña de manera correcta para continuar.');
       return;
     }
     if (registro && password.length < 6) {
-      avisar('Contraseña muy corta', 'Usa al menos 6 caracteres.');
+      avisar(
+        'Un poquito más y listo...', 'Tu contraseña necesita al menos 6 caracteres, añade algunos mas para poder crear tu cuenta.');
       return;
     }
 
