@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { gastoService } from '../services/gastoService';
 import { grupoService } from '../services/grupoService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
-import { Section, Row, Pressy, FadeIn, IconTile, Progress, Button, Field, Esqueleto } from '../components/IOS';
+import { Section, Row, Pressy, FadeIn, IconTile, Progress, Button, Field, Esqueleto, vibrar } from '../components/IOS';
 import { AnilloPresupuesto } from '../components/AnilloPresupuesto';
 import { colors, formatMoney, softShadow, type } from '../theme/ios';
 import { resumenDelMes, nombreMes, parsearMonto } from '../utils/resumenMes';
@@ -70,6 +70,7 @@ export default function ResumenScreen() {
       setGuardando(true);
       await grupoService.definirPresupuesto(grupoActivo.grupoId, monto);
       setGrupo((g) => (g ? { ...g, presupuestoMensual: monto } : g));
+      vibrar(monto ? 'exito' : 'aviso');
       setEditando(false);
     } catch (error) {
       avisar('No se pudo guardar', mensajeDeError(error, 'Intenta de nuevo.'));

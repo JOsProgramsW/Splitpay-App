@@ -4,7 +4,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl }
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { cuotaService } from '../services/cuotaService';
 import { CuotaRevision } from '../types/gastos';
-import { Section, FadeIn, IconTile, Avatar, Button, Pressy } from '../components/IOS';
+import { Section, FadeIn, IconTile, Avatar, Button, Pressy, vibrar } from '../components/IOS';
 import { colors, type, formatMoney } from '../theme/ios';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 import { VerComprobante } from '../components/Comprobante';
@@ -41,6 +41,7 @@ export default function ApprovalsScreen() {
     try {
       setOcupado(p.cuotaId);
       await (aprobar ? cuotaService.aprobarPago(p.cuotaId) : cuotaService.rechazarPago(p.cuotaId));
+      vibrar(aprobar ? 'exito' : 'aviso'); // NUEVO (mig3)
       setPagos((lista) => lista.filter((x) => x.cuotaId !== p.cuotaId));
     } catch (error) {
       avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));

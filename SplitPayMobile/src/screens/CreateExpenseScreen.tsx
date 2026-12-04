@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { gastoService } from '../services/gastoService';
 import { useAuth } from '../context/AuthContext';
 import { MiembroGrupo } from '../types/gastos';
-import { Section, Field, Button, IconTile, Row, Avatar } from '../components/IOS';
+import { Section, Field, Button, IconTile, Row, Avatar, ExitoCheck, vibrar } from '../components/IOS';
 import { iconoDeGasto } from '../utils/iconos';
 import { gastadoEnMes, nombreMes, umbralCruzado } from '../utils/resumenMes';
 import { colors, type, formatMoney } from '../theme/ios';
@@ -31,6 +31,8 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const [descripcion, setDescripcion] = useState('');
   const [montoTotal, setMontoTotal] = useState('');
   const [guardando, setGuardando] = useState(false);
+  // NUEVO (mig3): palomita al guardar y, si se cruzó el presupuesto, el aviso que va después
+  const [exito, setExito] = useState<{ texto: string; aviso: string | null } | null>(null);
 
   // NUEVO (pagos mixtos)
   const [miembros, setMiembros] = useState<MiembroGrupo[]>([]);
@@ -112,18 +114,18 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       });
       // NUEVO (mig3): si se cruzó el 80 % o el 100 % del presupuesto, eso es lo que se avisa
       const aviso = await avisoPresupuesto(montoNumerico);
-      if (aviso) avisar('Presupuesto', aviso);
-      else avisar(
-        'Listo',
-        esPersonal
-          ? 'Gasto guardado.'
+      vibrar('exito');
+      // CAMBIO (mig3): en lugar del aviso "Listo", una palomita animada con el mismo texto
+      setExito({
+        aviso,
+        texto: esPersonal
+          ? 'Gasto guardado'
           : pagadoPorId
           ? pagadoPorId === user?.usuarioId
             ? 'Gasto registrado. Cada quien te paga su parte a ti.'
             : `Gasto registrado. Cada quien le paga su parte a ${nombreSimple(pagadoPorId)}.`
-          : 'Gasto registrado y cuotas asignadas equitativamente.'
-      );
-      navigation.goBack();
+          : 'Gasto registrado y cuotas repartidas.',
+      });
     } catch (error: any) {
       avisar('Error', mensajeDeError(error, 'No se pudo registrar el gasto.'));
     } finally {
@@ -200,6 +202,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       : `${nombreSimple(pagadoPorId)} pagó la cuenta: su parte queda pagada, los demás le pagan y ${nombreSimple(pagadoPorId)} aprueba los pagos.`;
 
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
       {/* CAMBIO (iOS v2): vista previa con icono según el concepto */}
       <View style={styles.cabecera}>
@@ -238,6 +241,15 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         <Button title={esPersonal ? 'Guardar gasto' : 'Guardar y asignar cuotas'} onPress={handleGuardar} loading={guardando} />
       </View>
     </ScrollView>
+    <ExitoCheck
+      visible={!!exito}
+      texto={exito?.texto}
+      onFin={() => {
+        if (exito?.aviso) avisar('Presupuesto', exito.aviso);
+        navigation.goBack();
+      }}
+    />
+    </View>
   );
 }
 

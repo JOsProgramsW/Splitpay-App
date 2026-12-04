@@ -9,7 +9,8 @@ import { colors, type, raisedShadow } from '../theme/ios';
 // alrededor de ella, más una tarjeta con el texto y los botones Saltar / Siguiente.
 
 export type PasoTutorial = {
-  ref: React.RefObject<React.ComponentRef<typeof View> | null>; // la parte de la pantalla que se ilumina
+  ref?: React.RefObject<React.ComponentRef<typeof View> | null>; // la parte de la pantalla que se ilumina
+  zona?: () => Caja; // NUEVO (mig3): o una zona fija de la ventana (por ejemplo, la barra de abajo)
   y: () => number; // dónde está dentro de la lista, para desplazarse hasta ella
   icon: IconName;
   titulo: string;
@@ -45,7 +46,10 @@ export function Tutorial({
     const paso = pasos[i];
     setCaja(null);
     scrollRef.current?.scrollTo({ y: Math.max(0, paso.y() - 120), animated: true });
-    const t = setTimeout(() => paso.ref.current?.measureInWindow((x, y, w, h) => setCaja({ x, y, w, h })), 400);
+    const t = setTimeout(() => {
+      if (paso.zona) setCaja(paso.zona());
+      else paso.ref?.current?.measureInWindow((x, y, w, h) => setCaja({ x, y, w, h }));
+    }, 400);
     return () => clearTimeout(t);
   }, [visible, i]);
 

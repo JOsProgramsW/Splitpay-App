@@ -16,6 +16,8 @@
 // - Progress:   barra de progreso animada
 // - Esqueleto:  bloque gris que "respira" mientras carga (en vez de una pantalla vacía con un spinner)
 // - AvataresJuntos: avatares encimados (quiénes participan)
+// - vibrar / useContador / ExitoCheck (NUEVO mig3): vibración de éxito o aviso, números que cuentan
+//   al aparecer y palomita animada al guardar
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -59,6 +61,78 @@ export function useReducedMotion() {
   }, []);
   return reducir;
 }
+
+// ---------- NUEVO (mig3): que la app se sienta viva ----------
+
+/** Vibración de resultado: "exito" al guardar, pagar o aprobar; "aviso" al rechazar o borrar. */
+export const vibrar = (tipo: 'exito' | 'aviso') => {
+  if (Platform.OS === 'web') return;
+  Haptics.notificationAsync(
+    tipo === 'exito' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning
+  ).catch(() => {});
+};
+
+/**
+ * Número que sube de 0 a su valor la primera vez que aparece (como un contador).
+ * Después cambia directo. Con "Reducir movimiento" no se anima.
+ */
+export function useContador(valor: number, ms = 600) {
+  const reducir = useReducedMotion();
+  const [mostrado, setMostrado] = useState(0);
+  const yaConto = useRef(false);
+  useEffect(() => {
+    if (yaConto.current || reducir || valor === 0) {
+      setMostrado(valor);
+      return;
+    }
+    yaConto.current = true;
+    const inicio = Date.now();
+    let id: ReturnType<typeof requestAnimationFrame>;
+    const paso = () => {
+      const t = Math.min(1, (Date.now() - inicio) / ms);
+      const suave = 1 - Math.pow(1 - t, 3); // empieza rápido y frena al final
+      setMostrado(valor * suave);
+      if (t < 1) id = requestAnimationFrame(paso);
+    };
+    id = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(id);
+  }, [valor, reducir]);
+  return mostrado;
+}
+
+/** Palomita azul que aparece al guardar: crece, se queda un momento y se desvanece; luego llama onFin. */
+export const ExitoCheck: React.FC<{ visible: boolean; texto?: string; onFin: () => void }> = ({ visible, texto, onFin }) => {
+  const reducir = useReducedMotion();
+  const escala = useRef(new Animated.Value(0.6)).current;
+  const opacidad = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!visible) return;
+    const espera = texto ? 900 : 350; // con texto se deja leer un poco más
+    if (reducir) {
+      opacidad.setValue(1);
+      escala.setValue(1);
+      const t = setTimeout(onFin, espera);
+      return () => clearTimeout(t);
+    }
+    Animated.sequence([
+      Animated.parallel([
+        Animated.spring(escala, { toValue: 1, friction: 6, tension: 140, useNativeDriver: motion.native }),
+        Animated.timing(opacidad, { toValue: 1, duration: 160, useNativeDriver: motion.native }),
+      ]),
+      Animated.delay(espera),
+      Animated.timing(opacidad, { toValue: 0, duration: 200, useNativeDriver: motion.native }),
+    ]).start(() => onFin());
+  }, [visible]);
+  if (!visible) return null;
+  return (
+    <View style={styles.exitoFondo} pointerEvents="auto">
+      <Animated.View style={[styles.exitoCaja, raisedShadow, { opacity: opacidad, transform: [{ scale: escala }] }]}>
+        <Ionicons name="checkmark-circle" size={64} color={colors.blue} />
+        {texto ? <Text style={styles.exitoTexto}>{texto}</Text> : null}
+      </Animated.View>
+    </View>
+  );
+};
 
 // ---------- Pressy ----------
 
@@ -421,6 +495,10 @@ export const Field: React.FC<TextInputProps & { label: string }> = ({ label, sty
 // ---------- estilos ----------
 
 const styles = StyleSheet.create({
+  // NUEVO (mig3): palomita de éxito
+  exitoFondo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.08)' },
+  exitoCaja: { alignItems: 'center', gap: 10, paddingVertical: 24, paddingHorizontal: 28, maxWidth: 280, borderRadius: 22, backgroundColor: colors.card },
+  exitoTexto: { ...type.subhead, color: colors.label, textAlign: 'center' },
   tile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start' },
   chipText: { fontSize: 12, fontWeight: '700', letterSpacing: -0.1 },

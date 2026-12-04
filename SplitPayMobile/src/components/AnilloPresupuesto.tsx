@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { colors, formatMoney, type } from '../theme/ios';
+import { useContador } from './IOS';
 
 // NUEVO (mig3): anillo del presupuesto del mes (como los anillos de Actividad del iPhone, pero en azul).
 // Azul hasta 79 %, naranja de 80 % a 100 % y rojo si ya te pasaste (colores de estado).
@@ -15,8 +16,9 @@ export const AnilloPresupuesto: React.FC<{ gastado: number; presupuesto: number;
   tamano = 180,
   grosor = 14,
 }) => {
+  const porcentaje = presupuesto > 0 ? Math.round((gastado / presupuesto) * 100) : 0;
+  const porcentajeVisible = Math.round(useContador(porcentaje)); // NUEVO (mig3): el número sube al aparecer
   if (presupuesto <= 0) return null; // sin presupuesto no hay nada que dibujar (y no se divide entre cero)
-  const porcentaje = Math.round((gastado / presupuesto) * 100);
   const radio = (tamano - grosor) / 2;
   const perimetro = 2 * Math.PI * radio;
   const avance = Math.min(1, gastado / presupuesto);
@@ -41,7 +43,7 @@ export const AnilloPresupuesto: React.FC<{ gastado: number; presupuesto: number;
         />
       </Svg>
       <View style={styles.centro} pointerEvents="none">
-        <Text style={[styles.porcentaje, { color }]}>{porcentaje} %</Text>
+        <Text style={[styles.porcentaje, { color }]}>{porcentajeVisible} %</Text>
         <Text style={styles.de}>de {formatMoney(presupuesto)}</Text>
       </View>
     </View>

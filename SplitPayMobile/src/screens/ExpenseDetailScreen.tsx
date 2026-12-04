@@ -1,11 +1,11 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { gastoService } from '../services/gastoService';
 import { cuotaService } from '../services/cuotaService';
 import { CuotaDetalle, GastoResponse } from '../types/gastos';
-import { Section, Row, FadeIn, IconTile, Avatar, Progress, Button, Field, Esqueleto, AvataresJuntos, IconName } from '../components/IOS';
+import { Section, Row, FadeIn, IconTile, Avatar, Progress, Button, Field, Esqueleto, AvataresJuntos, IconName, vibrar } from '../components/IOS';
 import { haceCuanto } from '../utils/fechas';
 import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow, radius } from '../theme/ios';
@@ -38,6 +38,7 @@ export default function ExpenseDetailScreen() {
   const [comprobante, setComprobante] = useState<string | null>(null); // NUEVO (mig2)
   const [verComprobante, setVerComprobante] = useState<number | null>(null); // cuota cuya foto se está viendo
   const [ocupado, setOcupado] = useState<number | null>(null); // cuota que se está procesando
+  const rechazando = useRef<number | null>(null); // NUEVO (mig3): para vibrar distinto al rechazar
   const [editando, setEditando] = useState(false);
   const [concepto, setConcepto] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -65,6 +66,8 @@ export default function ExpenseDetailScreen() {
     try {
       setOcupado(cuotaId);
       const r = await accion();
+      vibrar(cuotaId === rechazando.current ? 'aviso' : 'exito'); // NUEVO (mig3)
+      rechazando.current = null;
       await cargar();
       avisar('Listo', r.mensaje);
     } catch (error) {
@@ -80,8 +83,10 @@ export default function ExpenseDetailScreen() {
   };
   const aprobar = (c: CuotaDetalle) => accionCuota(c.cuotaId, () => cuotaService.aprobarPago(c.cuotaId));
   const rechazar = async (c: CuotaDetalle) => {
-    if (await confirmar('Rechazar pago', `La cuota de ${c.nombreUsuario} volverá a quedar pendiente.`, 'Rechazar', true))
+    if (await confirmar('Rechazar pago', `La cuota de ${c.nombreUsuario} volverá a quedar pendiente.`, 'Rechazar', true)) {
+      rechazando.current = c.cuotaId;
       accionCuota(c.cuotaId, () => cuotaService.rechazarPago(c.cuotaId));
+    }
   };
 
   const guardarEdicion = async () => {
@@ -99,6 +104,7 @@ export default function ExpenseDetailScreen() {
     if (!(await confirmar('Eliminar gasto', 'Se borrará el gasto y todas sus cuotas. No se puede deshacer.', 'Eliminar', true))) return;
     try {
       await gastoService.eliminarGasto(gastoId);
+      vibrar('aviso'); // NUEVO (mig3)
       navigation.goBack();
     } catch (error) {
       avisar('No se pudo eliminar', mensajeDeError(error, 'Intenta de nuevo.'));

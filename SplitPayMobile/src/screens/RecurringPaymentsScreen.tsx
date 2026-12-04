@@ -5,7 +5,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { recurrenteService } from '../services/recurrenteService';
 import { GastoRecurrente } from '../types/recurrentes';
-import { Section, Row, IconTile, Chip, Pressy, FadeIn, Button } from '../components/IOS';
+import { Section, Row, IconTile, Chip, Pressy, FadeIn, Button, vibrar } from '../components/IOS';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, type, formatMoney, raisedShadow } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
@@ -85,6 +85,7 @@ export default function RecurringPaymentsScreen() {
       async (ok) => {
         if (!ok) return;
         await recurrenteService.eliminar(r.recurrenteId);
+        vibrar('aviso'); // NUEVO (mig3)
         cargar();
       }
     );

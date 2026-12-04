@@ -5,7 +5,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { gastoService } from '../services/gastoService';
 import { GastoResponse } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Segmented, FadeIn, IconTile, Pressy, Esqueleto, Progress } from '../components/IOS';
+import { Section, Segmented, FadeIn, IconTile, Pressy, Esqueleto, Progress, Button } from '../components/IOS';
 import { colors, type, formatMoney, softShadow } from '../theme/ios';
 import { useAuth } from '../context/AuthContext';
 
@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 // CAMBIO (mig2): resumen del grupo arriba (total, lo cobrado y lo que falta) y bloques que respiran al cargar.
 export default function ExpensesListScreen() {
   const navigation = useNavigation<any>();
-  const { esPersonal } = useAuth(); // NUEVO (mig2): en "Mis gastos" no hay nada "por cobrar"
+  const { esPersonal, esAdmin } = useAuth(); // NUEVO (mig2): en "Mis gastos" no hay nada "por cobrar"
   const [gastos, setGastos] = useState<GastoResponse[]>([]);
   const [filtro, setFiltro] = useState<'Todos' | 'Por cobrar'>('Todos');
   const [cargando, setCargando] = useState(true);
@@ -72,10 +72,14 @@ export default function ExpensesListScreen() {
           <Text style={styles.vacio}>
             {filtro === 'Por cobrar'
               ? 'Todos los gastos del grupo ya están pagados.'
-              : esPersonal
-                ? 'Anota tu primer gasto desde Inicio con “Nuevo gasto”.'
+              : esAdmin
+                ? 'Anota el primero y aparecerá aquí.'
                 : 'Cuando se registre un gasto aparecerá aquí.'}
           </Text>
+          {/* NUEVO (mig3): la pantalla vacía lleva directo a la acción */}
+          {filtro === 'Todos' && esAdmin ? (
+            <Button title="Anotar un gasto" onPress={() => navigation.navigate('CreateExpense', {})} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+          ) : null}
         </FadeIn>
       ) : (
         <>

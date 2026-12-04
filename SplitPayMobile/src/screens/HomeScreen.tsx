@@ -1,6 +1,7 @@
 import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,7 +11,7 @@ import { gastoService } from '../services/gastoService';
 import { cuotaService } from '../services/cuotaService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button } from '../components/IOS';
+import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button, useContador } from '../components/IOS';
 import { useEsAncho } from '../utils/pantalla';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow } from '../theme/ios';
 import { grupoService } from '../services/grupoService';
@@ -40,6 +41,8 @@ export default function HomeScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const esAncho = useEsAncho(); // en PC los accesos van en 4 columnas
+  const { width: ancho, height: alto } = useWindowDimensions();
+  const altoBarra = useBottomTabBarHeight(); // NUEVO (mig3): para iluminar la barra en el tutorial
 
   const [resumen, setResumen] = useState<GrupoResumen | null>(null);
   const [ultimosGastos, setUltimosGastos] = useState<GastoResponse[]>([]);
@@ -53,7 +56,6 @@ export default function HomeScreen() {
   // NUEVO (mig2): tutorial guiado. Se guarda por usuario si ya lo vio.
   const [verTutorial, setVerTutorial] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const avatarRef = useRef<React.ComponentRef<typeof View>>(null);
   const heroRef = useRef<React.ComponentRef<typeof View>>(null);
   const gridRef = useRef<React.ComponentRef<typeof View>>(null);
   const grupoRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -148,11 +150,12 @@ export default function HomeScreen() {
       y: () => posY.current.grid,
       icon: 'apps',
       titulo: 'Lo que puedes hacer',
+      // CAMBIO (mig3): Nuevo gasto y Gastos ya no están aquí, se movieron a la barra de abajo
       texto: esPersonal
-        ? 'En Nuevo gasto anotas lo que gastaste. Periódicos repite Netflix o la renta cada mes, y en Estado de cuenta lo descargas en PDF o Excel.'
+        ? 'Periódicos repite Netflix o la renta cada mes, y en Estado de cuenta lo descargas en PDF o Excel.'
         : esAdmin
-        ? 'En Nuevo gasto registras una cuenta y la app la divide. En Gastos ves todas y quién falta de pagar. Periódicos repite la renta o la luz cada mes.'
-        : 'En Gastos ves las cuentas del grupo; abre una para marcar tu parte como pagada. En Estado de cuenta ves lo que has pagado.',
+        ? 'Periódicos repite la renta o la luz cada mes, y en Estado de cuenta ves lo de cada miembro.'
+        : 'En Estado de cuenta ves lo que has pagado y lo que te falta.',
     },
     {
       ref: grupoRef,
@@ -164,11 +167,14 @@ export default function HomeScreen() {
         : 'Tócalo para ver a los miembros, compartir el código para invitar a alguien o cambiarte a otro grupo.',
     },
     {
-      ref: avatarRef,
+      // CAMBIO (mig3): este paso ahora ilumina la barra de pestañas de abajo
+      zona: () => ({ x: 0, y: alto - altoBarra, w: ancho, h: altoBarra }),
       y: () => 0,
-      icon: 'person-circle',
-      titulo: 'Tu perfil',
-      texto: 'Tu foto abre Mi perfil: ahí ves cuánto debes en todos tus grupos, puedes repetir este tutorial y cerrar sesión.',
+      icon: 'albums',
+      titulo: 'La barra de abajo',
+      texto: esAdmin
+        ? 'El botón azul + anota un gasto desde cualquier pestaña. En Gastos ves todos, en Resumen cuánto se gastó en el mes y en Mi perfil repites este tutorial.'
+        : 'En Gastos ves las cuentas del grupo y marcas tu parte como pagada. En Resumen ves cuánto se gastó en el mes y en Mi perfil repites este tutorial.',
     },
   ];
 
@@ -177,6 +183,10 @@ export default function HomeScreen() {
   const avance = porRecaudar + recaudado > 0 ? recaudado / (porRecaudar + recaudado) : 0;
   const deuda = resumen?.deudaPendienteIndividual ?? 0;
   const hoy = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  // NUEVO (mig3): saludo según la hora y el monto principal que "cuenta" al aparecer
+  const hora = new Date().getHours();
+  const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const montoHero = useContador(esPersonal ? resumen?.gastadoEsteMes ?? 0 : deuda);
 
   const acciones: { icon: IconName; tint: TintName; titulo: string; sub: string; ir: () => void; soloAdmin?: boolean }[] = [
     // CAMBIO (mig3): Gastos y Nuevo gasto ya están en la barra de pestañas (no se repiten aquí)
@@ -193,7 +203,7 @@ export default function HomeScreen() {
         <FadeIn style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
-            <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
+            <Text style={styles.saludo}>{saludo}, {user?.nombreCompleto?.split(' ')[0]}</Text>
           </View>
           {/* Sin grupo no hay barra de pestañas: la foto abre Mi perfil (para cerrar sesión) */}
           <Pressy onPress={() => navigation.navigate('PerfilSolo')} accessibilityLabel="Mi perfil">
@@ -229,12 +239,10 @@ export default function HomeScreen() {
       <FadeIn style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
-          <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
+          <Text style={styles.saludo}>{saludo}, {user?.nombreCompleto?.split(' ')[0]}</Text>
         </View>
         {/* CAMBIO (mig3): Mi perfil está en la barra; la foto solo acompaña el saludo */}
-        <View ref={avatarRef} collapsable={false}>
-          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
-        </View>
+        <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
       </FadeIn>
 
       {/* Tarjeta principal */}
@@ -247,7 +255,7 @@ export default function HomeScreen() {
               <>
                 {/* NUEVO (mig2): en "Mis gastos" no hay deuda, se muestra lo gastado en el mes */}
                 <Text style={styles.heroLabel}>Gastaste este mes</Text>
-                <Text style={styles.heroMonto}>{formatMoney(resumen?.gastadoEsteMes ?? 0)}</Text>
+                <Text style={styles.heroMonto}>{formatMoney(montoHero)}</Text>
                 <Text style={styles.heroSub}>
                   {totalGastos === 0 ? 'Anota tu primer gasto para empezar' : `${plural(totalGastos, 'gasto')} en Mis gastos`}
                 </Text>
@@ -255,7 +263,7 @@ export default function HomeScreen() {
             ) : (
             <>
             <Text style={styles.heroLabel}>Tu deuda pendiente</Text>
-            <Text style={styles.heroMonto}>{formatMoney(deuda)}</Text>
+            <Text style={styles.heroMonto}>{formatMoney(montoHero)}</Text>
             {deuda === 0 ? (
               <View style={styles.alCorriente}>
                 <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
