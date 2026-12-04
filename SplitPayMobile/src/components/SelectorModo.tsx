@@ -5,13 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { MiGrupo } from '../types/grupos';
-import { Pressy, vibrar } from './IOS';
+import { Brillo, Pressy, vibrar } from './IOS';
 import { colors, colorDeModo, raisedShadow, type } from '../theme/ios';
 import { nombreRol, plural } from '../utils/textos';
 import { avisar, mensajeDeError } from '../utils/alerta';
 
 // NUEVO (mig3): que siempre se note si estás en "Mis gastos" (solo tú) o en un grupo, y cambiar en un toque.
-// Una píldora del color del modo (índigo = personal, azul = grupo) abre una hoja con Mis gastos y tus grupos.
+// Una bolita del color del modo (índigo con una persona = personal, azul con varias = grupo), en el lugar
+// donde estaba la foto, abre una hoja con Mis gastos y tus grupos.
 
 export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { onAgregarGrupo: () => void }>(({ onAgregarGrupo }, ref) => {
   const { grupoActivo, esPersonal, cambiarGrupo } = useAuth();
@@ -66,14 +67,11 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
 
   return (
     <>
-      <View ref={ref} collapsable={false} style={{ alignSelf: 'flex-start' }}>
+      <View ref={ref} collapsable={false}>
         <Pressy onPress={() => setAbierta(true)} accessibilityLabel={`Estás en ${esPersonal ? 'Mis gastos' : grupoActivo?.nombreGrupo}. Toca para cambiar.`}>
-          <View style={[styles.chip, { backgroundColor: color }]}>
-            <Ionicons name={esPersonal ? 'person' : 'people'} size={15} color="#FFFFFF" />
-            <Text style={styles.chipTexto} numberOfLines={1}>
-              {esPersonal ? 'Mis gastos' : grupoActivo?.nombreGrupo}
-            </Text>
-            <Ionicons name="chevron-down" size={14} color="rgba(255,255,255,0.85)" />
+          <View style={[styles.bolita, { backgroundColor: color }]}>
+            <Brillo />
+            <Ionicons name={esPersonal ? 'person' : 'people'} size={esPersonal ? 20 : 22} color="#FFFFFF" />
           </View>
         </Pressy>
       </View>
@@ -130,8 +128,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
 SelectorModo.displayName = 'SelectorModo';
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, maxWidth: 170 },
-  chipTexto: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
+  bolita: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   fondo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
   hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, maxWidth: 560, alignSelf: 'center', width: '100%' },
   asa: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.fill, marginBottom: 14 },

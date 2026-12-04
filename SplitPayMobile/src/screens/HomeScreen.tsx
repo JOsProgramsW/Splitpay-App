@@ -63,7 +63,7 @@ export default function HomeScreen() {
   const modoRef = useRef<React.ComponentRef<typeof View>>(null); // NUEVO (mig3): selector de modo
 
   // NUEVO (mig3): al cambiar a Mis gastos o a otro grupo, un aviso flotante del color del modo dice dónde quedaste.
-  // Va encima de la pantalla (no dentro de la lista), así no empuja el contenido.
+  // Sube desde abajo al centro, encima de la pantalla (no dentro de la lista), así no empuja el contenido.
   const [cambio, setCambio] = useState<{ texto: string; personal: boolean } | null>(null);
   const verCambio = useRef(new Animated.Value(0)).current;
   const grupoAnterior = useRef(grupoActivo?.grupoId);
@@ -270,14 +270,14 @@ export default function HomeScreen() {
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
       {/* Encabezado */}
-      <FadeIn style={styles.encabezado}>
-        {/* CAMBIO (mig3): en lugar de la foto (Mi perfil ya está en la barra) va el selector, junto a la fecha:
-            dónde estás (Mis gastos o un grupo) y cambiar en un toque. El saludo queda con todo el ancho. */}
-        <View style={styles.lineaFecha}>
-          <Text style={[styles.fecha, { flex: 1 }]} numberOfLines={1}>{hoy.toUpperCase()}</Text>
-          <SelectorModo ref={modoRef} onAgregarGrupo={() => navigation.navigate('Groups')} />
+      <FadeIn style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
+          <Text style={styles.saludo}>{saludo}, {user?.nombreCompleto?.split(' ')[0]}</Text>
         </View>
-        <Text style={styles.saludo}>{saludo}, {user?.nombreCompleto?.split(' ')[0]}</Text>
+        {/* CAMBIO (mig3): en lugar de la foto (Mi perfil ya está en la barra) va una bolita del color del modo:
+            dónde estás (Mis gastos o un grupo) y cambiar en un toque */}
+        <SelectorModo ref={modoRef} onAgregarGrupo={() => navigation.navigate('Groups')} />
       </FadeIn>
 
       {/* Tarjeta principal */}
@@ -421,10 +421,10 @@ export default function HomeScreen() {
           styles.cambio,
           raisedShadow,
           {
-            top: insets.top + 8,
+            bottom: 28, // sobre la barra, encima del botón +
             backgroundColor: colorDeModo(cambio.personal),
             opacity: verCambio,
-            transform: [{ translateY: verCambio.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }],
+            transform: [{ translateY: verCambio.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
           },
         ]}
       >
@@ -439,8 +439,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 16 },
-  encabezado: { paddingHorizontal: 20, marginBottom: 16 },
-  lineaFecha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   fecha: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, letterSpacing: 0.3 },
   saludo: { ...type.largeTitle, color: colors.label, marginTop: 2 },
   cambio: { position: 'absolute', alignSelf: 'center', maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 999 },

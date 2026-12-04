@@ -44,7 +44,7 @@ import { colors, tints, TintName, sheen, radius, spacing, type, motion, raisedSh
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /** Capa de brillo natural (blanco tenue arriba → transparente). */
-const Brillo = () => <LinearGradient colors={sheen} style={StyleSheet.absoluteFill} pointerEvents="none" />;
+export const Brillo = () => <LinearGradient colors={sheen} style={StyleSheet.absoluteFill} pointerEvents="none" />;
 
 // ---------- utilidades ----------
 
