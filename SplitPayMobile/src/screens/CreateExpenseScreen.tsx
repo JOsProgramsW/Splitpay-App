@@ -81,7 +81,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       const presupuesto = resumen.presupuestoMensual ?? null;
       const umbral = umbralCruzado(despues - monto, despues, presupuesto);
       if (!umbral || !presupuesto) return null;
-      const porcentaje = Math.round((despues / presupuesto) * 100);
+      const porcentaje = Math.floor((despues / presupuesto) * 100); // igual que el anillo
       const quien = esPersonal ? 'Llevas' : 'El grupo lleva';
       const mes = nombreMes(hoy.getMonth());
       if (umbral === 80) return `${quien} ${porcentaje} % del presupuesto de ${mes}.`;
