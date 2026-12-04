@@ -8,6 +8,7 @@ import { gastoService } from '../services/gastoService';
 import { MiGrupo } from '../types/grupos';
 import { MiembroGrupo } from '../types/gastos';
 import { Section, Row, Field, Button, Avatar, FadeIn, IconTile } from '../components/IOS';
+import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { colors, type, formatMoney, radius, softShadow } from '../theme/ios';
 import { avisar, mensajeDeError } from '../utils/alerta';
 import { nombreRol, plural, compartirCodigo } from '../utils/textos';
@@ -134,7 +135,7 @@ export default function GroupsScreen() {
   }
 
   return (
-    <ScrollView
+    <FormScroll
       style={styles.container}
       contentContainerStyle={{ paddingTop: 12, paddingBottom: 40 }}
       contentInsetAdjustmentBehavior="automatic"
@@ -225,7 +226,7 @@ export default function GroupsScreen() {
       <Section title="Agregar un grupo" index={4}>
         {filasAgregar}
       </Section>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

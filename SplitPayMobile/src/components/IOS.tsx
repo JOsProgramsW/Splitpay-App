@@ -37,6 +37,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useAsegurarVisible } from './Teclado';
 import { colors, tints, TintName, sheen, radius, spacing, type, motion, raisedShadow, softShadow, iniciales, tintePorTexto } from '../theme/ios';
 
 /** Nombre de un icono de sistema (Ionicons, estilo iOS). */
@@ -466,14 +467,18 @@ export function Segmented<T extends string>({
 
 export const Field: React.FC<TextInputProps & { label: string }> = ({ label, style, onFocus, onBlur, ...props }) => {
   const [foco, setFoco] = useState(false);
+  const campo = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const asegurarVisible = useAsegurarVisible(); // NUEVO (mig3): que el teclado no lo tape
   return (
     <View style={styles.row}>
       <Text style={[styles.rowTitle, { width: 104 }, foco && { color: colors.blue, fontWeight: '600' }]}>{label}</Text>
       <TextInput
+        ref={campo}
         placeholderTextColor={colors.tertiaryLabel}
         selectionColor={colors.blue}
         onFocus={(e) => {
           setFoco(true);
+          asegurarVisible(campo.current);
           onFocus?.(e);
         }}
         onBlur={(e) => {

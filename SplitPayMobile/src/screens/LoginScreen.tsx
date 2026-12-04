@@ -280,7 +280,7 @@ export default function LoginScreen() {
         </View>
       </Animated.View>
 
-      <KeyboardAvoidingView style={styles.debajo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.debajo} behavior="padding">{/* CAMBIO (mig3): también en Android (la app va de borde a borde y la ventana no se encoge) */}
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 8 }}
           keyboardShouldPersistTaps="handled"

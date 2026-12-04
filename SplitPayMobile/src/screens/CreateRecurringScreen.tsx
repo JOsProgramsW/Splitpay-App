@@ -6,6 +6,7 @@ import { gastoService } from '../services/gastoService';
 import { Frecuencia } from '../types/recurrentes';
 import { Ionicons } from '@expo/vector-icons';
 import { Section, Field, Button, Segmented, IconTile } from '../components/IOS';
+import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { DateField } from '../components/DateField';
 import { iconoDeGasto } from '../utils/iconos';
 import { colors, type, formatMoney } from '../theme/ios';
@@ -67,7 +68,7 @@ export default function CreateRecurringScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
       {/* CAMBIO (iOS v2): vista previa con icono según el concepto */}
       <View style={styles.cabecera}>
         <IconTile {...iconoDeGasto(concepto)} size={60} />
@@ -119,7 +120,7 @@ export default function CreateRecurringScreen() {
       <View style={{ paddingHorizontal: 16 }}>
         <Button title="Programar pago" onPress={guardar} loading={guardando} />
       </View>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

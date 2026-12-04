@@ -6,6 +6,7 @@ import { gastoService } from '../services/gastoService';
 import { useAuth } from '../context/AuthContext';
 import { MiembroGrupo } from '../types/gastos';
 import { Section, Field, Button, IconTile, Row, Avatar, ExitoCheck, vibrar } from '../components/IOS';
+import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { iconoDeGasto } from '../utils/iconos';
 import { gastadoEnMes, nombreMes, umbralCruzado } from '../utils/resumenMes';
 import { colors, type, formatMoney } from '../theme/ios';
@@ -203,7 +204,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={styles.container} contentContainerStyle={{ paddingVertical: 20 }} keyboardShouldPersistTaps="handled">
       {/* CAMBIO (iOS v2): vista previa con icono según el concepto */}
       <View style={styles.cabecera}>
         <IconTile {...iconoDeGasto(concepto)} size={60} />
@@ -240,7 +241,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       <View style={{ paddingHorizontal: 16 }}>
         <Button title={esPersonal ? 'Guardar gasto' : 'Guardar y asignar cuotas'} onPress={handleGuardar} loading={guardando} />
       </View>
-    </ScrollView>
+    </FormScroll>
     <ExitoCheck
       visible={!!exito}
       texto={exito?.texto}

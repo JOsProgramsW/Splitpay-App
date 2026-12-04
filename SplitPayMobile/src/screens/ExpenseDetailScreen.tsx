@@ -6,6 +6,7 @@ import { gastoService } from '../services/gastoService';
 import { cuotaService } from '../services/cuotaService';
 import { CuotaDetalle, GastoResponse } from '../types/gastos';
 import { Section, Row, FadeIn, IconTile, Avatar, Progress, Button, Field, Esqueleto, AvataresJuntos, IconName, vibrar } from '../components/IOS';
+import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { haceCuanto } from '../utils/fechas';
 import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow, radius } from '../theme/ios';
@@ -157,7 +158,7 @@ export default function ExpenseDetailScreen() {
   ].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <FormScroll style={styles.container} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       {/* Encabezado del gasto */}
       <FadeIn style={[styles.cabecera, softShadow]}>
         <IconTile icon={icon} tint={tint} size={52} />
@@ -321,7 +322,7 @@ export default function ExpenseDetailScreen() {
       ) : null}
 
       <VerComprobante cuotaId={verComprobante} onCerrar={() => setVerComprobante(null)} />
-    </ScrollView>
+    </FormScroll>
   );
 }
 

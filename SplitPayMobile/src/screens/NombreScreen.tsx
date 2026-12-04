@@ -104,7 +104,7 @@ export default function NombreScreen() {
       <Animated.View style={{ height: franja }}>
         <HeroSlides actual={actual} style={StyleSheet.absoluteFill} />
       </Animated.View>
-      <KeyboardAvoidingView style={{ flex: 1, marginTop: -44 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, marginTop: -44 }} behavior="padding">{/* CAMBIO (mig3): también en Android (la app va de borde a borde y la ventana no se encoge) */}
         <ScrollView
           contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 8 }]}
           keyboardShouldPersistTaps="handled"

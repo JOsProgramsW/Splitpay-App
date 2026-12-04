@@ -7,6 +7,7 @@ import { gastoService } from '../services/gastoService';
 import { grupoService } from '../services/grupoService';
 import { GastoResponse, GrupoResumen } from '../types/gastos';
 import { Section, Row, Pressy, FadeIn, IconTile, Progress, Button, Field, Esqueleto, vibrar } from '../components/IOS';
+import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { AnilloPresupuesto } from '../components/AnilloPresupuesto';
 import { colors, formatMoney, softShadow, type } from '../theme/ios';
 import { resumenDelMes, nombreMes, parsearMonto } from '../utils/resumenMes';
@@ -82,7 +83,7 @@ export default function ResumenScreen() {
   const montoValido = parsearMonto(texto);
 
   return (
-    <ScrollView
+    <FormScroll
       style={styles.container}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ paddingBottom: 40 }}
@@ -258,7 +259,7 @@ export default function ResumenScreen() {
           ) : null}
         </Section>
       ) : null}
-    </ScrollView>
+    </FormScroll>
   );
 }
 
