@@ -1,6 +1,6 @@
 import { useRefresco } from '../utils/refresco';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, useWindowDimensions, Animated, LayoutAnimation } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, useWindowDimensions, Animated } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,7 +62,8 @@ export default function HomeScreen() {
   const grupoRef = useRef<React.ComponentRef<typeof View>>(null);
   const modoRef = useRef<React.ComponentRef<typeof View>>(null); // NUEVO (mig3): selector de modo
 
-  // NUEVO (mig3): al cambiar a Mis gastos o a otro grupo, un aviso del color del modo dice dónde quedaste
+  // NUEVO (mig3): al cambiar a Mis gastos o a otro grupo, un aviso flotante del color del modo dice dónde quedaste.
+  // Va encima de la pantalla (no dentro de la lista), así no empuja el contenido.
   const [cambio, setCambio] = useState<{ texto: string; personal: boolean } | null>(null);
   const verCambio = useRef(new Animated.Value(0)).current;
   const grupoAnterior = useRef(grupoActivo?.grupoId);
@@ -70,18 +71,13 @@ export default function HomeScreen() {
     const id = grupoActivo?.grupoId;
     if (grupoAnterior.current && id && id !== grupoAnterior.current) {
       const personal = !!grupoActivo?.esPersonal;
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); // lo de abajo se recorre suave
       setCambio({ personal, texto: personal ? 'Estás en Mis gastos · solo tú' : `Estás en ${grupoActivo?.nombreGrupo} · gastos compartidos` });
       verCambio.setValue(0);
       Animated.sequence([
-        Animated.timing(verCambio, { toValue: 1, duration: 200, useNativeDriver: true }),
+        Animated.spring(verCambio, { toValue: 1, friction: 8, tension: 90, useNativeDriver: true }),
         Animated.delay(2200),
-        Animated.timing(verCambio, { toValue: 0, duration: 300, useNativeDriver: true }),
-      ]).start(({ finished }) => {
-        if (!finished) return;
-        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-        setCambio(null);
-      });
+        Animated.timing(verCambio, { toValue: 0, duration: 250, useNativeDriver: true }),
+      ]).start(({ finished }) => finished && setCambio(null));
     }
     grupoAnterior.current = id;
   }, [grupoActivo?.grupoId]);
@@ -266,6 +262,7 @@ export default function HomeScreen() {
   }
 
   return (
+    <View style={styles.container}>
     <ScrollView
       ref={scrollRef}
       style={styles.container}
@@ -273,24 +270,15 @@ export default function HomeScreen() {
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
       {/* Encabezado */}
-      <FadeIn style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
-          <Text style={styles.saludo}>{saludo}, {user?.nombreCompleto?.split(' ')[0]}</Text>
+      <FadeIn style={styles.encabezado}>
+        {/* CAMBIO (mig3): en lugar de la foto (Mi perfil ya está en la barra) va el selector, junto a la fecha:
+            dónde estás (Mis gastos o un grupo) y cambiar en un toque. El saludo queda con todo el ancho. */}
+        <View style={styles.lineaFecha}>
+          <Text style={[styles.fecha, { flex: 1 }]} numberOfLines={1}>{hoy.toUpperCase()}</Text>
+          <SelectorModo ref={modoRef} onAgregarGrupo={() => navigation.navigate('Groups')} />
         </View>
-        {/* CAMBIO (mig3): Mi perfil está en la barra; la foto solo acompaña el saludo */}
-        <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+        <Text style={styles.saludo}>{saludo}, {user?.nombreCompleto?.split(' ')[0]}</Text>
       </FadeIn>
-      {/* NUEVO (mig3): dónde estás (Mis gastos o un grupo) y cambiar en un toque */}
-      <FadeIn style={styles.modo}>
-        <SelectorModo ref={modoRef} onAgregarGrupo={() => navigation.navigate('Groups')} />
-      </FadeIn>
-      {cambio ? (
-        <Animated.View style={[styles.cambio, { backgroundColor: colorDeModo(cambio.personal), opacity: verCambio }]}>
-          <Ionicons name={cambio.personal ? 'person' : 'people'} size={18} color="#FFFFFF" />
-          <Text style={styles.cambioTexto}>{cambio.texto}</Text>
-        </Animated.View>
-      ) : null}
 
       {/* Tarjeta principal */}
       <FadeIn index={1} style={[styles.heroWrap, raisedShadow]}>
@@ -425,16 +413,37 @@ export default function HomeScreen() {
 
       <Tutorial visible={verTutorial} pasos={pasosTutorial} scrollRef={scrollRef} onTerminar={terminarTutorial} />
     </ScrollView>
+
+    {cambio ? (
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.cambio,
+          raisedShadow,
+          {
+            top: insets.top + 8,
+            backgroundColor: colorDeModo(cambio.personal),
+            opacity: verCambio,
+            transform: [{ translateY: verCambio.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }],
+          },
+        ]}
+      >
+        <Ionicons name={cambio.personal ? 'person' : 'people'} size={18} color="#FFFFFF" />
+        <Text style={styles.cambioTexto} numberOfLines={1}>{cambio.texto}</Text>
+      </Animated.View>
+    ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 16 },
+  encabezado: { paddingHorizontal: 20, marginBottom: 16 },
+  lineaFecha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   fecha: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, letterSpacing: 0.3 },
   saludo: { ...type.largeTitle, color: colors.label, marginTop: 2 },
-  modo: { paddingHorizontal: 20, marginTop: -6, marginBottom: 16 },
-  cambio: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 14, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14 },
+  cambio: { position: 'absolute', alignSelf: 'center', maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 999 },
   cambioTexto: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', flexShrink: 1 },
 
   heroWrap: { marginHorizontal: 16, marginBottom: 18, borderRadius: 24 },

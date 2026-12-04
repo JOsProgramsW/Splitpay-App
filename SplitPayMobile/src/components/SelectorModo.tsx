@@ -130,7 +130,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
 SelectorModo.displayName = 'SelectorModo';
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, maxWidth: 260 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, maxWidth: 170 },
   chipTexto: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
   fondo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
   hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, maxWidth: 560, alignSelf: 'center', width: '100%' },
