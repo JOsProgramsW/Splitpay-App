@@ -102,14 +102,24 @@ public class RecurrenteService : IRecurrenteService
             int vueltas = 0;
             while (r.ProximaFecha <= hoy && vueltas < MaxGeneracionesPorPlantilla)
             {
+                // CAMBIO (mig3): Inicio pide varias cosas a la vez y cada consulta generaba el mismo cobro
+                // (salía repetido). Ahora cada fecha se "aparta" en la base de datos antes de crear el gasto:
+                // solo la consulta que logra mover la fecha crea el gasto; las demás ven que ya no está y se detienen.
+                var fecha = r.ProximaFecha;
+                var siguiente = CalcularSiguienteFecha(fecha, r.Frecuencia);
+                var apartado = await _context.GastosRecurrentes
+                    .Where(x => x.RecurrenteId == r.RecurrenteId && x.ProximaFecha == fecha)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.ProximaFecha, siguiente));
+                if (apartado == 0) break; // otra consulta ya generó este cobro
+
                 await _gastoService.CrearGastoConProrrateoAsync(grupoId, r.CreadoPorId, new CreateGastoDto
                 {
                     Concepto = r.Concepto,
                     Descripcion = $"Pago periódico ({r.Frecuencia}). {r.Descripcion}".Trim(),
                     MontoTotal = r.MontoTotal
-                }, r.ProximaFecha);
+                }, fecha);
 
-                r.ProximaFecha = CalcularSiguienteFecha(r.ProximaFecha, r.Frecuencia);
+                r.ProximaFecha = siguiente;
                 vueltas++;
                 generados++;
             }
