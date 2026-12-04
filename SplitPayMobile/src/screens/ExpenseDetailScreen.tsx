@@ -67,13 +67,13 @@ export default function ExpenseDetailScreen() {
       setOcupado(cuotaId);
       const r = await accion();
       vibrar(cuotaId === rechazando.current ? 'aviso' : 'exito'); // NUEVO (mig3)
-      rechazando.current = null;
       await cargar();
       avisar('Listo', r.mensaje);
     } catch (error) {
       avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
     } finally {
       setOcupado(null);
+      rechazando.current = null;
     }
   };
 
