@@ -154,3 +154,19 @@ Una tarjeta en Inicio con 4 pasos. Cada paso se marca solo al detectar que ya se
 - Los textos exactos de cada línea, respetando el tono que ya tiene la app.
 - El tamaño del anillo, el grosor de las barras y la duración exacta de las animaciones, dentro de lo dicho arriba.
 - A qué categoría va cada regla de íconos. Si alguna regla no encaja, va a "Otros".
+
+## 10. Monto por persona en gastos de grupo (agregado)
+
+**Por qué:** no todos consumen lo mismo; en una cena alguien pide menos y no es justo partir en partes iguales.
+
+**Cómo se ve (sección "Cuenta" → "Entre"):**
+
+- Cada miembro tiene una casilla (cuadro) en lugar de la palomita, para que se entienda que es una lista de selección.
+- Cada fila, marcada o no, tiene un botón "…" con: *Poner un monto*, *Volver a parte igual* (solo si tiene monto) y *Quitar de la cuenta* / *Agregar a la cuenta*. Poner un monto a alguien sin marcar lo marca.
+- Lo que no está fijado se reparte en partes iguales entre los demás marcados (ej. cena de $750, Leo fijo en $150 → los $600 restantes entre los demás).
+- Si lo fijado pasa del total, o si todos tienen monto y no suman el total, se avisa en rojo y no deja guardar.
+- "Prorrateo automático" dice "Partes iguales" o "Varía por persona" con la lista.
+
+**API:** `CreateGastoDto.Montos` (opcional): lista de `{ usuarioId, monto }` solo para los montos fijados. `ReglasPago.Repartir` valida (participante, mayor a 0, suma exacta) y reparte el resto con `Prorratear`. Sin `Montos`, todo queda igual que antes. Sin cambios en la base de datos: `CuotaIndividual.MontoAsignado` ya guarda el monto de cada quien.
+
+**Fuera de esto:** los pagos periódicos siguen en partes iguales; editar un gasto no cambia montos (solo concepto y notas).

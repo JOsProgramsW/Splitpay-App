@@ -76,7 +76,13 @@ public class GastoService : IGastoService
 
         // Cálculo equitativo con precisión de 2 decimales y ajuste de redondeo en el primer integrante
         // Prorrateo en ReglasPago para poder probarlo con pruebas unitarias
-        var montos = ReglasPago.Prorratear(dto.MontoTotal, participantes.Count);
+        // CAMBIO (mig3): si se fijó cuánto paga alguien, eso se respeta y el resto se reparte igual
+        if (dto.Montos != null && dto.Montos.Select(m => m.UsuarioId).Distinct().Count() != dto.Montos.Count)
+            throw new ArgumentException("Hay una persona con dos montos.");
+        var (montos, errorMontos) = ReglasPago.Repartir(
+            dto.MontoTotal, participantes, dto.Montos?.ToDictionary(m => m.UsuarioId, m => m.Monto));
+        if (montos == null)
+            throw new ArgumentException(errorMontos);
 
         // NUEVO (mig2, sin grupo): en "Mis gastos" no hay a quién cobrarle; el gasto queda pagado.
         var esPersonal = (await _repo.ObtenerGrupoConMiembrosAsync(grupoId))?.EsPersonal ?? false;

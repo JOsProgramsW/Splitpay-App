@@ -77,4 +77,37 @@ public static class ReglasPago
         decimal residuo = montoTotal - cuotaBase * miembros;
         return Enumerable.Range(0, miembros).Select(i => i == 0 ? cuotaBase + residuo : cuotaBase).ToList();
     }
+
+    /// <summary>
+    /// NUEVO (mig3): reparto con montos fijados por persona. Quien tiene monto paga eso; el resto del total
+    /// se prorratea en partes iguales entre los demás participantes. Sin montos, es el prorrateo de siempre.
+    /// Regresa los montos en el mismo orden que <paramref name="participantes"/>.
+    /// </summary>
+    public static (List<decimal>? Montos, string? Error) Repartir(decimal montoTotal, List<int> participantes, Dictionary<int, decimal>? fijos)
+    {
+        if (fijos == null || fijos.Count == 0)
+            return (Prorratear(montoTotal, participantes.Count), null);
+
+        if (fijos.Keys.Any(id => !participantes.Contains(id)))
+            return (null, "Solo se puede poner monto a quien está en la cuenta.");
+        if (fijos.Values.Any(m => m <= 0 || decimal.Round(m, 2) != m))
+            return (null, "Cada monto debe ser mayor a $0.00 y con máximo dos decimales.");
+
+        var sumaFijos = fijos.Values.Sum();
+        var libres = participantes.Where(id => !fijos.ContainsKey(id)).ToList();
+
+        if (libres.Count == 0)
+        {
+            if (sumaFijos != montoTotal)
+                return (null, $"Los montos suman {sumaFijos:0.00} y el gasto es de {montoTotal:0.00}.");
+            return (participantes.Select(id => fijos[id]).ToList(), null);
+        }
+
+        var resto = montoTotal - sumaFijos;
+        if (resto < 0.01m * libres.Count)
+            return (null, "Los montos puestos no dejan nada para repartir entre los demás.");
+
+        var partes = Prorratear(resto, libres.Count);
+        return (participantes.Select(id => fijos.TryGetValue(id, out var m) ? m : partes[libres.IndexOf(id)]).ToList(), null);
+    }
 }

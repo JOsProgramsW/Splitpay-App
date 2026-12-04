@@ -21,6 +21,16 @@ public class CreateGastoDto
 
     // Entre quiénes se divide. Vacío = entre todos los miembros.
     public List<int>? ParticipantesIds { get; set; }
+
+    // NUEVO (mig3): cuánto paga alguien en particular. Solo los montos fijados;
+    // lo que sobra se reparte en partes iguales entre los demás. Vacío = partes iguales.
+    public List<MontoPersonaDto>? Montos { get; set; }
+}
+
+public class MontoPersonaDto
+{
+    public int UsuarioId { get; set; }
+    public decimal Monto { get; set; }
 }
 
 public class UpdateGastoDto
