@@ -166,15 +166,7 @@ export default function HomeScreen() {
   const hoy = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const acciones: { icon: IconName; tint: TintName; titulo: string; sub: string; ir: () => void; soloAdmin?: boolean }[] = [
-    { icon: 'list', tint: 'blue', titulo: 'Gastos', sub: plural(totalGastos, 'registrado'), ir: () => navigation.navigate('ExpensesList') },
-    {
-      icon: 'add',
-      tint: 'blue',
-      titulo: 'Nuevo gasto',
-      sub: esPersonal ? 'Anotar lo que gastaste' : 'Registrar una cuenta',
-      ir: () => navigation.navigate('CreateExpense', { totalMiembros: resumen?.totalMiembros ?? 1 }),
-      soloAdmin: true,
-    },
+    // CAMBIO (mig3): Gastos y Nuevo gasto ya están en la barra de pestañas (no se repiten aquí)
     { icon: 'repeat', tint: 'blue', titulo: 'Periódicos', sub: 'Renta, luz, internet', ir: () => navigation.navigate('Recurring') },
     { icon: 'document-text', tint: 'blue', titulo: 'Estado de cuenta', sub: 'En PDF o Excel', ir: () => navigation.navigate('Statement') },
   ];
@@ -190,9 +182,10 @@ export default function HomeScreen() {
             <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
             <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
           </View>
-          <Pressy onPress={() => navigation.navigate('Profile')} accessibilityLabel="Mi perfil">
-          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
-        </Pressy>
+          {/* Sin grupo no hay barra de pestañas: la foto abre Mi perfil (para cerrar sesión) */}
+          <Pressy onPress={() => navigation.navigate('PerfilSolo')} accessibilityLabel="Mi perfil">
+            <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+          </Pressy>
         </FadeIn>
 
         <FadeIn index={1} style={[styles.bienvenida, softShadow]}>
@@ -225,11 +218,10 @@ export default function HomeScreen() {
           <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
           <Text style={styles.saludo}>Hola, {user?.nombreCompleto?.split(' ')[0]}</Text>
         </View>
-        <Pressy onPress={() => navigation.navigate('Profile')} accessibilityLabel="Mi perfil">
-          <View ref={avatarRef} collapsable={false}>
-            <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
-          </View>
-        </Pressy>
+        {/* CAMBIO (mig3): Mi perfil está en la barra; la foto solo acompaña el saludo */}
+        <View ref={avatarRef} collapsable={false}>
+          <Avatar nombre={user?.nombreCompleto ?? '?'} size={42} tint="blue" />
+        </View>
       </FadeIn>
 
       {/* Tarjeta principal */}

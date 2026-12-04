@@ -1,6 +1,9 @@
 import React from 'react';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator, NativeStackNavigationOptions } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { View, StyleSheet, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '../theme/ios';
 import LoginScreen from '../screens/LoginScreen';
@@ -16,8 +19,12 @@ import AccountStatementScreen from '../screens/AccountStatementScreen';
 import ExpenseDetailScreen from '../screens/ExpenseDetailScreen';
 import ApprovalsScreen from '../screens/ApprovalsScreen';
 import NombreScreen from '../screens/NombreScreen';
+import ResumenScreen from '../screens/ResumenScreen'; // NUEVO (mig3)
+import { Pressy } from '../components/IOS';
 
 const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator(); // NUEVO (mig3)
+const Pila = createNativeStackNavigator(); // NUEVO (mig3): una pila por pestaña para conservar el título grande de iOS
 
 // CAMBIO (iOS): tema de navegación con colores de sistema iOS
 const iosTheme = {
@@ -50,6 +57,74 @@ const modalSheet: NativeStackNavigationOptions = {
   headerStyle: { backgroundColor: colors.groupedBackground },
 };
 
+// ===== NUEVO (mig3): barra de pestañas =====
+// Inicio · Gastos · (+) · Resumen · Perfil. El + abre "Nuevo gasto" sin cambiar de pestaña.
+// Sin grupo activo la barra se esconde: Inicio muestra la bienvenida "¿Cómo quieres empezar?".
+
+// Cada pestaña con título grande vive en su propia pila, así se ve igual que antes
+const conTitulo = (Pantalla: React.ComponentType<any>, titulo: string) =>
+  function PilaDePestana() {
+    return (
+      <Pila.Navigator screenOptions={{ headerTintColor: colors.blue }}>
+        <Pila.Screen name={`${titulo}Pila`} component={Pantalla} options={{ ...largeTitle, title: titulo }} />
+      </Pila.Navigator>
+    );
+  };
+const GastosPestana = conTitulo(ExpensesListScreen, 'Gastos');
+const ResumenPestana = conTitulo(ResumenScreen, 'Resumen');
+const PerfilPestana = conTitulo(ProfileScreen, 'Mi perfil');
+const Vacio = () => null;
+
+const iconos: Record<string, [React.ComponentProps<typeof Ionicons>['name'], React.ComponentProps<typeof Ionicons>['name']]> = {
+  Home: ['home', 'home-outline'],
+  ExpensesList: ['list', 'list-outline'],
+  Resumen: ['pie-chart', 'pie-chart-outline'],
+  Profile: ['person-circle', 'person-circle-outline'],
+};
+
+// Botón azul del centro: abre "Nuevo gasto" como hoja
+function BotonMas({ onPress }: { onPress: () => void }) {
+  return (
+    <View style={styles.masLugar}>
+      <Pressy onPress={onPress} haptic accessibilityLabel="Anotar un gasto">
+        <View style={styles.mas}>
+          <Ionicons name="add" size={30} color="#FFFFFF" />
+        </View>
+      </Pressy>
+    </View>
+  );
+}
+
+function Pestanas({ navigation }: { navigation: any }) {
+  const { grupoActivo, esAdmin } = useAuth();
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.blue,
+        tabBarInactiveTintColor: colors.secondaryLabel,
+        tabBarLabelStyle: { fontSize: 10.5, fontWeight: '600' },
+        tabBarStyle: grupoActivo ? styles.barra : { display: 'none' },
+        tabBarIcon: ({ focused, color, size }) =>
+          iconos[route.name] ? <Ionicons name={iconos[route.name][focused ? 0 : 1]} size={size - 1} color={color} /> : null,
+      })}
+    >
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Inicio' }} />
+      <Tab.Screen name="ExpensesList" component={GastosPestana} options={{ title: 'Gastos' }} />
+      {/* Solo quien puede anotar gastos ve el + (en un grupo, el admin) */}
+      {esAdmin && (
+        <Tab.Screen
+          name="NuevoGasto"
+          component={Vacio}
+          options={{ title: '', tabBarButton: () => <BotonMas onPress={() => navigation.navigate('CreateExpense', {})} /> }}
+        />
+      )}
+      <Tab.Screen name="Resumen" component={ResumenPestana} />
+      <Tab.Screen name="Profile" component={PerfilPestana} options={{ title: 'Perfil' }} />
+    </Tab.Navigator>
+  );
+}
+
 export default function AppNavigator() {
   const { user, listo } = useAuth();
 
@@ -64,9 +139,8 @@ export default function AppNavigator() {
           <Stack.Screen name="Nombre" component={NombreScreen} options={{ headerShown: false }} />
         ) : user ? (
           <>
-            {/* Inicio dibuja su propio encabezado (avatar, fecha y saludo) */}
-            <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false, title: 'Inicio' }} />
-            <Stack.Screen name="ExpensesList" component={ExpensesListScreen} options={{ ...largeTitle, title: 'Gastos' }} />
+            {/* CAMBIO (mig3): Inicio, Gastos, Resumen y Perfil ahora son pestañas */}
+            <Stack.Screen name="Tabs" component={Pestanas} options={{ headerShown: false, title: 'Inicio' }} />
             <Stack.Screen name="CreateExpense" component={CreateExpenseScreen} options={{ ...modalSheet, title: 'Nuevo gasto' }} />
             <Stack.Screen name="Groups" component={GroupsScreen} options={{ ...largeTitle, title: 'Mis grupos' }} />
             <Stack.Screen name="Recurring" component={RecurringPaymentsScreen} options={{ ...largeTitle, title: 'Pagos periódicos' }} />
@@ -79,8 +153,8 @@ export default function AppNavigator() {
               options={{ title: 'Detalle del gasto', headerShadowVisible: false, headerStyle: { backgroundColor: colors.groupedBackground } }}
             />
             <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ ...largeTitle, title: 'Por aprobar' }} />
-            {/* NUEVO (mig2): se abre al tocar tu foto en Inicio */}
-            <Stack.Screen name="Profile" component={ProfileScreen} options={{ ...largeTitle, title: 'Mi perfil' }} />
+            {/* NUEVO (mig3): Mi perfil cuando todavía no hay grupo (sin barra de pestañas) */}
+            <Stack.Screen name="PerfilSolo" component={ProfileScreen} options={{ ...largeTitle, title: 'Mi perfil' }} />
           </>
         ) : (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
@@ -89,3 +163,26 @@ export default function AppNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  barra: {
+    backgroundColor: 'rgba(249,249,251,0.97)',
+    borderTopColor: colors.separator,
+    ...(Platform.OS === 'web' ? { height: 62, paddingBottom: 8 } : null),
+  },
+  masLugar: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  mas: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    marginTop: -14,
+    backgroundColor: colors.blue,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.blue,
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+});
