@@ -19,6 +19,11 @@ export const grupoService = {
     return response.data;
   },
 
+  // NUEVO (mig3): define o quita (null) el presupuesto mensual del grupo. Solo el admin.
+  definirPresupuesto: async (grupoId: number, monto: number | null): Promise<void> => {
+    await apiClient.put(`/Grupos/${grupoId}/presupuesto`, { monto });
+  },
+
   unirse: async (codigoInvitacion: string): Promise<MiGrupo> => {
     const response = await apiClient.post<MiGrupo>('/Grupos/unirse', { codigoInvitacion });
     return response.data;

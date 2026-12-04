@@ -68,4 +68,5 @@ export interface GrupoResumen {
   miembros: MiembroGrupo[];
   esPersonal?: boolean; // NUEVO (mig2): "Mis gastos" (sin grupo)
   gastadoEsteMes?: number; // NUEVO (mig2)
+  presupuestoMensual?: number | null; // NUEVO (mig3): lo define el admin; null = sin presupuesto
 }
