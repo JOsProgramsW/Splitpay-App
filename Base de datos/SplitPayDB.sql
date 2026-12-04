@@ -8,7 +8,8 @@ CREATE TABLE Grupos (
     NombreGrupo VARCHAR(100) NOT NULL,
     CodigoInvitacion VARCHAR(10) NOT NULL UNIQUE,
     FechaCreacion DATETIME NOT NULL DEFAULT GETDATE(),
-    EsPersonal BIT NOT NULL DEFAULT 0 -- NUEVO v6: "Mis gastos" de una sola persona
+    EsPersonal BIT NOT NULL DEFAULT 0, -- NUEVO v6: "Mis gastos" de una sola persona
+    PresupuestoMensual DECIMAL(12,2) NULL -- NUEVO v7: presupuesto del mes (lo define el admin)
 );
 
 CREATE TABLE Usuarios (

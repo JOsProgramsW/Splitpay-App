@@ -13,6 +13,7 @@ public interface IGrupoService
     Task<MiGrupoDto> CrearGrupoAsync(int usuarioId, CrearGrupoDto dto);
     Task<MiGrupoDto> UnirseGrupoAsync(int usuarioId, UnirseGrupoDto dto);
     Task<MiGrupoDto> ObtenerOCrearPersonalAsync(int usuarioId); // NUEVO (mig2, sin grupo)
+    Task DefinirPresupuestoAsync(int usuarioId, int grupoId, decimal? monto); // NUEVO (mig3)
 }
 
 public class GrupoService : IGrupoService
@@ -111,6 +112,22 @@ public class GrupoService : IGrupoService
         await _context.SaveChangesAsync();
 
         return await ArmarDtoAsync(grupo.GrupoId, usuarioId, "Admin");
+    }
+
+    // NUEVO (mig3): define o quita (null) el presupuesto mensual del grupo
+    public async Task DefinirPresupuestoAsync(int usuarioId, int grupoId, decimal? monto)
+    {
+        var membresia = await ObtenerMembresiaAsync(usuarioId, grupoId)
+            ?? throw new UnauthorizedAccessException("No perteneces a este grupo.");
+        var error = ReglasPresupuesto.Validar(membresia.Rol == "Admin", monto);
+        if (error != null)
+        {
+            if (membresia.Rol != "Admin") throw new UnauthorizedAccessException(error);
+            throw new ArgumentException(error);
+        }
+        var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == grupoId);
+        grupo.PresupuestoMensual = monto;
+        await _context.SaveChangesAsync();
     }
 
     private async Task<MiGrupoDto> ArmarDtoAsync(int grupoId, int usuarioId, string rol)

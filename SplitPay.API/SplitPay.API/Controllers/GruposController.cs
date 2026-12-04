@@ -59,6 +59,25 @@ public class GruposController : GrupoControllerBase
         return Ok(await _grupoService.ObtenerOCrearPersonalAsync(ObtenerUsuarioIdDesdeToken()));
     }
 
+    /// <summary>NUEVO (mig3): define o quita el presupuesto mensual del grupo (solo el admin).</summary>
+    [HttpPut("{id:int}/presupuesto")]
+    public async Task<IActionResult> Presupuesto(int id, [FromBody] PresupuestoDto dto)
+    {
+        try
+        {
+            await _grupoService.DefinirPresupuestoAsync(ObtenerUsuarioIdDesdeToken(), id, dto.Monto);
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(403, new { exito = false, mensaje = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+    }
+
     /// <summary>Se une a un grupo existente con su código de invitación.</summary>
     [HttpPost("unirse")]
     public async Task<IActionResult> Unirse([FromBody] UnirseGrupoDto dto)

@@ -27,3 +27,9 @@ public class UnirseGrupoDto
     [MaxLength(10)]
     public string CodigoInvitacion { get; set; } = string.Empty;
 }
+
+// NUEVO (mig3): cuerpo de PUT /api/Grupos/{id}/presupuesto. null quita el presupuesto.
+public class PresupuestoDto
+{
+    public decimal? Monto { get; set; }
+}

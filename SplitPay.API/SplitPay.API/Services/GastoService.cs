@@ -51,6 +51,7 @@ public class GastoService : IGastoService
             TotalMiembros = miembros.Count,
             EsPersonal = grupo.EsPersonal,
             GastadoEsteMes = gastadoEsteMes,
+            PresupuestoMensual = grupo.PresupuestoMensual, // NUEVO (mig3)
             Miembros = miembros.Select(m => new MiembroGrupoDto
             {
                 UsuarioId = m.UsuarioId,

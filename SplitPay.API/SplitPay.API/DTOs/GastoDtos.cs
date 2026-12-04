@@ -80,4 +80,5 @@ public class GrupoResumenDto
     public List<MiembroGrupoDto> Miembros { get; set; } = new();
     public bool EsPersonal { get; set; }        // NUEVO (mig2, sin grupo)
     public decimal GastadoEsteMes { get; set; } // NUEVO (mig2): suma de los gastos de este mes
+    public decimal? PresupuestoMensual { get; set; } // NUEVO (mig3)
 }

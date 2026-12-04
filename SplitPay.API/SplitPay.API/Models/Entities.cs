@@ -11,6 +11,8 @@ public class Grupo
     public DateTime FechaCreacion { get; set; } = DateTime.Now;
     // NUEVO (mig2, sin grupo): "Mis gastos" de una sola persona. No se puede invitar a nadie.
     public bool EsPersonal { get; set; }
+    // NUEVO (mig3): presupuesto del mes. Lo define el admin; null = sin presupuesto.
+    [Column(TypeName = "decimal(12,2)")] public decimal? PresupuestoMensual { get; set; }
     public ICollection<Usuario> Usuarios { get; set; } = new List<Usuario>();
 }
 
