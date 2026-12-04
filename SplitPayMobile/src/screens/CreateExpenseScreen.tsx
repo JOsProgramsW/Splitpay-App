@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { MiembroGrupo } from '../types/gastos';
 import { Section, Field, Button, IconTile, Row, Avatar } from '../components/IOS';
 import { iconoDeGasto } from '../utils/iconos';
+import { gastadoEnMes, nombreMes, umbralCruzado } from '../utils/resumenMes';
 import { colors, type, formatMoney } from '../theme/ios';
 import { avisar, mensajeDeError } from '../utils/alerta';
 
@@ -69,6 +70,27 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
     }
   };
 
+  // NUEVO (mig3): ¿con este gasto se llegó al 80 % o se pasó del presupuesto del mes? Regresa el aviso o null.
+  const avisoPresupuesto = async (monto: number): Promise<string | null> => {
+    try {
+      const [lista, resumen] = await Promise.all([gastoService.listarGastos(), gastoService.obtenerResumenGrupo()]);
+      const hoy = new Date();
+      const despues = gastadoEnMes(lista, hoy.getFullYear(), hoy.getMonth());
+      const presupuesto = resumen.presupuestoMensual ?? null;
+      const umbral = umbralCruzado(despues - monto, despues, presupuesto);
+      if (!umbral || !presupuesto) return null;
+      const porcentaje = Math.round((despues / presupuesto) * 100);
+      const quien = esPersonal ? 'Llevas' : 'El grupo lleva';
+      const mes = nombreMes(hoy.getMonth());
+      if (umbral === 80) return `${quien} ${porcentaje} % del presupuesto de ${mes}.`;
+      return despues > presupuesto
+        ? `Con este gasto se pasó el presupuesto de ${mes} por ${formatMoney(despues - presupuesto)}.`
+        : `Con este gasto se llegó justo al presupuesto de ${mes}.`;
+    } catch {
+      return null; // si no se puede revisar, no se interrumpe al usuario
+    }
+  };
+
   const handleGuardar = async () => {
     if (!concepto.trim()) {
       avisar('Validación', 'Ingresa el concepto del gasto.');
@@ -88,7 +110,10 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         pagadoPorId: pagadoPorId ?? undefined,
         participantesIds: entreTodos ? undefined : participantes,
       });
-      avisar(
+      // NUEVO (mig3): si se cruzó el 80 % o el 100 % del presupuesto, eso es lo que se avisa
+      const aviso = await avisoPresupuesto(montoNumerico);
+      if (aviso) avisar('Presupuesto', aviso);
+      else avisar(
         'Listo',
         esPersonal
           ? 'Gasto guardado.'

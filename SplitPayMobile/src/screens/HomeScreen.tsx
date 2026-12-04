@@ -22,6 +22,7 @@ import { GastoRecurrente } from '../types/recurrentes';
 import { iconoDeGasto } from '../utils/iconos';
 import { proximosCobros, cuandoSeCobra, programarRecordatorios } from '../utils/recordatorios';
 import { avisar, mensajeDeError } from '../utils/alerta';
+import { PrimerosPasos, PasoId } from '../components/PrimerosPasos'; // NUEVO (mig3)
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
@@ -110,6 +111,18 @@ export default function HomeScreen() {
     } finally {
       setAbriendo(false);
     }
+  };
+
+  // NUEVO (mig3): a dónde lleva cada paso de "Primeros pasos"
+  const irAPaso = (paso: PasoId) => {
+    const destinos: Record<PasoId, () => void> = {
+      gasto: () => navigation.navigate('CreateExpense', {}),
+      presupuesto: () => navigation.navigate('Resumen'),
+      periodico: () => navigation.navigate('CreateRecurring'),
+      invitar: () => navigation.navigate('Groups'),
+      resumen: () => navigation.navigate('Resumen'),
+    };
+    destinos[paso]();
   };
 
   const terminarTutorial = () => {
@@ -271,6 +284,18 @@ export default function HomeScreen() {
             )}
           </View>
       </FadeIn>
+
+      {/* NUEVO (mig3): Primeros pasos (solo quien puede hacerlos: el admin, o tú en Mis gastos) */}
+      {esAdmin && user ? (
+        <PrimerosPasos
+          resumen={cargando ? null : resumen}
+          totalGastos={totalGastos}
+          totalRecurrentes={periodicos.length}
+          esPersonal={esPersonal}
+          usuarioId={user.usuarioId}
+          onIr={irAPaso}
+        />
+      ) : null}
 
       {/* Accesos rápidos */}
       <View ref={gridRef} collapsable={false} style={styles.grid} onLayout={(e) => (posY.current.grid = e.nativeEvent.layout.y)}>
