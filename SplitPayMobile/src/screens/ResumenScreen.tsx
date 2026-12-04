@@ -1,7 +1,294 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../context/AuthContext';
+import { gastoService } from '../services/gastoService';
+import { grupoService } from '../services/grupoService';
+import { GastoResponse, GrupoResumen } from '../types/gastos';
+import { Section, Row, Pressy, FadeIn, IconTile, Progress, Button, Field, Esqueleto } from '../components/IOS';
+import { AnilloPresupuesto } from '../components/AnilloPresupuesto';
+import { colors, formatMoney, softShadow, type } from '../theme/ios';
+import { resumenDelMes, nombreMes, parsearMonto } from '../utils/resumenMes';
+import { useRefresco } from '../utils/refresco';
+import { storage } from '../utils/storage';
+import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 
-// NUEVO (mig3): Resumen del mes (se completa en la siguiente tarea)
+// NUEVO (mig3): Resumen del mes.
+// En qué se fue el dinero (por categoría), cómo vas contra el presupuesto y contra el mes pasado.
+// Método simple: se usan los gastos que la app ya descarga y se agrupan aquí (utils/resumenMes.ts).
+
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 export default function ResumenScreen() {
-  return <View />;
+  const navigation = useNavigation<any>();
+  const { user, grupoActivo, esAdmin, esPersonal } = useAuth();
+  const hoy = new Date();
+  const [periodo, setPeriodo] = useState({ anio: hoy.getFullYear(), mes: hoy.getMonth() });
+  const [gastos, setGastos] = useState<GastoResponse[] | null>(null);
+  const [grupo, setGrupo] = useState<GrupoResumen | null>(null);
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [guardando, setGuardando] = useState(false);
+
+  const cargar = useCallback(async () => {
+    if (!grupoActivo) return;
+    try {
+      const [lista, resumen] = await Promise.all([gastoService.listarGastos(), gastoService.obtenerResumenGrupo()]);
+      setGastos(lista);
+      setGrupo(resumen);
+    } catch (error) {
+      avisar('No se pudo cargar', mensajeDeError(error, 'Revisa tu conexión e intenta de nuevo.'));
+    }
+  }, [grupoActivo?.grupoId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      cargar();
+      if (user) storage.set(`resumen_visto_${user.usuarioId}`, '1'); // para "Primeros pasos"
+    }, [cargar, user?.usuarioId])
+  );
+  const refresco = useRefresco(cargar);
+
+  const r = useMemo(
+    () => (gastos && user ? resumenDelMes(gastos, periodo.anio, periodo.mes, user.usuarioId) : null),
+    [gastos, periodo, user?.usuarioId]
+  );
+
+  const esMesActual = periodo.anio === hoy.getFullYear() && periodo.mes === hoy.getMonth();
+  const mesAnterior = nombreMes(periodo.mes === 0 ? 11 : periodo.mes - 1);
+  const presupuesto = grupo?.presupuestoMensual ?? null;
+
+  const moverMes = (delta: number) => {
+    const d = new Date(periodo.anio, periodo.mes + delta, 1);
+    setPeriodo({ anio: d.getFullYear(), mes: d.getMonth() });
+  };
+
+  const guardarPresupuesto = async (monto: number | null) => {
+    if (!grupoActivo) return;
+    try {
+      setGuardando(true);
+      await grupoService.definirPresupuesto(grupoActivo.grupoId, monto);
+      setGrupo((g) => (g ? { ...g, presupuestoMensual: monto } : g));
+      setEditando(false);
+    } catch (error) {
+      avisar('No se pudo guardar', mensajeDeError(error, 'Intenta de nuevo.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const montoValido = parsearMonto(texto);
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
+    >
+      {/* Selector de mes */}
+      <View style={styles.selector}>
+        <Pressy onPress={() => moverMes(-1)} accessibilityLabel="Mes anterior">
+          <Ionicons name="chevron-back" size={24} color={colors.blue} style={styles.flecha} />
+        </Pressy>
+        <Text style={styles.mes}>
+          {mayuscula(nombreMes(periodo.mes))} {periodo.anio}
+        </Text>
+        <Pressy onPress={() => moverMes(1)} disabled={esMesActual} accessibilityLabel="Mes siguiente">
+          <Ionicons name="chevron-forward" size={24} color={esMesActual ? colors.tertiaryLabel : colors.blue} style={styles.flecha} />
+        </Pressy>
+      </View>
+
+      {!r ? (
+        <View style={[styles.tarjeta, softShadow, { gap: 12 }]}>
+          <Esqueleto ancho="50%" alto={18} />
+          <Esqueleto ancho="70%" alto={34} />
+          <Esqueleto ancho="40%" alto={14} />
+        </View>
+      ) : r.cantidad === 0 ? (
+        // Mes sin gastos: se dice qué hacer, sin barras ni comparaciones vacías
+        <FadeIn style={[styles.tarjeta, styles.vacio, softShadow]}>
+          <IconTile icon="pie-chart" tint="blue" size={52} />
+          <Text style={styles.vacioTitulo}>Aún no hay gastos en {nombreMes(periodo.mes)}</Text>
+          <Text style={styles.vacioTexto}>
+            {esMesActual
+              ? 'Cuando anotes tus gastos, aquí verás en qué se va tu dinero y cómo vas con tu presupuesto.'
+              : 'Ese mes no se anotó ningún gasto.'}
+          </Text>
+          {esMesActual && esAdmin ? (
+            <Button title="Anotar un gasto" icon="add" onPress={() => navigation.navigate('CreateExpense', {})} />
+          ) : null}
+        </FadeIn>
+      ) : (
+        <>
+          {/* Total del mes y, si hay presupuesto, el anillo */}
+          <FadeIn style={[styles.tarjeta, softShadow]}>
+            <Text style={styles.etiqueta}>{esPersonal ? 'Gastaste' : 'El grupo gastó'} en {nombreMes(periodo.mes)}</Text>
+            <Text style={styles.total}>{formatMoney(r.total)}</Text>
+            <Text style={styles.detalle}>
+              {r.cantidad === 1 ? '1 gasto' : `${r.cantidad} gastos`}
+              {!esPersonal ? ` · Tu parte: ${formatMoney(r.miParte)}` : ''}
+            </Text>
+
+            {r.totalMesAnterior > 0 ? (
+              <View style={styles.comparacion}>
+                <Ionicons
+                  name={r.total <= r.totalMesAnterior ? 'trending-down' : 'trending-up'}
+                  size={16}
+                  color={r.total <= r.totalMesAnterior ? colors.green : colors.orange}
+                />
+                <Text style={[styles.comparacionTexto, { color: r.total <= r.totalMesAnterior ? colors.green : colors.orange }]}>
+                  {r.total <= r.totalMesAnterior
+                    ? `${formatMoney(r.totalMesAnterior - r.total)} menos que en ${mesAnterior}`
+                    : `${formatMoney(r.total - r.totalMesAnterior)} más que en ${mesAnterior}`}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* El presupuesto es del mes en curso: en meses pasados no se compara */}
+            {esMesActual && presupuesto ? (
+              <View style={styles.anillo}>
+                <AnilloPresupuesto gastado={r.total} presupuesto={presupuesto} />
+                <Text style={styles.restante}>
+                  {r.total <= presupuesto
+                    ? `Te quedan ${formatMoney(presupuesto - r.total)} este mes`
+                    : `Te pasaste por ${formatMoney(r.total - presupuesto)}`}
+                </Text>
+              </View>
+            ) : null}
+          </FadeIn>
+
+          {/* En qué se fue el dinero */}
+          <Section title="Por categoría" index={1}>
+            {r.categorias.map((c) => (
+              <View key={c.nombre} style={styles.categoria}>
+                <IconTile icon={c.icon} tint={c.tint} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <View style={styles.categoriaFila}>
+                    <Text style={styles.categoriaNombre} numberOfLines={1}>
+                      {c.nombre}
+                    </Text>
+                    <Text style={styles.categoriaMonto}>{formatMoney(c.monto)}</Text>
+                  </View>
+                  <View style={styles.categoriaFila}>
+                    <View style={{ flex: 1 }}>
+                      <Progress value={c.porcentaje / 100} />
+                    </View>
+                    <Text style={styles.categoriaPorcentaje}>{c.porcentaje} %</Text>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </Section>
+
+          {r.mayor ? (
+            <Section title="Tu gasto más grande" index={2}>
+              <Row
+                title={r.mayor.concepto}
+                subtitle={new Date(r.mayor.fechaGasto).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}
+                value={formatMoney(r.mayor.montoTotal)}
+                onPress={() => navigation.navigate('ExpenseDetail', { gastoId: r.mayor!.gastoId })}
+              />
+            </Section>
+          ) : null}
+        </>
+      )}
+
+      {/* Presupuesto: solo el admin lo define (en "Mis gastos" siempre eres admin) */}
+      {esAdmin && r ? (
+        <Section
+          title="Presupuesto mensual"
+          index={3}
+          footer={
+            editando
+              ? undefined
+              : esPersonal
+              ? 'Te avisamos cuando llegues al 80 % y si te pasas.'
+              : 'Es el mismo para todo el grupo. Se avisa al llegar al 80 % y si se pasan.'
+          }
+        >
+          {editando ? (
+            <View>
+              <Field
+                label="Monto"
+                placeholder="$0.00"
+                value={texto}
+                onChangeText={setTexto}
+                keyboardType="decimal-pad"
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={() => montoValido && guardarPresupuesto(montoValido)}
+              />
+              <View style={styles.botones}>
+                <Button title="Cancelar" variant="gray" size="medium" onPress={() => setEditando(false)} />
+                <Button
+                  title="Guardar"
+                  size="medium"
+                  disabled={!montoValido}
+                  loading={guardando}
+                  onPress={() => montoValido && guardarPresupuesto(montoValido)}
+                />
+              </View>
+            </View>
+          ) : (
+            <Row
+              icon="flag"
+              tint="blue"
+              title={presupuesto ? 'Presupuesto del mes' : 'Define un presupuesto'}
+              value={presupuesto ? formatMoney(presupuesto) : undefined}
+              onPress={() => {
+                setTexto(presupuesto ? String(presupuesto) : '');
+                setEditando(true);
+              }}
+            />
+          )}
+          {presupuesto && !editando ? (
+            <Row
+              title="Quitar presupuesto"
+              destructive
+              chevron={false}
+              onPress={async () => {
+                if (await confirmar('¿Quitar el presupuesto?', 'Ya no se mostrará el anillo ni los avisos del 80 %.', 'Quitar', true))
+                  guardarPresupuesto(null);
+              }}
+            />
+          ) : null}
+        </Section>
+      ) : null}
+    </ScrollView>
+  );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.groupedBackground },
+  selector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, marginTop: 4, marginBottom: 12 },
+  flecha: { padding: 8 },
+  mes: { ...type.headline, color: colors.label },
+  tarjeta: {
+    marginHorizontal: 16,
+    marginBottom: 22,
+    padding: 18,
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  etiqueta: { ...type.subhead, color: colors.secondaryLabel, fontWeight: '600' },
+  total: { fontSize: 38, fontWeight: '800', letterSpacing: -1, color: colors.label, marginTop: 4, fontVariant: ['tabular-nums'] },
+  detalle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
+  comparacion: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
+  comparacionTexto: { ...type.footnote, fontWeight: '600' },
+  anillo: { alignItems: 'center', marginTop: 22, gap: 12 },
+  restante: { ...type.subhead, color: colors.secondaryLabel },
+  vacio: { alignItems: 'center', gap: 10, paddingVertical: 28 },
+  vacioTitulo: { ...type.headline, color: colors.label, textAlign: 'center', marginTop: 4 },
+  vacioTexto: { ...type.subhead, color: colors.secondaryLabel, textAlign: 'center', marginBottom: 6 },
+  categoria: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  categoriaFila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  categoriaNombre: { ...type.body, color: colors.label, flex: 1 },
+  categoriaMonto: { ...type.body, color: colors.label, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  categoriaPorcentaje: { ...type.footnote, color: colors.secondaryLabel, width: 40, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  botones: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
+});
