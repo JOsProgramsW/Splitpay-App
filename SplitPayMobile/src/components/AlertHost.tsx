@@ -67,7 +67,7 @@ export default function AlertHost() {
             {alerta.botones.map((boton, index) => (
               <Pressable
                 key={`${boton.text}-${index}`}
-                onPress={() => cerrarAviso(index === alerta.botones.length - 1)}
+                onPress={() => cerrarAviso(index)}
                 style={({ pressed }) => [
                   styles.boton,
                   doble && styles.botonDoble,

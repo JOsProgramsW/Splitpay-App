@@ -9,7 +9,7 @@ export type AlertDialog = {
   titulo: string;
   mensaje: string;
   botones: AlertButton[];
-  resolver?: (resultado: boolean) => void;
+  resolver?: (resultado: boolean | number) => void;
 };
 
 let actual: AlertDialog | null = null;
@@ -40,7 +40,7 @@ export const suscribirAvisos = (listener: () => void) => {
   };
 };
 
-export const cerrarAviso = (resultado = false) => {
+export const cerrarAviso = (resultado: boolean | number = false) => {
   if (!actual) return;
 
   const cerrar = actual;
@@ -72,11 +72,29 @@ export const confirmar = (
         { text: 'Cancelar' },
         { text: textoAceptar, destructive: destructivo },
       ],
-      resolver: resolve,
+      resolver: (resultado) => resolve(resultado === 1),
     });
   });
 };
 
+  export const elegirOpcion = (
+  titulo: string,
+  mensaje: string,
+  opciones: AlertButton[]
+): Promise<number> => {
+  return new Promise((resolve) => {
+    mostrar({
+      titulo,
+      mensaje,
+      botones: [
+        ...opciones,
+        { text: 'Cancelar' },
+      ],
+      resolver: (resultado) =>
+        resolve(typeof resultado === 'number' ? resultado : -1),
+    });
+  });
+};
 export const mensajeDeError = (
   error: any,
   generico: string
