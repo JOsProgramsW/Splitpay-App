@@ -1,4 +1,4 @@
-// NUEVO (multigrupo)
+// NUEVO DAMC2(multigrupo)
 import apiClient from '../api/apiClient';
 import { MiGrupo } from '../types/grupos';
 
@@ -27,5 +27,23 @@ export const grupoService = {
   unirse: async (codigoInvitacion: string): Promise<MiGrupo> => {
     const response = await apiClient.post<MiGrupo>('/Grupos/unirse', { codigoInvitacion });
     return response.data;
+  },
+
+    salir: async (grupoId: number): Promise<void> => {
+    await apiClient.post(`/Grupos/${grupoId}/salir`);
+  },
+
+  expulsarMiembro: async (grupoId: number, miembroId: number): Promise<void> => {
+    await apiClient.delete(`/Grupos/${grupoId}/miembros/${miembroId}`);
+  },
+
+  transferirAdministracion: async (
+    grupoId: number,
+    nuevoAdminId: number
+  ): Promise<void> => {
+    await apiClient.put(
+      `/Grupos/${grupoId}/transferir-administracion`,
+      { nuevoAdminId }
+    );
   },
 };

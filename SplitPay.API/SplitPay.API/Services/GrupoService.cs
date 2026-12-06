@@ -14,6 +14,12 @@ public interface IGrupoService
     Task<MiGrupoDto> UnirseGrupoAsync(int usuarioId, UnirseGrupoDto dto);
     Task<MiGrupoDto> ObtenerOCrearPersonalAsync(int usuarioId); // NUEVO (mig2, sin grupo)
     Task DefinirPresupuestoAsync(int usuarioId, int grupoId, decimal? monto); // NUEVO (mig3)
+
+    // Gestión de miembros
+    Task SalirGrupoAsync(int usuarioId, int grupoId);
+    Task ExpulsarMiembroAsync(int adminId, int grupoId, int miembroId);
+    Task TransferirAdministracionAsync(int adminId, int grupoId, int nuevoAdminId);
+
 }
 
 public class GrupoService : IGrupoService
@@ -130,6 +136,109 @@ public class GrupoService : IGrupoService
         await _context.SaveChangesAsync();
     }
 
+public async Task SalirGrupoAsync(int usuarioId, int grupoId)
+{
+    var membresia = await ObtenerMembresiaAsync(usuarioId, grupoId)
+        ?? throw new UnauthorizedAccessException("No perteneces a este grupo.");
+
+    var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == grupoId);
+
+    if (grupo.EsPersonal)
+        throw new InvalidOperationException("No puedes salir de tu grupo personal.");
+
+    if (membresia.Rol == "Admin")
+    {
+        var totalAdmins = await _context.UsuarioGrupos
+            .CountAsync(m => m.GrupoId == grupoId && m.Rol == "Admin");
+
+        if (totalAdmins <= 1)
+            throw new InvalidOperationException(
+                "Antes de salir, transfiere la administración a otro miembro.");
+    }
+
+    _context.UsuarioGrupos.Remove(membresia);
+
+    var usuario = await _context.Usuarios.FindAsync(usuarioId);
+
+    if (usuario != null && usuario.GrupoId == grupoId)
+    {
+        var otraMembresia = await _context.UsuarioGrupos
+            .Where(m => m.UsuarioId == usuarioId && m.GrupoId != grupoId)
+            .OrderBy(m => m.FechaUnion)
+            .FirstOrDefaultAsync();
+
+        usuario.GrupoId = otraMembresia?.GrupoId;
+    }
+
+    await _context.SaveChangesAsync();
+}
+
+public async Task ExpulsarMiembroAsync(int adminId, int grupoId, int miembroId)
+{
+    var membresiaAdmin = await ObtenerMembresiaAsync(adminId, grupoId)
+        ?? throw new UnauthorizedAccessException("Ya no perteneces a este grupo.");
+
+    if (membresiaAdmin.Rol != "Admin")
+        throw new UnauthorizedAccessException("Solo un administrador puede expulsar a un miembro.");
+
+    var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == grupoId);
+
+    if (grupo.EsPersonal)
+        throw new InvalidOperationException("No puedes expulsar miembros de tu grupo personal.");
+
+    if (adminId == miembroId)
+        throw new InvalidOperationException("No puedes expulsarte a ti mismo. Utiliza la opción de salir del grupo.");
+
+    var membresiaMiembro = await ObtenerMembresiaAsync(miembroId, grupoId)
+        ?? throw new InvalidOperationException("El usuario no pertenece a este grupo.");
+
+    if (membresiaMiembro.Rol == "Admin")
+        throw new InvalidOperationException("No puedes expulsar a otro administrador.");
+
+    _context.UsuarioGrupos.Remove(membresiaMiembro);
+
+    var usuario = await _context.Usuarios.FindAsync(miembroId);
+
+    if (usuario != null && usuario.GrupoId == grupoId)
+    {
+        var otraMembresia = await _context.UsuarioGrupos
+            .Where(m => m.UsuarioId == miembroId && m.GrupoId != grupoId)
+            .OrderBy(m => m.FechaUnion)
+            .FirstOrDefaultAsync();
+
+        usuario.GrupoId = otraMembresia?.GrupoId;
+    }
+
+    await _context.SaveChangesAsync();
+}
+
+public async Task TransferirAdministracionAsync(int adminId, int grupoId, int nuevoAdminId)
+{
+    var membresiaAdmin = await ObtenerMembresiaAsync(adminId, grupoId)
+        ?? throw new UnauthorizedAccessException("No perteneces a este grupo.");
+
+    if (membresiaAdmin.Rol != "Admin")
+        throw new UnauthorizedAccessException("Solo un administrador puede transferir la administración.");
+
+    var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == grupoId);
+
+    if (grupo.EsPersonal)
+        throw new InvalidOperationException("No puedes transferir la administración de tu grupo personal.");
+
+    if (adminId == nuevoAdminId)
+        throw new InvalidOperationException("Ya eres administrador de este grupo.");
+
+    var nuevaMembresia = await ObtenerMembresiaAsync(nuevoAdminId, grupoId)
+        ?? throw new InvalidOperationException("El usuario no pertenece a este grupo.");
+
+    if (nuevaMembresia.Rol == "Admin")
+        throw new InvalidOperationException("El usuario ya es administrador.");
+
+    membresiaAdmin.Rol = "Miembro";
+    nuevaMembresia.Rol = "Admin";
+
+    await _context.SaveChangesAsync();
+}
     private async Task<MiGrupoDto> ArmarDtoAsync(int grupoId, int usuarioId, string rol)
     {
         var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == grupoId);

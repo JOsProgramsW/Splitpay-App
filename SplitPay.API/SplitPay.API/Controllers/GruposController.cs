@@ -92,4 +92,63 @@ public class GruposController : GrupoControllerBase
             return BadRequest(new { exito = false, mensaje = ex.Message });
         }
     }
+
+    [HttpPost("{id:int}/salir")]
+    public async Task<IActionResult> Salir(int id)
+    {
+        try
+        {
+         await _grupoService.SalirGrupoAsync(ObtenerUsuarioIdDesdeToken(), id);
+         return NoContent();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+        return StatusCode(403, new { exito = false, mensaje = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+        return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}/miembros/{miembroId:int}")]
+    public async Task<IActionResult> ExpulsarMiembro(int id, int miembroId)
+    {
+        try
+        {
+        await _grupoService.ExpulsarMiembroAsync(
+            ObtenerUsuarioIdDesdeToken(), id, miembroId);
+
+        return NoContent();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+        return StatusCode(403, new { exito = false, mensaje = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+        return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+    }
+
+    [HttpPut("{id:int}/transferir-administracion")]
+    public async Task<IActionResult> TransferirAdministracion(
+    int id, [FromBody] TransferirAdministracionDto dto)
+    {
+        try
+        {
+        await _grupoService.TransferirAdministracionAsync(
+            ObtenerUsuarioIdDesdeToken(), id, dto.NuevoAdminId);
+
+        return NoContent();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+        return StatusCode(403, new { exito = false, mensaje = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+        return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+    }
 }

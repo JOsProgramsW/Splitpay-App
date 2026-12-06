@@ -33,3 +33,8 @@ public class PresupuestoDto
 {
     public decimal? Monto { get; set; }
 }
+
+public class TransferirAdministracionDto
+{
+    public int NuevoAdminId { get; set; }
+}

@@ -10,7 +10,7 @@ import { MiembroGrupo } from '../types/gastos';
 import { Section, Row, Field, Button, Avatar, FadeIn, IconTile } from '../components/IOS';
 import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { colors, type, formatMoney, radius, softShadow } from '../theme/ios';
-import { avisar, mensajeDeError } from '../utils/alerta';
+import { avisar, confirmar, elegirOpcion, mensajeDeError } from '../utils/alerta';
 import { nombreRol, plural, compartirCodigo } from '../utils/textos';
 
 // Multigrupo: ver todos mis grupos, cambiar el grupo activo, crear uno nuevo o unirme con código.
@@ -32,6 +32,75 @@ export default function GroupsScreen() {
   const [nombreNuevo, setNombreNuevo] = useState('');
   const [codigo, setCodigo] = useState('');
   const [guardando, setGuardando] = useState(false);
+
+const administrarMiembro = async (miembro: MiembroGrupo) => {
+  if (
+    grupoActivo?.rol !== 'Admin' ||
+    miembro.usuarioId === user?.usuarioId ||
+    miembro.rol === 'Admin'
+  ) {
+    return;
+  }
+
+  const opcion = await elegirOpcion(
+    'Administrar miembro',
+    `¿Qué deseas hacer con ${miembro.nombreCompleto}?`,
+    [
+      { text: 'Transferir administración' },
+      { text: 'Expulsar del grupo', destructive: true },
+    ]
+  );
+
+  if (opcion === 0) {
+    const transferir = await confirmar(
+      'Transferir administración',
+      `¿Deseas convertir a ${miembro.nombreCompleto} en administrador?`,
+      'Transferir'
+    );
+
+    if (!transferir) return;
+
+    try {
+      await grupoService.transferirAdministracion(
+        grupoActivo.grupoId,
+        miembro.usuarioId
+      );
+      await cargar();
+      avisar('Administración transferida', 'El cambio se realizó correctamente.');
+    } catch (error:any) {
+        console.error('ERROR AL TRANSFERIR:', {
+    url: error.config?.baseURL + error.config?.url,
+    metodo: error.config?.method,
+    estado: error.response?.status,
+    respuesta: error.response?.data,
+  });
+      avisar('Error', mensajeDeError(error, 'No se pudo transferir la administración.'));
+    }
+  }
+
+  if (opcion === 1) {
+    const expulsar = await confirmar(
+      'Expulsar miembro',
+      `¿Estás seguro de que deseas expulsar a ${miembro.nombreCompleto} del grupo?`,
+      'Expulsar',
+      true
+    );
+
+    if (!expulsar) return;
+
+    try {
+      await grupoService.expulsarMiembro(
+        grupoActivo.grupoId,
+        miembro.usuarioId
+      );
+      await cargar();
+      avisar('Miembro expulsado', 'El miembro se eliminó del grupo correctamente.');
+    } catch (error) {
+      avisar('Error', mensajeDeError(error, 'No se pudo expulsar al miembro.'));
+    }
+  }
+};
+
 
   const cargar = async () => {
     try {
@@ -190,6 +259,13 @@ export default function GroupsScreen() {
               {miembros.map((m) => (
                 <Row
                   key={m.usuarioId}
+                  onPress={
+                  grupoActivo?.rol === 'Admin' &&
+                  m.usuarioId !== user?.usuarioId &&
+                  m.rol !== 'Admin'
+                  ? () => administrarMiembro(m)
+                : undefined
+                }
                   left={<Avatar nombre={m.nombreCompleto} size={34} />}
                   title={m.usuarioId === user?.usuarioId ? `${m.nombreCompleto} (tú)` : m.nombreCompleto}
                   value={nombreRol(m.rol)}
@@ -198,6 +274,42 @@ export default function GroupsScreen() {
               ))}
             </Section>
           ) : null}
+          
+      {!grupoActivo?.esPersonal && (
+  <Section title="Administrar grupo" index={3}>
+    <Row
+      title="Salir del grupo"
+      subtitle="Dejarás de formar parte de este grupo"
+      icon="log-out"
+      destructive
+      onPress={async () => {
+        const salir = await confirmar(
+          'Salir del grupo',
+          '¿Estás seguro de que deseas salir? Luego de esto ya no tendrás acceso a los gastos del grupo.',
+          'Salir',
+          true
+        );
+
+        if (!salir) return;
+
+        try {
+          await grupoService.salir(grupoActivo.grupoId);
+          avisar(
+            'Has salido del grupo',
+            'Tu membresía se eliminó correctamente.'
+          );
+          await cargar();
+        } catch (error) {
+          avisar(
+            'No se pudo salir del grupo correctamente',
+            mensajeDeError(error, 'No fue posible salir del grupo.')
+          );
+        }
+      }}
+    />
+  </Section>
+)}
+
         </>
       ) : null}
 
