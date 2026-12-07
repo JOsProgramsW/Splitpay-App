@@ -332,7 +332,7 @@ setMiembros(grupoActualizado
           ) : null}
           
       {!grupoActivo?.esPersonal && (
-  <Section title="Administrar grupo" index={3}>
+  <Section title="Opciones del grupo" index={3}>
     <Row
       title="Salir del grupo"
       subtitle="Dejarás de formar parte de este grupo"
