@@ -2,6 +2,7 @@
 export interface MiGrupo {
   grupoId: number;
   nombreGrupo: string;
+  descripcion?: string | null;
   codigoInvitacion: string;
   rol: 'Admin' | 'Miembro' | string;
   totalMiembros: number;

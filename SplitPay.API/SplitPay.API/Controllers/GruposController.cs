@@ -78,6 +78,30 @@ public class GruposController : GrupoControllerBase
         }
     }
 
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarGrupoDto dto)
+    {
+        try
+        {
+            await _grupoService.ActualizarGrupoAsync(
+                ObtenerUsuarioIdDesdeToken(), id, dto);
+
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+        return StatusCode(403, new { exito = false, mensaje = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+    }
+
     /// <summary>Se une a un grupo existente con su código de invitación.</summary>
     [HttpPost("unirse")]
     public async Task<IActionResult> Unirse([FromBody] UnirseGrupoDto dto)

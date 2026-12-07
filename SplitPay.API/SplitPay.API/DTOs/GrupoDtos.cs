@@ -7,6 +7,7 @@ public class MiGrupoDto
 {
     public int GrupoId { get; set; }
     public string NombreGrupo { get; set; } = string.Empty;
+    public string? Descripcion { get; set; }
     public string CodigoInvitacion { get; set; } = string.Empty;
     public string Rol { get; set; } = string.Empty;
     public int TotalMiembros { get; set; }
@@ -37,4 +38,14 @@ public class PresupuestoDto
 public class TransferirAdministracionDto
 {
     public int NuevoAdminId { get; set; }
+}
+
+public class ActualizarGrupoDto
+{
+    [Required(ErrorMessage = "El nombre del grupo es obligatorio.")]
+    [MaxLength(100)]
+    public string NombreGrupo { get; set; } = string.Empty;
+
+    [MaxLength(300)]
+    public string? Descripcion { get; set; }
 }

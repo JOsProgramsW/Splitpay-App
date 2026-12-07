@@ -24,6 +24,17 @@ export const grupoService = {
     await apiClient.put(`/Grupos/${grupoId}/presupuesto`, { monto });
   },
 
+  actualizar: async (
+    grupoId: number,
+    nombreGrupo: string,
+    descripcion: string | null
+  ): Promise<void> => {
+    await apiClient.put(`/Grupos/${grupoId}`, {
+      nombreGrupo,
+      descripcion,
+    });
+  },
+
   unirse: async (codigoInvitacion: string): Promise<MiGrupo> => {
     const response = await apiClient.post<MiGrupo>('/Grupos/unirse', { codigoInvitacion });
     return response.data;

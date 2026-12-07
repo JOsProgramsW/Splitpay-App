@@ -14,6 +14,7 @@ public interface IGrupoService
     Task<MiGrupoDto> UnirseGrupoAsync(int usuarioId, UnirseGrupoDto dto);
     Task<MiGrupoDto> ObtenerOCrearPersonalAsync(int usuarioId); // NUEVO (mig2, sin grupo)
     Task DefinirPresupuestoAsync(int usuarioId, int grupoId, decimal? monto); // NUEVO (mig3)
+    Task ActualizarGrupoAsync(int usuarioId, int grupoId, ActualizarGrupoDto dto);
 
     // Gestión de miembros
     Task SalirGrupoAsync(int usuarioId, int grupoId);
@@ -136,6 +137,32 @@ public class GrupoService : IGrupoService
         await _context.SaveChangesAsync();
     }
 
+    public async Task ActualizarGrupoAsync(int usuarioId, int grupoId, ActualizarGrupoDto dto)
+{
+    var membresia = await ObtenerMembresiaAsync(usuarioId, grupoId)
+        ?? throw new UnauthorizedAccessException("No perteneces a este grupo.");
+
+    if (membresia.Rol != "Admin")
+        throw new UnauthorizedAccessException("Solo un administrador puede editar este grupo.");
+
+    var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == grupoId);
+
+    if (grupo.EsPersonal)
+        throw new InvalidOperationException("No puedes editar tu grupo personal.");
+
+    var nombre = dto.NombreGrupo.Trim();
+
+    if (string.IsNullOrWhiteSpace(nombre))
+        throw new ArgumentException("El nombre del grupo es obligatorio.");
+
+    grupo.NombreGrupo = nombre;
+    grupo.Descripcion = string.IsNullOrWhiteSpace(dto.Descripcion)
+        ? null
+        : dto.Descripcion.Trim();
+
+    await _context.SaveChangesAsync();
+}
+
 public async Task SalirGrupoAsync(int usuarioId, int grupoId)
 {
     var membresia = await ObtenerMembresiaAsync(usuarioId, grupoId)
@@ -253,6 +280,7 @@ public async Task TransferirAdministracionAsync(int adminId, int grupoId, int nu
         {
             GrupoId = grupo.GrupoId,
             NombreGrupo = grupo.NombreGrupo,
+            Descripcion = grupo.Descripcion,
             CodigoInvitacion = grupo.CodigoInvitacion,
             Rol = rol,
             TotalMiembros = totalMiembros,

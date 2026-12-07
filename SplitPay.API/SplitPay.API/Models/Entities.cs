@@ -7,6 +7,9 @@ public class Grupo
 {
     [Key] public int GrupoId { get; set; }
     [Required, MaxLength(100)] public string NombreGrupo { get; set; } = string.Empty;
+    
+    [MaxLength(300)]
+public string? Descripcion { get; set; }
     [Required, MaxLength(10)] public string CodigoInvitacion { get; set; } = string.Empty;
     public DateTime FechaCreacion { get; set; } = DateTime.Now;
     // NUEVO (mig2, sin grupo): "Mis gastos" de una sola persona. No se puede invitar a nadie.

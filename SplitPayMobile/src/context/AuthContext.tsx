@@ -7,6 +7,7 @@ import { MiGrupo } from '../types/grupos';
 export interface GrupoActivo {
   grupoId: number;
   nombreGrupo: string;
+  descripcion?: string | null;
   codigoInvitacion: string;
   rol: string;
   esPersonal?: boolean; // NUEVO (mig2): "Mis gastos" (sin grupo)
@@ -70,6 +71,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const activo: GrupoActivo = {
       grupoId: grupo.grupoId,
       nombreGrupo: grupo.nombreGrupo,
+      descripcion: grupo.descripcion ?? null,
       codigoInvitacion: grupo.codigoInvitacion,
       rol: grupo.rol,
       esPersonal: !!grupo.esPersonal,

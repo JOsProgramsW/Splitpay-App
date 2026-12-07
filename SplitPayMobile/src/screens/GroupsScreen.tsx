@@ -33,6 +33,9 @@ export default function GroupsScreen() {
   const [nombreNuevo, setNombreNuevo] = useState('');
   const [codigo, setCodigo] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [editandoGrupo, setEditandoGrupo] = useState(false);
+  const [nombreGrupoEditar, setNombreGrupoEditar] = useState('');
+  const [descripcionEditar, setDescripcionEditar] = useState('');
 
     console.log('ROLES:', {
     rolGrupo: grupoActivo?.rol,
@@ -231,6 +234,57 @@ setMiembros(grupoActualizado
     }
   };
 
+    const guardarEdicionGrupo = async () => {
+    if (!grupoActivo) return;
+
+    if (!nombreGrupoEditar.trim()) {
+      return avisar('Falta el nombre', 'El nombre del grupo es obligatorio.');
+    }
+
+    try {
+      setGuardando(true);
+
+      const nombre = nombreGrupoEditar.trim();
+      const descripcion = descripcionEditar.trim() || null;
+
+      await grupoService.actualizar(
+        grupoActivo.grupoId,
+        nombre,
+        descripcion
+      );
+
+      const grupoActualizado = {
+        ...grupoActivo,
+        nombreGrupo: nombre,
+        descripcion,
+      };
+
+      await cambiarGrupo(grupoActualizado);
+
+        setGrupos(prev =>
+        prev.map(g =>
+        g.grupoId === grupoActivo.grupoId
+        ? {
+          ...g,
+          nombreGrupo: nombre,
+          descripcion,
+          }
+        : g
+    )
+  );
+
+      setEditandoGrupo(false);
+
+      avisar('Grupo actualizado', 'Los cambios se guardaron correctamente.');
+    } catch (error) {
+      avisar(
+        'No se pudo actualizar',
+        mensajeDeError(error, 'Intenta de nuevo.')
+      );
+    } finally {
+      setGuardando(false);
+    }
+  };
   // Filas de "Agregar un grupo": cada opción se abre debajo de su fila
   const filasAgregar: React.ReactNode[] = [
     <Row key="crear" icon="add" tint="blue" title="Crear un grupo nuevo" subtitle="Serás el administrador" onPress={() => setAbierto(abierto === 'crear' ? null : 'crear')} />,
@@ -333,6 +387,56 @@ setMiembros(grupoActualizado
           
       {!grupoActivo?.esPersonal && (
   <Section title="Opciones del grupo" index={3}>
+    {grupoActivo.rol === 'Admin' && (
+  <>
+    <Row
+      title="Editar grupo"
+      subtitle="Cambiar el nombre o la descripción"
+      icon="create-outline"
+      onPress={() => {
+        if (!editandoGrupo) {
+          setNombreGrupoEditar(grupoActivo.nombreGrupo);
+          setDescripcionEditar(grupoActivo.descripcion ?? '');
+        }
+        setEditandoGrupo(!editandoGrupo);
+      }}
+    />
+
+    {editandoGrupo && (
+      <View style={styles.form}>
+        <Field
+          label="Nombre del grupo"
+          value={nombreGrupoEditar}
+          onChangeText={setNombreGrupoEditar}
+          placeholder="Nombre del grupo"
+          maxLength={100}
+        />
+
+        <Field
+          label="Descripción (opcional)"
+          value={descripcionEditar}
+          onChangeText={setDescripcionEditar}
+          placeholder="Describe brevemente el grupo"
+          maxLength={300}
+          multiline
+        />
+
+        <View style={styles.formBtn}>
+          <Button
+            title="Cancelar"
+            variant="gray"
+            onPress={() => setEditandoGrupo(false)}
+          />
+          <Button
+            title="Guardar cambios"
+            onPress={guardarEdicionGrupo}
+            loading={guardando}
+          />
+        </View>
+      </View>
+    )}
+  </>
+)}
     <Row
       title="Salir del grupo"
       subtitle="Dejarás de formar parte de este grupo"
