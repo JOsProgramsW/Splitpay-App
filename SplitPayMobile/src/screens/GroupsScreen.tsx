@@ -292,14 +292,20 @@ const administrarMiembro = async (miembro: MiembroGrupo) => {
 
         if (!salir) return;
 
-        try {
-          await grupoService.salir(grupoActivo.grupoId);
-          avisar(
-            'Has salido del grupo',
-            'Tu membresía se eliminó correctamente.'
-          );
-          await cargar();
-        } catch (error) {
+      try {
+        await grupoService.salir(grupoActivo.grupoId);
+
+        await cambiarGrupo(await grupoService.personal());
+
+        avisar(
+        'Has salido del grupo',
+        'Tu membresía se eliminó correctamente.'
+      );
+
+  await cargar();
+}
+        
+        catch (error) {
           avisar(
             'No se pudo salir del grupo correctamente',
             mensajeDeError(error, 'No fue posible salir del grupo.')
