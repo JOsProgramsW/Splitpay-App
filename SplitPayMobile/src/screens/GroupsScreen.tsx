@@ -1,5 +1,5 @@
 import { useRefresco } from '../utils/refresco';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +22,7 @@ import { nombreRol, plural, compartirCodigo } from '../utils/textos';
 //   5. "Agregar un grupo": crear o unirse; cada opción se abre al tocarla (antes los dos formularios estaban siempre abiertos).
 // NUEVO (mig2): "Mis gastos" (sin grupo) aparece como una opción más; ahí no hay código ni miembros.
 export default function GroupsScreen() {
+  const salidaVoluntaria = useRef(false);
   const { user, grupoActivo, cambiarGrupo } = useAuth();
   const navigation = useNavigation<any>();
 
@@ -33,6 +34,10 @@ export default function GroupsScreen() {
   const [codigo, setCodigo] = useState('');
   const [guardando, setGuardando] = useState(false);
 
+    console.log('ROLES:', {
+    rolGrupo: grupoActivo?.rol,
+    rolUsuario: user?.usuarioId,
+});
 const administrarMiembro = async (miembro: MiembroGrupo) => {
   if (
     grupoActivo?.rol !== 'Admin' ||
@@ -105,8 +110,59 @@ const administrarMiembro = async (miembro: MiembroGrupo) => {
   const cargar = async () => {
     try {
       setCargando(true);
-      setGrupos(await grupoService.misGrupos());
-      setMiembros(grupoActivo ? (await gastoService.obtenerResumenGrupo()).miembros : []);
+      const listaGrupos = await grupoService.misGrupos();
+
+  console.log('ROLES DEL SERVIDOR:', listaGrupos.map(g => ({
+    grupoId: g.grupoId,
+    nombre: g.nombreGrupo,
+    rol: g.rol,
+    })));
+
+    setGrupos(listaGrupos);
+    
+    const grupoActualizado = listaGrupos.find(
+  g => g.grupoId === grupoActivo?.grupoId
+  );
+    
+    // Si el usuario ya no pertenece al grupo activo,
+// cambiarlo automáticamente a su grupo personal.
+  
+  
+  if (grupoActivo && !grupoActualizado) {
+    const nombreGrupoAnterior = grupoActivo.nombreGrupo;
+
+    const fueSalidaVoluntaria = salidaVoluntaria.current;
+    salidaVoluntaria.current = false;
+
+    const grupoPersonal =
+      listaGrupos.find(g => g.esPersonal) ??
+      await grupoService.personal();
+
+    await cambiarGrupo(grupoPersonal);
+    setMiembros([]);
+
+    if (!fueSalidaVoluntaria) {
+      avisar(
+        'Ya no formas parte de este grupo',
+        `Es posible que hayas sido expulsado de "${nombreGrupoAnterior}". Ahora estás en Mis gastos.`
+      );
+    }
+
+  return;
+}
+
+
+  if (
+    grupoActualizado &&
+    grupoActualizado.rol !== grupoActivo?.rol
+  ) {
+  await cambiarGrupo(grupoActualizado);
+  }
+
+setMiembros(grupoActualizado
+  ? (await gastoService.obtenerResumenGrupo()).miembros
+  : []
+);
     } catch (error) {
       console.error('Error al cargar grupos:', error);
     } finally {
@@ -293,6 +349,7 @@ const administrarMiembro = async (miembro: MiembroGrupo) => {
         if (!salir) return;
 
       try {
+        salidaVoluntaria.current = true;
         await grupoService.salir(grupoActivo.grupoId);
 
         await cambiarGrupo(await grupoService.personal());
@@ -306,6 +363,8 @@ const administrarMiembro = async (miembro: MiembroGrupo) => {
 }
         
         catch (error) {
+          salidaVoluntaria.current = false;
+
           avisar(
             'No se pudo salir del grupo correctamente',
             mensajeDeError(error, 'No fue posible salir del grupo.')
