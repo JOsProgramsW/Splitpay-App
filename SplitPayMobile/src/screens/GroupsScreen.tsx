@@ -155,11 +155,15 @@ const administrarMiembro = async (miembro: MiembroGrupo) => {
 }
 
 
-  if (
+    if (
     grupoActualizado &&
-    grupoActualizado.rol !== grupoActivo?.rol
+    (
+      grupoActualizado.rol !== grupoActivo?.rol ||
+      grupoActualizado.nombreGrupo !== grupoActivo?.nombreGrupo ||
+      grupoActualizado.descripcion !== grupoActivo?.descripcion
+    )
   ) {
-  await cambiarGrupo(grupoActualizado);
+    await cambiarGrupo(grupoActualizado);
   }
 
 setMiembros(grupoActualizado
@@ -327,14 +331,33 @@ setMiembros(grupoActualizado
           <FadeIn style={[styles.actual, softShadow]}>
             {grupoActivo.esPersonal ? <IconTile icon="wallet" tint="blue" size={64} /> : <Avatar nombre={grupoActivo.nombreGrupo} size={64} />}
             <Text style={styles.actualEtiqueta}>ESTÁS EN</Text>
+            
             <Text style={styles.actualNombre} numberOfLines={2}>
               {grupoActivo.nombreGrupo}
             </Text>
-            <Text style={styles.actualDetalle}>
+
+            {grupoActivo.descripcion?.trim() ? (
+              <Text
+                style={[
+                  styles.actualDetalle,
+                  {
+                    textAlign: 'center',
+                    marginTop: 6,
+                    marginBottom: 4,
+                  },
+                ]}
+                numberOfLines={3}
+              >
+                {grupoActivo.descripcion}
+              </Text>
+            ) : null}
+
+            <Text style={[styles.actualDetalle, { marginTop: 0 }]}>
               {grupoActivo.esPersonal
                 ? 'Solo tú · tus gastos personales'
                 : `${nombreRol(grupoActivo.rol)} · ${plural(miembros.length || actual?.totalMiembros || 1, 'miembro')}`}
             </Text>
+
             {actual && !grupoActivo.esPersonal ? (
               <Text style={[styles.actualDeuda, { color: actual.deudaPendiente > 0 ? colors.red : colors.green }]}>
                 {actual.deudaPendiente > 0 ? `Debes ${formatMoney(actual.deudaPendiente)}` : 'Estás al corriente'}
