@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, Animated, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, Animated, ActivityIndicator, ScrollView, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { MiGrupo } from '../types/grupos';
-import { Brillo, Pressy, vibrar, Button } from './IOS';
+import { vibrar, Button, Avatar, IconTile } from './IOS';
 import { Hoja, CampoHoja } from './Hoja';
 import { HojaInvitar } from './HojaInvitar';
 import { tokenDeEnlace } from '../utils/invitacion';
@@ -21,10 +21,11 @@ import { avisar, mensajeDeError } from '../utils/alerta';
 
 type HojaGrupo = 'crear' | 'unirse' | 'compartir' | null;
 
-export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}>((_props, ref) => {
+// CAMBIO (mig4): ya no tiene botón propio; Inicio la abre al tocar el nombre del grupo.
+export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar: () => void }) {
   const { grupoActivo, esPersonal, cambiarGrupo } = useAuth();
   const insets = useSafeAreaInsets();
-  const [abierta, setAbierta] = useState(false);
+  const { height: alto } = useWindowDimensions();
   const [grupos, setGrupos] = useState<MiGrupo[] | null>(null);
   const [cambiando, setCambiando] = useState<number | null>(null);
   const subir = useRef(new Animated.Value(400)).current;
@@ -35,7 +36,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}
 
   // Una hoja se abre cuando la otra ya se cerró (en iOS dos ventanas a la vez no se muestran bien)
   const abrirHoja = (h: HojaGrupo) => {
-    setAbierta(false);
+    onCerrar();
     setHoja(null);
     setTexto('');
     setTimeout(() => setHoja(h), 350);
@@ -81,7 +82,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}
     grupoService.misGrupos().then(setGrupos).catch(() => setGrupos([]));
   }, [abierta]);
 
-  const cerrar = () => setAbierta(false);
+  const cerrar = onCerrar;
 
   const elegir = async (g: MiGrupo | 'personal') => {
     const id = g === 'personal' ? -1 : g.grupoId;
@@ -100,7 +101,6 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}
 
   const personal = grupos?.find((g) => g.esPersonal);
   const compartidos = (grupos ?? []).filter((g) => !g.esPersonal);
-  const color = colorDeModo(esPersonal);
 
   const Opcion = ({ activo, icono, tinte, titulo, subtitulo, onPress, cargando }: {
     activo: boolean; icono: 'person' | 'people'; tinte: string; titulo: string; subtitulo: string; onPress: () => void; cargando: boolean;
@@ -111,9 +111,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}
       accessibilityState={{ selected: activo, busy: !!cargando }}
       style={({ pressed }) => [styles.opcion, activo && { backgroundColor: tinte + '14' }, pressed && { opacity: 0.6 }]}
     >
-      <View style={[styles.opcionIcono, { backgroundColor: tinte }]}>
-        <Ionicons name={icono} size={20} color="#FFFFFF" />
-      </View>
+      {icono === 'person' ? <IconTile icon="wallet" tint="blue" size={38} /> : <Avatar nombre={titulo} size={38} />}
       <View style={{ flex: 1 }}>
         <Text style={styles.opcionTitulo} numberOfLines={1}>{titulo}</Text>
         <Text style={styles.opcionSub} numberOfLines={1}>{subtitulo}</Text>
@@ -124,15 +122,6 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}
 
   return (
     <>
-      <View ref={ref} collapsable={false}>
-        {/* CAMBIO (mig4): el encabezado ya dice dónde estás; este botón solo cambia de grupo */}
-        <Pressy onPress={() => setAbierta(true)} accessibilityLabel="Cambiar de grupo" hitSlop={6}>
-          <View style={styles.bolita}>
-            <Ionicons name="swap-horizontal" size={22} color={colors.blue} />
-          </View>
-        </Pressy>
-      </View>
-
       <Modal visible={abierta} transparent animationType="fade" onRequestClose={cerrar}>
         <Pressable style={styles.fondo} onPress={cerrar} accessibilityLabel="Cerrar" />
         <Animated.View style={[styles.hoja, raisedShadow, { paddingBottom: insets.bottom + 16, transform: [{ translateY: subir }] }]}>
@@ -142,13 +131,13 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}
           {grupos === null ? (
             <ActivityIndicator style={{ marginVertical: 24 }} color={colors.blue} />
           ) : (
-            <View style={{ gap: 6, marginTop: 14 }}>
+            <ScrollView style={{ maxHeight: alto * 0.6 }} contentContainerStyle={{ gap: 6, marginTop: 14 }}>
               <Opcion
                 activo={esPersonal}
                 icono="person"
                 tinte={colorDeModo(true)}
                 titulo="Mis gastos"
-                subtitulo="Solo tú"
+                subtitulo="Gastos personales"
                 onPress={() => (personal ? elegir(personal) : elegir('personal'))}
                 cargando={cambiando === (personal?.grupoId ?? -1)}
               />
@@ -173,7 +162,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}
                 <Ionicons name="qr-code-outline" size={22} color={colors.blue} />
                 <Text style={styles.agregarTexto}>Unirme a un grupo</Text>
               </Pressable>
-            </View>
+            </ScrollView>
           )}
         </Animated.View>
       </Modal>
@@ -200,11 +189,9 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}
       ) : null}
     </>
   );
-});
-SelectorModo.displayName = 'SelectorModo';
+}
 
 const styles = StyleSheet.create({
-  bolita: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blue + '14' },
   fondo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
   hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, maxWidth: 560, alignSelf: 'center', width: '100%' },
   asa: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.fill, marginBottom: 14 },

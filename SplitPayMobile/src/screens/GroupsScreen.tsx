@@ -8,12 +8,12 @@ import { grupoService } from '../services/grupoService';
 import { gastoService } from '../services/gastoService';
 import { MiGrupo } from '../types/grupos';
 import { MiembroGrupo } from '../types/gastos';
-import { Section, Row, Button, Avatar, FadeIn, IconTile } from '../components/IOS';
+import { Section, Row, Button, Avatar, FadeIn, IconTile, Progress } from '../components/IOS';
 import { BotonEncabezado } from '../navigation/BotonEncabezado';
 import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { Hoja, CampoHoja } from '../components/Hoja';
 import { HojaInvitar } from '../components/HojaInvitar';
-import { colors, type, formatMoney } from '../theme/ios';
+import { colors, type, formatMoney, softShadow } from '../theme/ios';
 import { avisar, confirmar, elegirOpcion, mensajeDeError } from '../utils/alerta';
 import { plural } from '../utils/textos';
 
@@ -36,6 +36,8 @@ export default function GroupsScreen() {
 
   const [grupos, setGrupos] = useState<MiGrupo[]>([]);
   const [miembros, setMiembros] = useState<MiembroGrupo[]>([]);
+  // NUEVO (mig4): resumen del grupo (gastado, número de gastos, cobrado y por cobrar)
+  const [totales, setTotales] = useState<{ gastado: number; gastos: number; cobrado: number; porCobrar: number } | null>(null);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [hoja, setHoja] = useState<HojaAbierta>(null); // NUEVO (mig4)
@@ -70,7 +72,16 @@ export default function GroupsScreen() {
         await cambiarGrupo(enLista);
       }
 
-      setMiembros(enLista ? (await gastoService.obtenerResumenGrupo()).miembros : []);
+      if (enLista) {
+        const [resumen, gastos] = await Promise.all([gastoService.obtenerResumenGrupo(), gastoService.listarGastos()]);
+        setMiembros(resumen.miembros);
+        setTotales({
+          gastado: gastos.reduce((suma, g) => suma + g.montoTotal, 0),
+          gastos: gastos.length,
+          cobrado: resumen.totalRecaudadoGrupo,
+          porCobrar: resumen.totalPorRecaudarGrupo,
+        });
+      } else setMiembros([]);
     } catch (error) {
       console.error('Error al cargar grupos:', error);
     } finally {
@@ -238,6 +249,23 @@ export default function GroupsScreen() {
             ) : null}
           </FadeIn>
 
+          {/* NUEVO (mig4): resumen del grupo */}
+          {!personalActivo && totales ? (
+            <FadeIn index={1} style={[styles.resumen, softShadow]}>
+              <View style={styles.resumenFila}>
+                <Dato etiqueta="Gastado" valor={formatMoney(totales.gastado)} />
+                <Dato etiqueta="Gastos" valor={String(totales.gastos)} />
+                <Dato etiqueta="Por cobrar" valor={formatMoney(totales.porCobrar)} />
+              </View>
+              {totales.cobrado + totales.porCobrar > 0 ? (
+                <View style={{ gap: 6 }}>
+                  <Progress value={totales.cobrado / (totales.cobrado + totales.porCobrar)} />
+                  <Text style={styles.resumenNota}>Cobrado {formatMoney(totales.cobrado)} de {formatMoney(totales.cobrado + totales.porCobrar)}</Text>
+                </View>
+              ) : null}
+            </FadeIn>
+          ) : null}
+
           {/* 2. Miembros */}
           {!personalActivo ? (
             <Section title={plural(miembros.length || actual?.totalMiembros || 1, 'miembro')} index={1}>
@@ -289,7 +317,19 @@ export default function GroupsScreen() {
   );
 }
 
+const Dato = ({ etiqueta, valor }: { etiqueta: string; valor: string }) => (
+  <View style={{ flex: 1 }}>
+    <Text style={styles.datoEtiqueta}>{etiqueta}</Text>
+    <Text style={styles.datoValor} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text>
+  </View>
+);
+
 const styles = StyleSheet.create({
+  resumen: { marginHorizontal: 16, marginBottom: 24, padding: 16, gap: 14, borderRadius: 18, backgroundColor: colors.card },
+  resumenFila: { flexDirection: 'row', gap: 8 },
+  resumenNota: { ...type.footnote, color: colors.secondaryLabel },
+  datoEtiqueta: { ...type.footnote, color: colors.secondaryLabel, fontWeight: '600' },
+  datoValor: { ...type.title3, color: colors.label, marginTop: 2, fontVariant: ['tabular-nums'] },
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   cabecera: { alignItems: 'center', paddingHorizontal: 24, paddingBottom: 28 },
   nombreFila: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, maxWidth: '100%' },

@@ -53,6 +53,7 @@ export default function HomeScreen() {
   const [cargando, setCargando] = useState(true);
   const [periodicos, setPeriodicos] = useState<GastoRecurrente[]>([]); // NUEVO (mig2): para "Próximos cobros"
   const [abriendo, setAbriendo] = useState(false); // NUEVO (mig2): creando "Mis gastos"
+  const [verGrupos, setVerGrupos] = useState(false); // NUEVO (mig4): lista de grupos
 
   // NUEVO (mig2): tutorial guiado. Se guarda por usuario si ya lo vio.
   const [verTutorial, setVerTutorial] = useState(false);
@@ -70,7 +71,7 @@ export default function HomeScreen() {
     const id = grupoActivo?.grupoId;
     if (grupoAnterior.current && id && id !== grupoAnterior.current) {
       const personal = !!grupoActivo?.esPersonal;
-      setCambio({ personal, texto: personal ? 'Estás en Mis gastos · solo tú' : `Estás en ${grupoActivo?.nombreGrupo} · gastos compartidos` });
+      setCambio({ personal, texto: personal ? 'Estás en Mis gastos' : `Estás en ${grupoActivo?.nombreGrupo}` });
       verCambio.setValue(0);
       Animated.sequence([
         Animated.spring(verCambio, { toValue: 1, friction: 8, tension: 90, useNativeDriver: true }),
@@ -192,8 +193,8 @@ export default function HomeScreen() {
       icon: esPersonal ? 'person' : 'people',
       titulo: 'Dónde estás',
       texto: esPersonal
-        ? 'Arriba dice dónde estás: Mis gastos, solo tú. Con el botón de la derecha pasas a un grupo, creas uno o te unes con un código.'
-        : 'Arriba dice en qué grupo estás; tócalo para ver a los miembros e invitar. Con el botón de la derecha pasas a Mis gastos o a otro grupo.',
+        ? 'Arriba dice dónde estás. Toca el nombre para pasar a un grupo, crear uno o unirte con un código.'
+        : 'Arriba dice en qué grupo estás. Toca el nombre para cambiar de grupo; la foto de la derecha te lleva a los miembros y a invitar.',
     },
     {
       // CAMBIO (mig3): este paso ahora ilumina la barra de pestañas de abajo
@@ -268,31 +269,27 @@ export default function HomeScreen() {
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30 }}
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
-      {/* CAMBIO (mig4): el encabezado dice en qué grupo estás (como un chat de WhatsApp) en lugar del saludo.
-          Al tocarlo se abre la información del grupo (miembros, invitar, salir). A la derecha se cambia de grupo. */}
+      {/* CAMBIO (mig4): arriba la fecha y el nombre del grupo con una flechita. Tocar el nombre abre
+          tus grupos (cambiar, crear o unirte); la foto de la derecha abre la información del grupo
+          (en Mis gastos, tu foto abre tu perfil). */}
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0 }}>
-        <Pressy
-          onPress={esPersonal ? undefined : () => navigation.navigate('Groups')}
-          style={styles.grupoBoton}
-          escala={0.98}
-          accessibilityLabel={esPersonal ? 'Mis gastos, solo tú' : `${grupoActivo.nombreGrupo}. Toca para ver el grupo`}
-        >
-          {esPersonal ? (
-            <IconTile icon="person" tint="blue" size={48} />
-          ) : (
-            <Avatar nombre={grupoActivo.nombreGrupo} size={48} />
-          )}
-          <View style={{ flex: 1 }}>
-            <Text style={styles.grupoNombre} numberOfLines={1}>{esPersonal ? 'Mis gastos' : grupoActivo.nombreGrupo}</Text>
-            <Text style={styles.grupoDetalle} numberOfLines={1}>
-              {esPersonal ? 'Solo tú' : resumen ? `Grupo · ${plural(resumen.totalMiembros, 'miembro')}` : 'Grupo'}
-            </Text>
+          <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
+          <View ref={modoRef} collapsable={false} style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+            <Pressy onPress={() => setVerGrupos(true)} escala={0.98} style={styles.titulo} accessibilityLabel={`Estás en ${esPersonal ? 'Mis gastos' : grupoActivo.nombreGrupo}. Toca para cambiar de grupo`}>
+              <Text style={styles.nombreGrupo} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{esPersonal ? 'Mis gastos' : grupoActivo.nombreGrupo}</Text>
+              <Ionicons name="chevron-down" size={20} color={colors.blue} style={{ marginTop: 4 }} />
+            </Pressy>
           </View>
-        </Pressy>
         </View>
-        <SelectorModo ref={modoRef} />
+        <Pressy
+          onPress={() => navigation.navigate(esPersonal ? 'Profile' : 'Groups')}
+          accessibilityLabel={esPersonal ? 'Mi perfil' : 'Información del grupo'}
+        >
+          <Avatar nombre={esPersonal ? user?.nombreCompleto ?? '?' : grupoActivo.nombreGrupo} size={44} />
+        </Pressy>
       </View>
+      <SelectorModo abierta={verGrupos} onCerrar={() => setVerGrupos(false)} />
 
       {/* Tarjeta principal */}
       <FadeIn index={1} style={[styles.heroWrap, raisedShadow]}>
@@ -437,12 +434,11 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, marginBottom: 16 },
-  grupoBoton: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  grupoNombre: { ...type.title2, color: colors.label },
-  grupoDetalle: { ...type.subhead, color: colors.secondaryLabel, marginTop: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, marginBottom: 16 },
+  titulo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  nombreGrupo: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, color: colors.label, marginTop: 2, flexShrink: 1 },
   fecha: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, letterSpacing: 0.3 },
-  saludo: { ...type.largeTitle, color: colors.label, marginTop: 2 },
+  saludo: { ...type.largeTitle, color: colors.label, marginTop: 2, flexShrink: 1 },
   cambio: { position: 'absolute', alignSelf: 'center', maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 999 },
   cambioTexto: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', flexShrink: 1 },
 

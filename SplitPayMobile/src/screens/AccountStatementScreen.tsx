@@ -24,8 +24,11 @@ type Rango = 'Mes' | 'Anterior' | 'Trimestre' | 'Otro';
 // CAMBIO (mig2): ya no hay que tocar "Generar": el estado de cuenta se arma solo al abrir la pantalla
 // (este mes, grupo activo) y cada vez que cambias el periodo o los grupos.
 // NUEVO (mig2): exportar a PDF y a Excel, además de compartir como texto.
+// CAMBIO (mig4): cada estado de cuenta es de donde estás (Mis gastos o el grupo); no se mezclan.
+// Otros grupos se agregan solo si la persona quiere. Las fechas solo aparecen con "Otro" y sin textos de pie.
 export default function AccountStatementScreen() {
   const { grupoActivo } = useAuth();
+  const [verOtros, setVerOtros] = useState(false);
   const [grupos, setGrupos] = useState<MiGrupo[]>([]);
   const [seleccionados, setSeleccionados] = useState<number[]>([]);
   const [rango, setRango] = useState<Rango>('Mes');
@@ -39,8 +42,8 @@ export default function AccountStatementScreen() {
     useCallback(() => {
       grupoService.misGrupos().then((lista) => {
         setGrupos(lista);
-        // Por defecto se marca el grupo activo
-        if (seleccionados.length === 0 && grupoActivo) setSeleccionados([grupoActivo.grupoId]);
+        // Por defecto solo el grupo donde estás
+        if (grupoActivo) setSeleccionados([grupoActivo.grupoId]);
       });
     }, [])
   );
@@ -77,6 +80,9 @@ export default function AccountStatementScreen() {
     }
   };
 
+  // En Mis gastos todo lo pagaste tú: no hay pagado ni pendiente
+  const soloPersonal = seleccionados.length > 0 && seleccionados.every((id) => grupos.find((g) => g.grupoId === id)?.esPersonal);
+  const nombreDe = (g: { nombreGrupo: string; esPersonal?: boolean }) => (g.esPersonal ? 'Mis gastos' : g.nombreGrupo);
   const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('-', ' '); // CAMBIO (mig2): "3 dic" en vez de "03-dic"
 
   const compartir = () => {
@@ -118,26 +124,38 @@ export default function AccountStatementScreen() {
             onChange={cambiarRango}
           />
         </View>
-        {/* CAMBIO: calendario en lugar de escribir AAAA-MM-DD */}
-        <DateField label="Desde" value={desde} onChange={(t) => { setDesde(t); setRango('Otro'); }} />
-        <DateField label="Hasta" value={hasta} onChange={(t) => { setHasta(t); setRango('Otro'); }} />
+        {/* CAMBIO: calendario en lugar de escribir AAAA-MM-DD. CAMBIO (mig4): solo con "Otro" */}
+        {rango === 'Otro' ? (
+          <>
+            <DateField label="Desde" value={desde} onChange={setDesde} />
+            <DateField label="Hasta" value={hasta} onChange={setHasta} />
+          </>
+        ) : null}
       </Section>
 
-      <Section title="Grupos" index={1} footer="Marca uno o varios grupos. Verás cuánto te tocó pagar en ese periodo y cuánto te falta.">
-        {grupos.map((g) => (
-          <Row
-            key={g.grupoId}
-            left={<Avatar nombre={g.nombreGrupo} size={34} />}
-            title={g.nombreGrupo}
-            chevron={false}
-            onPress={() => alternarGrupo(g.grupoId)}
-            right={
-              <View style={[styles.checkCirculo, seleccionados.includes(g.grupoId) && styles.checkActivo]}>
-                {seleccionados.includes(g.grupoId) ? <Ionicons name="checkmark" size={15} color="#FFFFFF" /> : null}
-              </View>
-            }
-          />
-        ))}
+      {/* CAMBIO (mig4): primero donde estás; los demás grupos solo si los agregas */}
+      <Section title="Incluye" index={1}>
+        {grupos
+          .filter((g) => g.grupoId === grupoActivo?.grupoId || verOtros || (seleccionados.includes(g.grupoId) && g.grupoId !== grupoActivo?.grupoId))
+          .sort((a, b) => (a.grupoId === grupoActivo?.grupoId ? -1 : b.grupoId === grupoActivo?.grupoId ? 1 : 0))
+          .map((g) => (
+            <Row
+              key={g.grupoId}
+              left={<Avatar nombre={nombreDe(g)} size={34} />}
+              title={nombreDe(g)}
+              chevron={false}
+              marcada={seleccionados.includes(g.grupoId)}
+              onPress={() => alternarGrupo(g.grupoId)}
+              right={
+                <View style={[styles.checkCirculo, seleccionados.includes(g.grupoId) && styles.checkActivo]}>
+                  {seleccionados.includes(g.grupoId) ? <Ionicons name="checkmark" size={15} color="#FFFFFF" /> : null}
+                </View>
+              }
+            />
+          ))}
+        {grupos.length > 1 && !verOtros ? (
+          <Row icon="add" tint="blue" title="Agregar otros grupos" chevron={false} onPress={() => setVerOtros(true)} />
+        ) : null}
       </Section>
 
       {/* NUEVO (mig2): mientras se arma, bloques que respiran; si falta algo, se dice qué */}
@@ -147,7 +165,7 @@ export default function AccountStatementScreen() {
           <Esqueleto alto={56} redondeo={12} />
         </View>
       ) : null}
-      {seleccionados.length === 0 ? <Text style={styles.aviso}>Marca al menos un grupo para ver tu estado de cuenta.</Text> : null}
+      {seleccionados.length === 0 ? <Text style={styles.aviso}>Marca al menos uno.</Text> : null}
       {desde > hasta ? <Text style={styles.aviso}>La fecha inicial no puede ser mayor a la final.</Text> : null}
 
       {estado && (
@@ -155,9 +173,11 @@ export default function AccountStatementScreen() {
           <FadeIn style={styles.resumen}>
               {/* CAMBIO (mig2): fechas legibles y aclara que es TU parte, no el gasto del grupo */}
               <Text style={styles.resumenLabel}>
-                Tu parte del {fechaLegible(desde)} al {fechaLegible(hasta)}
+                {soloPersonal ? 'Gastaste' : 'Tu parte'} del {fechaLegible(desde)} al {fechaLegible(hasta)}
               </Text>
               <Text style={styles.resumenTotal}>{formatMoney(estado.totalAsignado)}</Text>
+              {!soloPersonal ? (
+              <>
               <View style={{ marginTop: 14 }}>
                 <Progress
                   value={estado.totalAsignado > 0 ? estado.totalPagado / estado.totalAsignado : 0}
@@ -182,14 +202,15 @@ export default function AccountStatementScreen() {
                   <Text style={[styles.resumenValor, { color: colors.red }]}>{formatMoney(estado.totalPendiente)}</Text>
                 </View>
               </View>
+              </>
+              ) : null}
           </FadeIn>
 
           {estado.grupos.map((g, i) => (
             <Section
               key={g.grupoId}
               index={i + 1}
-              title={g.nombreGrupo}
-              footer={`Gasto total del grupo: ${formatMoney(g.totalGastosGrupo)} · Tu parte: ${formatMoney(g.totalAsignado)}`}
+              title={grupos.find((x) => x.grupoId === g.grupoId)?.esPersonal ? 'Mis gastos' : g.nombreGrupo}
             >
               {g.movimientos.length === 0 ? (
                 <Row title="Sin movimientos en este periodo" chevron={false} />
@@ -214,7 +235,7 @@ export default function AccountStatementScreen() {
           ))}
 
           {/* CAMBIO (mig2): PDF y Excel además de compartir como texto */}
-          <Section title="Exportar" index={estado.grupos.length + 1} footer="El PDF y el Excel llevan este mismo periodo y los grupos marcados.">
+          <Section title="Exportar" index={estado.grupos.length + 1}>
             <Row
               icon="document-text"
               tint="blue"
@@ -224,7 +245,7 @@ export default function AccountStatementScreen() {
             />
             <Row
               icon="grid"
-              tint="teal"
+              tint="blue"
               title="Descargar en Excel"
               onPress={() => exportar('excel')}
               right={exportando === 'excel' ? <ActivityIndicator /> : undefined}
