@@ -22,9 +22,8 @@ public class GastoService : IGastoService
         var cuotasGrupo = await _repo.ObtenerCuotasPorGrupoAsync(grupoId);
         var membresias = await _repo.ObtenerMembresiasGrupoAsync(grupoId); // NUEVO: el rol depende del grupo
 
-        var deudaIndividual = cuotasGrupo
-            .Where(c => c.UsuarioId == usuarioId && c.EstadoPago != "Pagado")
-            .Sum(c => c.MontoAsignado);
+        var cuotas = cuotasGrupo.Select(c => (c.UsuarioId, c.MontoAsignado, c.EstadoPago)).ToList();
+        var deudaIndividual = ReglasGrupo.Deuda(cuotas, usuarioId);
 
         var totalPorRecaudar = cuotasGrupo
             .Where(c => c.EstadoPago != "Pagado")
@@ -57,7 +56,8 @@ public class GastoService : IGastoService
                 UsuarioId = m.UsuarioId,
                 NombreCompleto = m.NombreCompleto,
                 Email = m.Email,
-                Rol = membresias.FirstOrDefault(x => x.UsuarioId == m.UsuarioId)?.Rol ?? "Miembro"
+                Rol = membresias.FirstOrDefault(x => x.UsuarioId == m.UsuarioId)?.Rol ?? "Miembro",
+                DeudaPendiente = ReglasGrupo.Deuda(cuotas, m.UsuarioId) // NUEVO (mig4)
             }).ToList()
         };
     }

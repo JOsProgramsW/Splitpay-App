@@ -76,6 +76,7 @@ public class MiembroGrupoDto
     public string NombreCompleto { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string Rol { get; set; } = string.Empty;
+    public decimal DeudaPendiente { get; set; } // NUEVO (mig4): se avisa antes de que salga o lo expulsen
 }
 
 public class GrupoResumenDto

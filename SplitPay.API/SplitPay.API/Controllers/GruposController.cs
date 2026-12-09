@@ -78,29 +78,10 @@ public class GruposController : GrupoControllerBase
         }
     }
 
+    /// <summary>NUEVO (damc2): el admin cambia el nombre y la descripción del grupo.</summary>
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarGrupoDto dto)
-    {
-        try
-        {
-            await _grupoService.ActualizarGrupoAsync(
-                ObtenerUsuarioIdDesdeToken(), id, dto);
-
-            return NoContent();
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-        return StatusCode(403, new { exito = false, mensaje = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { exito = false, mensaje = ex.Message });
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { exito = false, mensaje = ex.Message });
-        }
-    }
+    public Task<IActionResult> Actualizar(int id, [FromBody] ActualizarGrupoDto dto) =>
+        Ejecutar(() => _grupoService.ActualizarGrupoAsync(ObtenerUsuarioIdDesdeToken(), id, dto));
 
     /// <summary>Se une a un grupo existente con su código de invitación.</summary>
     [HttpPost("unirse")]
@@ -117,62 +98,36 @@ public class GruposController : GrupoControllerBase
         }
     }
 
+    /// <summary>NUEVO (damc2): la persona sale del grupo.</summary>
     [HttpPost("{id:int}/salir")]
-    public async Task<IActionResult> Salir(int id)
-    {
-        try
-        {
-         await _grupoService.SalirGrupoAsync(ObtenerUsuarioIdDesdeToken(), id);
-         return NoContent();
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-        return StatusCode(403, new { exito = false, mensaje = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-        return BadRequest(new { exito = false, mensaje = ex.Message });
-        }
-    }
+    public Task<IActionResult> Salir(int id) =>
+        Ejecutar(() => _grupoService.SalirGrupoAsync(ObtenerUsuarioIdDesdeToken(), id));
 
+    /// <summary>NUEVO (damc2): el admin saca a un miembro.</summary>
     [HttpDelete("{id:int}/miembros/{miembroId:int}")]
-    public async Task<IActionResult> ExpulsarMiembro(int id, int miembroId)
-    {
-        try
-        {
-        await _grupoService.ExpulsarMiembroAsync(
-            ObtenerUsuarioIdDesdeToken(), id, miembroId);
+    public Task<IActionResult> ExpulsarMiembro(int id, int miembroId) =>
+        Ejecutar(() => _grupoService.ExpulsarMiembroAsync(ObtenerUsuarioIdDesdeToken(), id, miembroId));
 
-        return NoContent();
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-        return StatusCode(403, new { exito = false, mensaje = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-        return BadRequest(new { exito = false, mensaje = ex.Message });
-        }
-    }
-
+    /// <summary>NUEVO (damc2): el admin le pasa la administración a otro miembro.</summary>
     [HttpPut("{id:int}/transferir-administracion")]
-    public async Task<IActionResult> TransferirAdministracion(
-    int id, [FromBody] TransferirAdministracionDto dto)
+    public Task<IActionResult> TransferirAdministracion(int id, [FromBody] TransferirAdministracionDto dto) =>
+        Ejecutar(() => _grupoService.TransferirAdministracionAsync(ObtenerUsuarioIdDesdeToken(), id, dto.NuevoAdminId));
+
+    // NUEVO (mig4): corre la acción y convierte los errores en 403 o 400 con su mensaje
+    private async Task<IActionResult> Ejecutar(Func<Task> accion)
     {
         try
         {
-        await _grupoService.TransferirAdministracionAsync(
-            ObtenerUsuarioIdDesdeToken(), id, dto.NuevoAdminId);
-
-        return NoContent();
+            await accion();
+            return NoContent();
         }
         catch (UnauthorizedAccessException ex)
         {
-        return StatusCode(403, new { exito = false, mensaje = ex.Message });
+            return StatusCode(403, new { exito = false, mensaje = ex.Message });
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
-        return BadRequest(new { exito = false, mensaje = ex.Message });
+            return BadRequest(new { exito = false, mensaje = ex.Message });
         }
     }
 }
