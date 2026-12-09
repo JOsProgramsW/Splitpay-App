@@ -172,7 +172,7 @@ export function SelectorModo({ abierta, onCerrar, pedido }: { abierta: boolean; 
               </View>
 
               <View style={styles.seccionFila}>
-                <Text style={[styles.seccion, { flex: 1 }]}>GRUPOS</Text>
+                <Text style={[styles.seccion, { flex: 1, marginBottom: 0 }]}>GRUPOS</Text>
                 {/* CAMBIO: con texto, para que se entienda sin adivinar qué hace cada ícono */}
                 <Pressable onPress={() => abrirHoja('unirse')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Unirme a un grupo" style={({ pressed }) => [styles.pildora, pressed && { opacity: 0.5 }]}>
                   <Ionicons name="enter-outline" size={17} color={colors.blue} />
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.groupedBackground, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, maxWidth: 560, alignSelf: 'center', width: '100%' },
   asa: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.fill, marginBottom: 14 },
   seccion: { ...type.footnote, fontWeight: '600', color: colors.secondaryLabel, paddingHorizontal: 16, marginBottom: 6 },
-  seccionFila: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 22, marginBottom: 2, paddingRight: 4 },
+  seccionFila: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 22, marginBottom: 10, paddingRight: 4 }, // CAMBIO: los botones se separan de la lista y quedan a la altura de «GRUPOS»
   pildora: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: colors.card },
   pildoraTexto: { ...type.subhead, color: colors.blue, fontWeight: '600' },
   tarjeta: { backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' },
