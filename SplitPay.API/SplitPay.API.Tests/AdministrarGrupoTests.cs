@@ -96,3 +96,39 @@ public class InvitacionesTests
         Assert.False(ReglasGrupo.EnlaceVigente(vence, vence.AddDays(1)));
     }
 }
+
+// NUEVO (mig4): quién le debe a quién
+public class SaldosTests
+{
+    // Ana (1) pagó el hotel de $900 entre 3: su parte ya está pagada; Beto (2) y Caro (3) le deben $300.
+    // Beto (2) pagó la cena de $90 entre 3: Ana y Caro le deben $30.
+    private static readonly List<(int, int, decimal, string)> Cuotas = new()
+    {
+        (1, 1, 300m, "Pagado"), (2, 1, 300m, "Pendiente"), (3, 1, 300m, "EnRevision"),
+        (1, 2, 30m, "Pendiente"), (2, 2, 30m, "Pagado"), (3, 2, 30m, "Pagado"),
+    };
+
+    [Fact]
+    public void Quien_pago_no_se_debe_a_si_mismo()
+    {
+        var (debes, teDeben) = ReglasGrupo.Saldos(Cuotas, 1);
+        Assert.Equal(new List<(int, decimal)> { (2, 30m) }, debes);
+        Assert.Equal(new List<(int, decimal)> { (3, 300m), (2, 300m) }.OrderBy(x => x.Item1), teDeben.OrderBy(x => x.Item1));
+    }
+
+    [Fact]
+    public void Lo_pagado_ya_no_se_debe()
+    {
+        var (debes, teDeben) = ReglasGrupo.Saldos(Cuotas, 3);
+        Assert.Equal(new List<(int, decimal)> { (1, 300m) }, debes); // en revisión todavía cuenta
+        Assert.Empty(teDeben);
+    }
+
+    [Fact]
+    public void Se_suma_por_persona()
+    {
+        var cuotas = new List<(int, int, decimal, string)> { (2, 1, 100m, "Pendiente"), (2, 1, 50m, "Pendiente") };
+        var (debes, _) = ReglasGrupo.Saldos(cuotas, 2);
+        Assert.Equal(new List<(int, decimal)> { (1, 150m) }, debes);
+    }
+}

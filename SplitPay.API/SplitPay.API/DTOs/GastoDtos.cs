@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace SplitPay.API.DTOs;
 
@@ -16,7 +16,7 @@ public class CreateGastoDto
     public decimal MontoTotal { get; set; }
 
     // NUEVO (pagos mixtos)
-    // Quién pagó la cuenta. Vacío = el grupo (como antes).
+    // Quién pagó la cuenta. CAMBIO (mig4): vacío = quien anota el gasto (ya no "el grupo").
     public int? PagadoPorId { get; set; }
 
     // Entre quiénes se divide. Vacío = entre todos los miembros.
@@ -77,6 +77,15 @@ public class MiembroGrupoDto
     public string Email { get; set; } = string.Empty;
     public string Rol { get; set; } = string.Empty;
     public decimal DeudaPendiente { get; set; } // NUEVO (mig4): se avisa antes de que salga o lo expulsen
+    public decimal PorCobrar { get; set; }      // NUEVO (mig4): lo que otros le deben a esta persona
+}
+
+// NUEVO (mig4): una deuda con una persona ("le debes $300 a Ana" / "Beto te debe $300")
+public class SaldoDto
+{
+    public int UsuarioId { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+    public decimal Monto { get; set; }
 }
 
 public class GrupoResumenDto
@@ -92,4 +101,7 @@ public class GrupoResumenDto
     public bool EsPersonal { get; set; }        // NUEVO (mig2, sin grupo)
     public decimal GastadoEsteMes { get; set; } // NUEVO (mig2): suma de los gastos de este mes
     public decimal? PresupuestoMensual { get; set; } // NUEVO (mig3)
+    public decimal TeDeben { get; set; }                 // NUEVO (mig4): lo que te deben a ti
+    public List<SaldoDto> Debes { get; set; } = new();   // NUEVO (mig4): a quién le debes
+    public List<SaldoDto> DeudoresTuyos { get; set; } = new(); // NUEVO (mig4): quién te debe
 }

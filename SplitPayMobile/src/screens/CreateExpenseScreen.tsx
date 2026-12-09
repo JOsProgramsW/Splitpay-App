@@ -28,7 +28,8 @@ const Casilla = ({ marcada }: { marcada: boolean }) => (
 
 // CAMBIO (iOS): formulario agrupado; la lógica de guardado es la misma.
 // NUEVO (pagos mixtos): filas "Pagó" y "Entre" dentro del mismo formulario.
-//   - Pagó: "El grupo" (como antes, lo cobra el admin) o un miembro que pagó la cuenta.
+//   - Pagó: el miembro que pagó la cuenta. CAMBIO (mig4): por defecto tú; ya no existe "El grupo",
+//     porque confundía (todos, hasta quien pagó, quedaban debiendo).
 //   - Entre: todos los miembros o solo algunos.
 //   Al tocar una fila se abre su lista de opciones debajo, como en Ajustes de iOS.
 export default function CreateExpenseScreen({ navigation, route }: Props) {
@@ -44,7 +45,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 
   // NUEVO (pagos mixtos)
   const [miembros, setMiembros] = useState<MiembroGrupo[]>([]);
-  const [pagadoPorId, setPagadoPorId] = useState<number | null>(null); // null = el grupo
+  const [pagadoPorId, setPagadoPorId] = useState<number | null>(user?.usuarioId ?? null); // CAMBIO (mig4): por defecto tú
   const [participantes, setParticipantes] = useState<number[]>([]);
   const [abierto, setAbierto] = useState<'pago' | 'entre' | null>(null);
   // NUEVO (mig3): montos fijados por persona (usuarioId → monto) y de quién está abierta la hoja "…"
@@ -176,24 +177,12 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
     <Row
       key="pago"
       title="Pagó"
-      value={pagadoPorId ? nombre(pagadoPorId) : 'El grupo'}
+      value={pagadoPorId ? nombre(pagadoPorId) : ''}
       onPress={() => setAbierto(abierto === 'pago' ? null : 'pago')}
     />,
   ];
   if (abierto === 'pago') {
     filasCuenta.push(
-      <Row
-        key="pago-grupo"
-        title="El grupo"
-        subtitle="Lo cobra el administrador"
-        left={<View style={styles.sangria} />}
-        right={<Palomita visible={pagadoPorId === null} />}
-        chevron={false}
-        onPress={() => {
-          setPagadoPorId(null);
-          setAbierto(null);
-        }}
-      />,
       ...miembros.map((m) => (
         <Row
           key={`pago-${m.usuarioId}`}
@@ -254,11 +243,10 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   }
 
   const nombreSimple = (id: number) => miembros.find((x) => x.usuarioId === id)?.nombreCompleto ?? 'Usuario';
-  const pieCuenta = !pagadoPorId
-    ? 'El grupo cobra el gasto y el administrador aprueba los pagos.'
-    : pagadoPorId === user?.usuarioId
-      ? 'Tú pagaste la cuenta: tu parte queda pagada, los demás te pagan a ti y tú apruebas sus pagos.'
-      : `${nombreSimple(pagadoPorId)} pagó la cuenta: su parte queda pagada, los demás le pagan y ${nombreSimple(pagadoPorId)} aprueba los pagos.`;
+  // CAMBIO (mig4): más corto
+  const pieCuenta = !pagadoPorId || pagadoPorId === user?.usuarioId
+    ? 'Cada quien te paga su parte a ti.'
+    : `Cada quien le paga su parte a ${nombreSimple(pagadoPorId).split(' ')[0]}.`;
 
   return (
     <View style={{ flex: 1 }}>

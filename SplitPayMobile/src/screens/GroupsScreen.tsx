@@ -255,12 +255,12 @@ export default function GroupsScreen() {
               <View style={styles.resumenFila}>
                 <Dato etiqueta="Gastado" valor={formatMoney(totales.gastado)} />
                 <Dato etiqueta="Gastos" valor={String(totales.gastos)} />
-                <Dato etiqueta="Por cobrar" valor={formatMoney(totales.porCobrar)} />
+                <Dato etiqueta="Sin pagar" valor={formatMoney(totales.porCobrar)} />
               </View>
               {totales.cobrado + totales.porCobrar > 0 ? (
                 <View style={{ gap: 6 }}>
                   <Progress value={totales.cobrado / (totales.cobrado + totales.porCobrar)} />
-                  <Text style={styles.resumenNota}>Cobrado {formatMoney(totales.cobrado)} de {formatMoney(totales.cobrado + totales.porCobrar)}</Text>
+                  <Text style={styles.resumenNota}>Pagado {formatMoney(totales.cobrado)} de {formatMoney(totales.cobrado + totales.porCobrar)}</Text>
                 </View>
               ) : null}
             </FadeIn>
@@ -272,12 +272,20 @@ export default function GroupsScreen() {
               {miembros.map((m) => {
                 const tocable = esAdmin && m.usuarioId !== user?.usuarioId && m.rol !== 'Admin';
                 const deuda = m.deudaPendiente ?? 0;
+                const leDeben = m.porCobrar ?? 0; // NUEVO (mig4)
+                const yo = m.usuarioId === user?.usuarioId;
                 return (
                   <Row
                     key={m.usuarioId}
                     left={<Avatar nombre={m.nombreCompleto} size={40} />}
                     title={m.usuarioId === user?.usuarioId ? 'Tú' : m.nombreCompleto}
-                    subtitle={(esAdmin || m.usuarioId === user?.usuarioId) && deuda > 0 ? `Debe ${formatMoney(deuda)}` : undefined}
+                    subtitle={
+                      deuda > 0
+                        ? `${yo ? 'Debes' : 'Debe'} ${formatMoney(deuda)}`
+                        : leDeben > 0
+                        ? `${yo ? 'Te deben' : 'Le deben'} ${formatMoney(leDeben)}`
+                        : 'Al corriente'
+                    }
                     right={m.rol === 'Admin' ? <Text style={styles.admin}>Admin</Text> : undefined}
                     onPress={tocable ? () => administrarMiembro(m) : undefined}
                     chevron={false}

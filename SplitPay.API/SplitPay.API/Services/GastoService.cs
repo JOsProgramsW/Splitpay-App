@@ -1,4 +1,4 @@
-﻿using SplitPay.API.DTOs;
+using SplitPay.API.DTOs;
 using SplitPay.API.Models;
 using SplitPay.API.Repositories;
 
@@ -22,20 +22,28 @@ public class GastoService : IGastoService
         var cuotasGrupo = await _repo.ObtenerCuotasPorGrupoAsync(grupoId);
         var membresias = await _repo.ObtenerMembresiasGrupoAsync(grupoId); // NUEVO: el rol depende del grupo
 
-        var cuotas = cuotasGrupo.Select(c => (c.UsuarioId, c.MontoAsignado, c.EstadoPago)).ToList();
-        var deudaIndividual = ReglasGrupo.Deuda(cuotas, usuarioId);
+        // CAMBIO (mig4): cada cuota se le debe a quien pagó el gasto. Los gastos viejos sin "Pagó"
+        // (lo cobraba el grupo) se le deben al administrador.
+        var gastosGrupo = await _repo.ObtenerGastosPorGrupoAsync(grupoId);
+        var adminId = membresias.FirstOrDefault(x => x.Rol == "Admin")?.UsuarioId ?? 0;
+        var cobradorDe = gastosGrupo.ToDictionary(g => g.GastoId, g => g.PagadoPorId ?? adminId);
+        var deudas = cuotasGrupo
+            .Select(c => (c.UsuarioId, cobradorDe.GetValueOrDefault(c.GastoId, adminId), c.MontoAsignado, c.EstadoPago))
+            .ToList();
+        string nombreDe(int id) => miembros.FirstOrDefault(m => m.UsuarioId == id)?.NombreCompleto ?? "Alguien que salió del grupo";
+        List<SaldoDto> aDto(List<(int UsuarioId, decimal Monto)> lista) =>
+            lista.Select(x => new SaldoDto { UsuarioId = x.UsuarioId, Nombre = nombreDe(x.UsuarioId), Monto = x.Monto }).ToList();
+        var (debes, teDeben) = ReglasGrupo.Saldos(deudas, usuarioId);
+        var deudaIndividual = debes.Sum(x => x.Monto);
 
-        var totalPorRecaudar = cuotasGrupo
-            .Where(c => c.EstadoPago != "Pagado")
-            .Sum(c => c.MontoAsignado);
-
-        var totalRecaudado = cuotasGrupo
-            .Where(c => c.EstadoPago == "Pagado")
-            .Sum(c => c.MontoAsignado);
+        // CAMBIO (mig4): por cobrar = lo que se debe entre miembros; cobrado = lo que ya se pagó
+        // (sin contar la parte de quien pagó, que no se cobra)
+        var totalPorRecaudar = deudas.Where(d => d.EstadoPago != "Pagado" && d.UsuarioId != d.Item2).Sum(d => d.MontoAsignado);
+        var totalRecaudado = deudas.Where(d => d.EstadoPago == "Pagado" && d.UsuarioId != d.Item2).Sum(d => d.MontoAsignado);
 
         // NUEVO (mig2): lo que se gastó este mes (para "Mis gastos" personales)
         var inicioMes = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-        var gastadoEsteMes = (await _repo.ObtenerGastosPorGrupoAsync(grupoId))
+        var gastadoEsteMes = gastosGrupo
             .Where(g => g.FechaGasto >= inicioMes)
             .Sum(g => g.MontoTotal);
 
@@ -51,13 +59,17 @@ public class GastoService : IGastoService
             EsPersonal = grupo.EsPersonal,
             GastadoEsteMes = gastadoEsteMes,
             PresupuestoMensual = grupo.PresupuestoMensual, // NUEVO (mig3)
+            TeDeben = teDeben.Sum(x => x.Monto),
+            Debes = aDto(debes),
+            DeudoresTuyos = aDto(teDeben),
             Miembros = miembros.Select(m => new MiembroGrupoDto
             {
                 UsuarioId = m.UsuarioId,
                 NombreCompleto = m.NombreCompleto,
                 Email = m.Email,
                 Rol = membresias.FirstOrDefault(x => x.UsuarioId == m.UsuarioId)?.Rol ?? "Miembro",
-                DeudaPendiente = ReglasGrupo.Deuda(cuotas, m.UsuarioId) // NUEVO (mig4)
+                DeudaPendiente = ReglasGrupo.Saldos(deudas, m.UsuarioId).Debes.Sum(x => x.Monto), // NUEVO (mig4)
+                PorCobrar = ReglasGrupo.Saldos(deudas, m.UsuarioId).TeDeben.Sum(x => x.Monto)
             }).ToList()
         };
     }
@@ -69,8 +81,10 @@ public class GastoService : IGastoService
             throw new InvalidOperationException("El grupo no tiene miembros activos para prorratear el gasto.");
 
         // NUEVO (pagos mixtos): "Pagó" y "Entre". Si no se mandan, queda igual que antes (todos, lo cobra el grupo).
+        // CAMBIO (mig4): si no se dice quién pagó, pagó quien lo anota (ya no "el grupo")
+        var pagadoPorId = dto.PagadoPorId ?? creadoPorId;
         var (participantes, error) = ReglasPago.ValidarReparto(
-            miembros.Select(m => m.UsuarioId).ToList(), dto.PagadoPorId, dto.ParticipantesIds);
+            miembros.Select(m => m.UsuarioId).ToList(), pagadoPorId, dto.ParticipantesIds);
         if (participantes == null)
             throw new ArgumentException(error);
 
@@ -95,14 +109,14 @@ public class GastoService : IGastoService
             Descripcion = dto.Descripcion?.Trim(),
             MontoTotal = dto.MontoTotal,
             FechaGasto = fecha ?? DateTime.Now,
-            PagadoPorId = dto.PagadoPorId // NUEVO (pagos mixtos)
+            PagadoPorId = pagadoPorId // NUEVO (pagos mixtos)
         };
 
         var cuotas = new List<CuotaIndividual>();
         for (int i = 0; i < participantes.Count; i++)
         {
             // NUEVO (pagos mixtos): quien pagó la cuenta ya cubrió su propia parte
-            bool esQuienPago = participantes[i] == dto.PagadoPorId || esPersonal;
+            bool esQuienPago = participantes[i] == pagadoPorId || esPersonal;
             cuotas.Add(new CuotaIndividual
             {
                 UsuarioId = participantes[i],

@@ -57,6 +57,14 @@ export interface MiembroGrupo {
   email: string;
   rol: string;
   deudaPendiente?: number; // NUEVO (mig4): lo que aún debe en el grupo
+  porCobrar?: number; // NUEVO (mig4): lo que otros le deben
+}
+
+// NUEVO (mig4): una deuda con una persona
+export interface Saldo {
+  usuarioId: number;
+  nombre: string;
+  monto: number;
 }
 
 export interface GrupoResumen {
@@ -71,4 +79,7 @@ export interface GrupoResumen {
   esPersonal?: boolean; // NUEVO (mig2): "Mis gastos" (sin grupo)
   gastadoEsteMes?: number; // NUEVO (mig2)
   presupuestoMensual?: number | null; // NUEVO (mig3): lo define el admin; null = sin presupuesto
+  teDeben?: number; // NUEVO (mig4)
+  debes?: Saldo[]; // NUEVO (mig4): a quién le debes
+  deudoresTuyos?: Saldo[]; // NUEVO (mig4): quién te debe
 }

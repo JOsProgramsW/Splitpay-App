@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { gastoService } from '../services/gastoService';
 import { cuotaService } from '../services/cuotaService';
-import { GastoResponse, GrupoResumen } from '../types/gastos';
+import { GastoResponse, GrupoResumen, Saldo } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
 import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button, useContador, Esqueleto } from '../components/IOS';
 import { useEsAncho } from '../utils/pantalla';
@@ -167,12 +167,10 @@ export default function HomeScreen() {
       ref: heroRef,
       y: () => 0,
       icon: 'wallet',
-      titulo: esPersonal ? 'Lo que gastas' : 'Lo que debes',
+      titulo: esPersonal ? 'Lo que gastas' : 'Quién le debe a quién',
       texto: esPersonal
         ? 'Aquí ves cuánto llevas gastado este mes. Cada gasto que anotes se suma aquí.'
-        : esAdmin
-        ? 'Aquí ves cuánto te falta pagar en este grupo. Como administrador también ves cuánto se ha cobrado entre todos.'
-        : 'Aquí ves cuánto te falta pagar en este grupo. Cuando llegue a $0.00, estás al corriente.',
+        : 'Quien paga un gasto lo anota; los demás le deben su parte. Aquí ves a quién le debes, o quién te debe a ti.',
     },
     {
       ref: gridRef,
@@ -208,15 +206,22 @@ export default function HomeScreen() {
     },
   ];
 
-  const porRecaudar = resumen?.totalPorRecaudarGrupo ?? 0;
-  const recaudado = resumen?.totalRecaudadoGrupo ?? 0;
-  const avance = porRecaudar + recaudado > 0 ? recaudado / (porRecaudar + recaudado) : 0;
   const deuda = resumen?.deudaPendienteIndividual ?? 0;
+  const teDeben = resumen?.teDeben ?? 0; // NUEVO (mig4)
+  // NUEVO (mig4): "A Ana $300 · a Beto $30" o "Beto $300 · Caro $300"
+  const personas = (lista: Saldo[] | undefined, aQuien: boolean) => {
+    const l = lista ?? [];
+    const texto = l
+      .slice(0, 2)
+      .map((x, i) => `${aQuien ? (i === 0 ? 'A ' : 'a ') : ''}${x.nombre.split(' ')[0]} ${formatMoney(x.monto)}`)
+      .join(' · ');
+    return l.length > 2 ? `${texto} y ${l.length - 2} más` : texto;
+  };
   const hoy = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   // NUEVO (mig3): saludo según la hora y el monto principal que "cuenta" al aparecer
   const hora = new Date().getHours();
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
-  const montoHero = useContador(esPersonal ? resumen?.gastadoEsteMes ?? 0 : deuda);
+  const montoHero = useContador(esPersonal ? resumen?.gastadoEsteMes ?? 0 : deuda > 0 ? deuda : teDeben);
 
   const acciones: { icon: IconName; tint: TintName; titulo: string; sub: string; ir: () => void; soloAdmin?: boolean }[] = [
     // CAMBIO (mig3): Gastos y Nuevo gasto ya están en la barra de pestañas (no se repiten aquí)
@@ -308,30 +313,22 @@ export default function HomeScreen() {
               </>
             ) : (
             <>
-            <Text style={styles.heroLabel}>Tu deuda pendiente</Text>
+            {/* CAMBIO (mig4): dice a quién le debes o quién te debe, por nombre */}
+            <Text style={styles.heroLabel}>{deuda > 0 ? 'Debes' : teDeben > 0 ? 'Te deben' : 'Estás al corriente'}</Text>
             <Text style={styles.heroMonto}>{formatMoney(montoHero)}</Text>
-            {deuda === 0 ? (
+            {deuda > 0 || teDeben > 0 ? (
+              <Text style={styles.heroSub} numberOfLines={2}>{personas(deuda > 0 ? resumen?.debes : resumen?.deudoresTuyos, deuda > 0)}</Text>
+            ) : (
               <View style={styles.alCorriente}>
                 <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                <Text style={[styles.heroSub, { color: '#FFFFFF', marginTop: 0 }]}>Estás al corriente</Text>
+                <Text style={[styles.heroSub, { color: '#FFFFFF', marginTop: 0 }]}>No debes nada y nadie te debe</Text>
               </View>
-            ) : (
-              <Text style={styles.heroSub}>Lo que te falta pagar en {grupoActivo?.nombreGrupo}</Text>
             )}
-
-            {esAdmin && porRecaudar + recaudado > 0 ? (
+            {deuda > 0 && teDeben > 0 ? (
               <View style={styles.heroStats}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <View>
-                    <Text style={styles.statLabel}>Ya cobrado (todo el grupo)</Text>
-                    <Text style={styles.statValor}>{formatMoney(recaudado)}</Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.statLabel}>Falta cobrar</Text>
-                    <Text style={styles.statValor}>{formatMoney(porRecaudar)}</Text>
-                  </View>
-                </View>
-                <Progress value={avance} color="#FFFFFF" track="rgba(255,255,255,0.25)" height={6} />
+                <Text style={styles.statLabel}>Te deben</Text>
+                <Text style={styles.statValor}>{formatMoney(teDeben)}</Text>
+                <Text style={[styles.statLabel, { marginTop: 2 }]} numberOfLines={1}>{personas(resumen?.deudoresTuyos, false)}</Text>
               </View>
             ) : null}
             </>

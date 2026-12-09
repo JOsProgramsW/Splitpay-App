@@ -52,4 +52,24 @@ public static class ReglasGrupo
     {
         return cuotas.Where(c => c.usuarioId == usuarioId && c.estado != "Pagado").Sum(c => c.monto);
     }
+
+    /// <summary>
+    /// NUEVO (mig4): quién le debe a quién. Cada cuota sin pagar es una deuda de su dueño con quien
+    /// pagó el gasto (el cobrador). La parte de quien pagó no cuenta: no se debe a sí mismo.
+    /// Devuelve, para un usuario, a quién le debe y quién le debe a él, sumado por persona.
+    /// </summary>
+    public static (List<(int UsuarioId, decimal Monto)> Debes, List<(int UsuarioId, decimal Monto)> TeDeben) Saldos(
+        IEnumerable<(int deudorId, int cobradorId, decimal monto, string estado)> cuotas, int usuarioId)
+    {
+        var pendientes = cuotas.Where(c => c.estado != "Pagado" && c.deudorId != c.cobradorId).ToList();
+        var debes = pendientes.Where(c => c.deudorId == usuarioId)
+            .GroupBy(c => c.cobradorId)
+            .Select(g => (g.Key, g.Sum(c => c.monto)))
+            .OrderByDescending(x => x.Item2).ToList();
+        var teDeben = pendientes.Where(c => c.cobradorId == usuarioId)
+            .GroupBy(c => c.deudorId)
+            .Select(g => (g.Key, g.Sum(c => c.monto)))
+            .OrderByDescending(x => x.Item2).ToList();
+        return (debes, teDeben);
+    }
 }
