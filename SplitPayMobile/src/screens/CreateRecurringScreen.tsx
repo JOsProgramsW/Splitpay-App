@@ -73,7 +73,7 @@ export default function CreateRecurringScreen() {
       {/* CAMBIO (iOS v2): vista previa con icono según el concepto */}
       <View style={styles.cabecera}>
         <IconTile {...iconoDeGasto(concepto)} size={60} />
-        <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim() || 'Nuevo pago periódico'}</Text>
+        <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim() || 'Nuevo pago fijo'}</Text>
         <View style={styles.cabeceraFila}>
           <Ionicons name="repeat" size={15} color={colors.blue} />
           <Text style={styles.cabeceraSub}>Cada {periodo}</Text>

@@ -54,7 +54,7 @@ export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
           <Text style={[styles.fecha, { flex: 1 }]} numberOfLines={1}>
             {esPersonal ? fecha : `${quien} · ${fechaCorta}`}
           </Text>
-          {esPeriodico ? <Chip icon="repeat" text="Periódico" color={colors.secondaryLabel} /> : null}
+          {esPeriodico ? <Chip icon="repeat" text="Cada mes" color={colors.secondaryLabel} /> : null}
           {!esPersonal && tuParte ? <Chip text={tuParte.texto} color={tuParte.color} /> : null}
         </View>
       </View>

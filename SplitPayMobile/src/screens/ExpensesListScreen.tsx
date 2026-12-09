@@ -98,9 +98,9 @@ export default function ExpensesListScreen() {
           <>
           <Progress value={total ? cobrado / total : 0} />
           <View style={styles.resumenFila}>
-            <Text style={styles.resumenDato}>Partes pagadas {formatMoney(cobrado)}</Text>
+            <Text style={styles.resumenDato}>Ya pagado {formatMoney(cobrado)}</Text>
             <Text style={styles.resumenDato}>
-              {liquidados} de {gastos.length} liquidados
+              {liquidados} de {gastos.length} pagados por todos
             </Text>
           </View>
           </>

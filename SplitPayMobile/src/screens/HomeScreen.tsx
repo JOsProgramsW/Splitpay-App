@@ -118,11 +118,17 @@ export default function HomeScreen() {
   };
   const refresco = useRefresco(cargarDashboard); // NUEVO (mig2): ya no se activa solo al volver a la pantalla
 
+  // CAMBIO: al volver a Inicio se queda lo que ya se veía mientras se actualiza (antes se quedaba en blanco).
+  // Solo se limpia cuando cambias de grupo.
+  const grupoMostrado = useRef<number | undefined>(undefined);
   useFocusEffect(
     useCallback(() => {
-      setResumen(null);
-      setUltimosGastos([]);
-      setTotalGastos(0);
+      if (grupoMostrado.current !== grupoActivo?.grupoId) {
+        setResumen(null);
+        setUltimosGastos([]);
+        setTotalGastos(0);
+        grupoMostrado.current = grupoActivo?.grupoId;
+      }
       setErrorDashboard(false);
       cargarDashboard();
       return () => { cargaActual.current++; };
@@ -195,9 +201,9 @@ export default function HomeScreen() {
       titulo: 'Lo que puedes hacer',
       // CAMBIO (mig3): Nuevo gasto y Gastos ya no están aquí, se movieron a la barra de abajo
       texto: esPersonal
-        ? 'Periódicos repite Netflix o la renta cada mes, y en Estado de cuenta lo descargas en PDF o Excel.'
+        ? 'Pagos fijos repite Netflix o la renta cada mes, y en Estado de cuenta lo descargas en PDF o Excel.'
         : esAdmin
-        ? 'Periódicos repite la renta o la luz cada mes, y en Estado de cuenta ves lo de cada miembro.'
+        ? 'Pagos fijos repite la renta o la luz cada mes, y en Estado de cuenta ves lo de cada miembro.'
         : 'En Estado de cuenta ves lo que has pagado y lo que te falta.',
     },
     {
@@ -249,7 +255,7 @@ export default function HomeScreen() {
 
   const acciones: { icon: IconName; tint: TintName; titulo: string; sub: string; ir: () => void; soloAdmin?: boolean }[] = [
     // CAMBIO (mig3): Gastos y Nuevo gasto ya están en la barra de pestañas (no se repiten aquí)
-    { icon: 'repeat', tint: 'blue', titulo: 'Periódicos', sub: 'Renta, luz, internet', ir: () => navigation.navigate('Recurring') },
+    { icon: 'repeat', tint: 'blue', titulo: 'Pagos fijos', sub: 'Renta, luz, internet', ir: () => navigation.navigate('Recurring') },
     { icon: 'document-text', tint: 'blue', titulo: 'Estado de cuenta', sub: 'En PDF o Excel', ir: () => navigation.navigate('Statement') },
   ];
   const proximos = proximosCobros(periodicos).slice(0, 3); // NUEVO (mig2)
@@ -313,7 +319,8 @@ export default function HomeScreen() {
           onPress={() => navigation.navigate(esPersonal ? 'Profile' : 'Groups')}
           accessibilityLabel={esPersonal ? 'Mi perfil' : 'Información del grupo'}
         >
-          <Avatar nombre={esPersonal ? user?.nombreCompleto ?? '?' : grupoActivo.nombreGrupo} size={44} />
+          {/* CAMBIO: el grupo se ve como grupo (ícono de personas), no como si fuera tu foto */}
+          {esPersonal ? <Avatar nombre={user?.nombreCompleto ?? '?'} size={44} /> : <IconTile icon="people" tint="blue" size={44} />}
         </Pressy>
       </View>
       <SelectorModo abierta={verGrupos} onCerrar={() => setVerGrupos(false)} />

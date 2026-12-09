@@ -14,7 +14,6 @@ import { resumenDelMes, nombreMes, parsearMonto } from '../utils/resumenMes';
 import { useRefresco } from '../utils/refresco';
 import { storage } from '../utils/storage';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
-import { ExpenseCard } from '../components/ExpenseCard';
 import { EstadoVacio } from '../components/EstadoVacio';
 
 // NUEVO (mig3): Resumen del mes.
@@ -195,20 +194,8 @@ export default function ResumenScreen() {
             ))}
           </Section>
 
-          {!esPersonal && gastos ? (
-            <Section title="Movimientos del mes" index={2}>
-              {gastos.filter((g) => {
-                const fecha = new Date(g.fechaGasto);
-                return fecha.getFullYear() === periodo.anio && fecha.getMonth() === periodo.mes;
-              }).map((g) => (
-                <Pressy key={g.gastoId} onPress={() => navigation.navigate('ExpenseDetail', { gastoId: g.gastoId })}>
-                  <ExpenseCard gasto={g} />
-                </Pressy>
-              ))}
-            </Section>
-          ) : null}
-
-          {esPersonal && r.mayor ? (
+          {/* CAMBIO: sin «Movimientos del mes» (ya están en Gastos); el gasto más grande también en grupos */}
+          {r.mayor ? (
             <Section title={esPersonal ? "Tu gasto más grande" : "El gasto más grande"} index={2}>
               <Row
                 title={r.mayor.concepto}

@@ -8,7 +8,7 @@ import { grupoService } from '../services/grupoService';
 import { gastoService } from '../services/gastoService';
 import { MiGrupo } from '../types/grupos';
 import { MiembroGrupo } from '../types/gastos';
-import { Section, Row, Button, Avatar, FadeIn, IconTile, Progress } from '../components/IOS';
+import { Section, Row, Button, Avatar, FadeIn, IconTile } from '../components/IOS';
 import { BotonEncabezado } from '../navigation/BotonEncabezado';
 import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { Hoja, CampoHoja } from '../components/Hoja';
@@ -36,8 +36,10 @@ export default function GroupsScreen() {
 
   const [grupos, setGrupos] = useState<MiGrupo[]>([]);
   const [miembros, setMiembros] = useState<MiembroGrupo[]>([]);
-  // NUEVO (mig4): resumen del grupo (gastado, número de gastos, cobrado y por cobrar)
-  const [totales, setTotales] = useState<{ gastado: number; gastos: number; cobrado: number; porCobrar: number } | null>(null);
+  // NUEVO (mig4): resumen del grupo (gastado y número de gastos)
+  const [totales, setTotales] = useState<{ gastado: number; gastos: number } | null>(null);
+  // CAMBIO: la cuenta con cada persona es la misma que en Inicio (neto contigo), así nadie ve dos cantidades
+  const [cuentas, setCuentas] = useState<Record<number, number>>({});
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [hoja, setHoja] = useState<HojaAbierta>(null); // NUEVO (mig4)
@@ -78,9 +80,8 @@ export default function GroupsScreen() {
         setTotales({
           gastado: gastos.reduce((suma, g) => suma + g.montoTotal, 0),
           gastos: gastos.length,
-          cobrado: resumen.totalRecaudadoGrupo,
-          porCobrar: resumen.totalPorRecaudarGrupo,
         });
+        setCuentas(Object.fromEntries((resumen.cuentas ?? []).map((c) => [c.usuarioId, c.monto])));
       } else setMiembros([]);
     } catch (error) {
       console.error('Error al cargar grupos:', error);
@@ -103,7 +104,7 @@ export default function GroupsScreen() {
   // NUEVO (mig4): invitar con un ícono arriba a la derecha
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: personalActivo ? undefined : () => <BotonEncabezado icono="person-add-outline" etiqueta="Invitar con enlace o QR" onPress={() => setHoja('invitar')} />,
+      headerRight: personalActivo ? undefined : () => <BotonEncabezado icono="person-add-outline" texto="Invitar" etiqueta="Invitar con enlace o QR" onPress={() => setHoja('invitar')} />,
     });
   }, [navigation, personalActivo]);
 
@@ -228,7 +229,7 @@ export default function GroupsScreen() {
         <>
           {/* 1. Encabezado del grupo, como en WhatsApp */}
           <FadeIn style={styles.cabecera}>
-            {personalActivo ? <IconTile icon="person" tint="blue" size={88} /> : <Avatar nombre={grupoActivo.nombreGrupo} size={88} />}
+            {personalActivo ? <IconTile icon="person" tint="blue" size={88} /> : <IconTile icon="people" tint="blue" size={88} />}
             <View style={styles.nombreFila}>
               <Text style={styles.nombre} numberOfLines={2} accessibilityRole="header">
                 {grupoActivo.nombreGrupo}
@@ -255,14 +256,7 @@ export default function GroupsScreen() {
               <View style={styles.resumenFila}>
                 <Dato etiqueta="Gastado" valor={formatMoney(totales.gastado)} />
                 <Dato etiqueta="Gastos" valor={String(totales.gastos)} />
-                <Dato etiqueta="Sin pagar" valor={formatMoney(totales.porCobrar)} />
               </View>
-              {totales.cobrado + totales.porCobrar > 0 ? (
-                <View style={{ gap: 6 }}>
-                  <Progress value={totales.cobrado / (totales.cobrado + totales.porCobrar)} />
-                  <Text style={styles.resumenNota}>Pagado {formatMoney(totales.cobrado)} de {formatMoney(totales.cobrado + totales.porCobrar)}</Text>
-                </View>
-              ) : null}
             </FadeIn>
           ) : null}
 
@@ -271,22 +265,19 @@ export default function GroupsScreen() {
             <Section title={plural(miembros.length || actual?.totalMiembros || 1, 'miembro')} index={1}>
               {miembros.map((m) => {
                 const tocable = esAdmin && m.usuarioId !== user?.usuarioId && m.rol !== 'Admin';
-                const deuda = m.deudaPendiente ?? 0;
-                const leDeben = m.porCobrar ?? 0; // NUEVO (mig4)
                 const yo = m.usuarioId === user?.usuarioId;
+                // Neto contigo: + te debe, − le debes. Para ti, la suma de todas tus cuentas.
+                const neto = yo ? Object.values(cuentas).reduce((a, b) => a + b, 0) : cuentas[m.usuarioId] ?? 0;
+                const subtitulo = yo
+                  ? neto > 0.005 ? `Te deben ${formatMoney(neto)}` : neto < -0.005 ? `Debes ${formatMoney(-neto)}` : 'Estás al corriente'
+                  : neto > 0.005 ? `Te debe ${formatMoney(neto)}` : neto < -0.005 ? `Le debes ${formatMoney(-neto)}` : 'A mano contigo';
                 return (
                   <Row
                     key={m.usuarioId}
                     left={<Avatar nombre={m.nombreCompleto} size={40} />}
-                    title={m.usuarioId === user?.usuarioId ? 'Tú' : m.nombreCompleto}
-                    subtitle={
-                      deuda > 0
-                        ? `${yo ? 'Debes' : 'Debe'} ${formatMoney(deuda)}`
-                        : leDeben > 0
-                        ? `${yo ? 'Te deben' : 'Le deben'} ${formatMoney(leDeben)}`
-                        : 'Al corriente'
-                    }
-                    right={m.rol === 'Admin' ? <Text style={styles.admin}>Admin</Text> : undefined}
+                    title={yo ? 'Tú' : m.nombreCompleto}
+                    subtitle={subtitulo}
+                    right={m.rol === 'Admin' ? <Text style={styles.admin}>Administrador</Text> : undefined}
                     onPress={tocable ? () => administrarMiembro(m) : undefined}
                     chevron={false}
                     hint={tocable ? 'Abre las opciones para este miembro' : undefined}

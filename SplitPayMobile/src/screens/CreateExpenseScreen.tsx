@@ -276,7 +276,8 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       {/* CAMBIO (iOS v2): vista previa con icono según el concepto */}
       <View style={styles.cabecera}>
         <IconTile {...iconoDeGasto(concepto)} size={60} />
-        <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim() || 'Nuevo gasto'}</Text>
+        {/* CAMBIO: sin concepto no se repite «Nuevo gasto» (ya está arriba) */}
+        {concepto.trim() ? <Text style={styles.cabeceraTitulo} numberOfLines={1}>{concepto.trim()}</Text> : null}
       </View>
 
       <Section title="Gasto">
@@ -307,20 +308,28 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         footer={
           hayFijos
             ? 'Quien tiene monto propio paga eso; lo demás se reparte en partes iguales.'
-            : 'Para cambiar el monto de una persona, toca Dividir entre y después el botón de tres puntos.'
+            : 'Toca a una persona para cambiar cuánto le toca.'
         }
       >
         {/* NUEVO (mig3): con montos propios se ve lo de cada quien en lugar de una sola cuota */}
         {miembros.length > 0 ? (
           <View style={styles.varia}>
             <Text style={styles.variaTitulo}>{pagadoPorId ? `${nombreSimple(pagadoPorId).split(' ')[0]} pagó la cuenta` : 'Reparto'}</Text>
+            {/* CAMBIO: cada persona se toca aquí mismo para cambiar cuánto le toca (antes había que buscar los tres puntos) */}
             {enOrden.map((id) => (
-              <View key={id} style={styles.variaFila}>
-                <Text style={styles.variaNombre} numberOfLines={1}>{nombre(id)}{id === pagadoPorId ? ' · parte cubierta' : ''}</Text>
+              <Pressable
+                key={id}
+                onPress={() => setHojaDe(id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Cambiar cuánto le toca a ${nombreSimple(id)}`}
+                style={({ pressed }) => [styles.variaFila, pressed && { opacity: 0.5 }]}
+              >
+                <Text style={styles.variaNombre} numberOfLines={1}>{nombre(id)}{id === pagadoPorId ? ' · ya pagó' : ''}</Text>
                 <Text style={[styles.variaMonto, fijos[id] !== undefined && { color: colors.blue }]}>
                   {formatMoney(reparto.montos[id] ?? 0)}
                 </Text>
-              </View>
+                <Ionicons name="pencil" size={15} color={colors.blue} />
+              </Pressable>
             ))}
             {errorReparto ? (
               <View style={styles.error}>

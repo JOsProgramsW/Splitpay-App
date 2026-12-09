@@ -31,7 +31,7 @@ export default function RecurringPaymentsScreen() {
     navigation.setOptions({
       headerRight: esAdmin
         ? () => (
-            <Pressy accessibilityLabel="Nuevo pago periódico" onPress={() => navigation.navigate('CreateRecurring')} style={[styles.headerBtn, raisedShadow]}>
+            <Pressy accessibilityLabel="Nuevo pago fijo" onPress={() => navigation.navigate('CreateRecurring')} style={[styles.headerBtn, raisedShadow]}>
               <Ionicons name="add" size={22} color="#FFFFFF" />
             </Pressy>
           )
@@ -97,7 +97,7 @@ export default function RecurringPaymentsScreen() {
 
   const eliminar = (r: GastoRecurrente) => {
     if (!esAdmin) return;
-    confirmar('Eliminar pago periódico', `"${r.concepto}" dejará de generarse. Los gastos ya creados se conservan.`, 'Eliminar', true).then(
+    confirmar('Eliminar pago fijo', `"${r.concepto}" dejará de generarse. Los gastos ya creados se conservan.`, 'Eliminar', true).then(
       async (ok) => {
         if (!ok) return;
         await recurrenteService.eliminar(r.recurrenteId);
@@ -136,7 +136,7 @@ export default function RecurringPaymentsScreen() {
       ) : lista.length === 0 ? (
         <FadeIn style={styles.vacio}>
           <IconTile icon="repeat" tint="blue" size={60} />
-          <Text style={styles.vacioTitulo}>Sin pagos periódicos</Text>
+          <Text style={styles.vacioTitulo}>Sin pagos fijos</Text>
           <Text style={styles.vacioTexto}>Programa la renta, el internet o la luz una sola vez y SplitPay los divide cada periodo.</Text>
           {esAdmin ? (
             <>

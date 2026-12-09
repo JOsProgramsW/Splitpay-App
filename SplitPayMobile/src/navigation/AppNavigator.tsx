@@ -175,8 +175,8 @@ export default function AppNavigator() {
             <Stack.Screen name="Tabs" component={Pestanas} options={{ headerShown: false, title: 'Inicio' }} />
             <Stack.Screen name="CreateExpense" component={CreateExpenseScreen} options={{ ...modalSheet, title: 'Nuevo gasto' }} />
             <Stack.Screen name="Groups" component={GroupsScreen} options={{ ...pantallaEncima, title: 'Info. del grupo' }} />
-            <Stack.Screen name="Recurring" component={RecurringPaymentsScreen} options={{ ...pantallaEncima, title: 'Pagos periódicos' }} />
-            <Stack.Screen name="CreateRecurring" component={CreateRecurringScreen} options={{ ...modalSheet, title: 'Nuevo pago periódico' }} />
+            <Stack.Screen name="Recurring" component={RecurringPaymentsScreen} options={{ ...pantallaEncima, title: 'Pagos fijos' }} />
+            <Stack.Screen name="CreateRecurring" component={CreateRecurringScreen} options={{ ...modalSheet, title: 'Nuevo pago fijo' }} />
             <Stack.Screen name="Statement" component={AccountStatementScreen} options={{ ...pantallaEncima, title: 'Estado de cuenta' }} />
             {/* NUEVO (registro de pagos) */}
             <Stack.Screen
