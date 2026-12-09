@@ -229,6 +229,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
             title={nombre(m.usuarioId)}
             subtitle={fijo !== undefined ? 'Monto propio' : undefined}
             left={<Casilla marcada={marcado} />}
+            marcada={marcado}
             right={
               <View style={styles.derecha}>
                 <Text style={[styles.parte, fijo !== undefined && styles.parteFija]}>

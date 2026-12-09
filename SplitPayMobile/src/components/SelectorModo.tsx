@@ -53,7 +53,12 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
   const Opcion = ({ activo, icono, tinte, titulo, subtitulo, onPress, cargando }: {
     activo: boolean; icono: 'person' | 'people'; tinte: string; titulo: string; subtitulo: string; onPress: () => void; cargando: boolean;
   }) => (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.opcion, activo && { backgroundColor: tinte + '14' }, pressed && { opacity: 0.6 }]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: activo, busy: !!cargando }}
+      style={({ pressed }) => [styles.opcion, activo && { backgroundColor: tinte + '14' }, pressed && { opacity: 0.6 }]}
+    >
       <View style={[styles.opcionIcono, { backgroundColor: tinte }]}>
         <Ionicons name={icono} size={20} color="#FFFFFF" />
       </View>
@@ -113,6 +118,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
                   cerrar();
                   onAgregarGrupo();
                 }}
+                accessibilityRole="button"
                 style={({ pressed }) => [styles.agregar, pressed && { opacity: 0.6 }]}
               >
                 <Ionicons name="add-circle" size={22} color={colors.blue} />

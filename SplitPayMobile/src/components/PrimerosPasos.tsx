@@ -80,7 +80,13 @@ export const PrimerosPasos: React.FC<{
       <Progress value={hechos / pasos.length} />
       <View style={{ marginTop: 6 }}>
         {pasos.map((p) => (
-          <Pressy key={p.id} onPress={p.hecho ? undefined : () => onIr(p.id)} disabled={p.hecho} escala={0.985}>
+          <Pressy
+            key={p.id}
+            onPress={p.hecho ? undefined : () => onIr(p.id)}
+            disabled={p.hecho}
+            escala={0.985}
+            accessibilityLabel={p.hecho ? `${p.titulo}, hecho` : p.titulo}
+          >
             <View style={styles.paso}>
               <Ionicons
                 name={p.hecho ? 'checkmark-circle' : 'ellipse-outline'}

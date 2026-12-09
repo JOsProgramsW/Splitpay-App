@@ -56,6 +56,7 @@ export interface MiembroGrupo {
   nombreCompleto: string;
   email: string;
   rol: string;
+  deudaPendiente?: number; // NUEVO (mig4): lo que aún debe en el grupo
 }
 
 export interface GrupoResumen {

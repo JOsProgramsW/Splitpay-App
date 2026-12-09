@@ -101,7 +101,6 @@ export default function AccountStatementScreen() {
       if (tipo === 'pdf') await exportarPdf(estado, desde, hasta);
       else await exportarExcel(desde, hasta, seleccionados);
     } catch (error) {
-       console.error('ERROR AL EXPORTAR:', error);
       avisar('No se pudo exportar', mensajeDeError(error, 'Intenta de nuevo.'));
     } finally {
       setExportando(null);

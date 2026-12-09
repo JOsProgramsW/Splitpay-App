@@ -75,7 +75,7 @@ export function VerComprobante({ cuotaId, onCerrar }: { cuotaId: number | null; 
   const ancho = Math.min(width - 32, 520);
   return (
     <Modal transparent visible={cuotaId != null} animationType="fade" onRequestClose={onCerrar}>
-      <Pressable style={styles.fondo} onPress={onCerrar}>
+      <Pressable style={styles.fondo} onPress={onCerrar} accessible={false}>
         <View style={[styles.tarjeta, { width: ancho }]}>
           <Text style={styles.titulo}>Comprobante de pago</Text>
           {foto ? (

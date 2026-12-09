@@ -77,7 +77,8 @@ export const confirmar = (
   });
 };
 
-  export const elegirOpcion = (
+// NUEVO (damc2): varias opciones y "Cancelar" al final. Regresa el número de la opción o -1 si cancela.
+export const elegirOpcion = (
   titulo: string,
   mensaje: string,
   opciones: AlertButton[]
@@ -86,15 +87,13 @@ export const confirmar = (
     mostrar({
       titulo,
       mensaje,
-      botones: [
-        ...opciones,
-        { text: 'Cancelar' },
-      ],
+      botones: [...opciones, { text: 'Cancelar' }],
       resolver: (resultado) =>
-        resolve(typeof resultado === 'number' ? resultado : -1),
+        resolve(typeof resultado === 'number' && resultado < opciones.length ? resultado : -1),
     });
   });
 };
+
 export const mensajeDeError = (
   error: any,
   generico: string

@@ -5,6 +5,7 @@ import {
   View,
   Text,
   Pressable,
+  ScrollView,
   StyleSheet,
   Platform,
 } from 'react-native';
@@ -35,7 +36,8 @@ export default function AlertHost() {
 
   if (!alerta) return null;
 
-  const doble = alerta.botones.length > 1;
+  // CAMBIO (mig4): con dos botones van lado a lado; con tres o más, uno debajo de otro (como en iOS)
+  const doble = alerta.botones.length === 2;
 
   return (
     <Modal
@@ -63,7 +65,11 @@ export default function AlertHost() {
             )}
           </View>
 
-          <View style={[styles.botones, doble && styles.botonesDobles]}>
+          <ScrollView
+            style={styles.botones}
+            contentContainerStyle={doble && styles.botonesDobles}
+            bounces={false}
+          >
             {alerta.botones.map((boton, index) => (
               <Pressable
                 key={`${boton.text}-${index}`}
@@ -72,9 +78,11 @@ export default function AlertHost() {
                   styles.boton,
                   doble && styles.botonDoble,
                   index > 0 && doble && styles.botonDerecho,
+                  index > 0 && !doble && styles.botonAbajo,
                   pressed && styles.botonPresionado,
                 ]}
                 accessibilityRole="button"
+                accessibilityLabel={boton.text}
               >
                 <Text
                   style={[
@@ -86,7 +94,7 @@ export default function AlertHost() {
                 </Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -147,6 +155,8 @@ const styles = StyleSheet.create({
   },
 
   botones: {
+    flexGrow: 0,
+    maxHeight: 380,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.separator,
   },
@@ -169,6 +179,11 @@ const styles = StyleSheet.create({
   botonDerecho: {
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: colors.separator,
+  },
+
+  botonAbajo: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.separator,
   },
 
   botonPresionado: {

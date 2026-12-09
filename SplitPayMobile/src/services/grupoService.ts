@@ -1,4 +1,4 @@
-// NUEVO DAMC2(multigrupo)
+// NUEVO (multigrupo)
 import apiClient from '../api/apiClient';
 import { MiGrupo } from '../types/grupos';
 
@@ -24,15 +24,9 @@ export const grupoService = {
     await apiClient.put(`/Grupos/${grupoId}/presupuesto`, { monto });
   },
 
-  actualizar: async (
-    grupoId: number,
-    nombreGrupo: string,
-    descripcion: string | null
-  ): Promise<void> => {
-    await apiClient.put(`/Grupos/${grupoId}`, {
-      nombreGrupo,
-      descripcion,
-    });
+  // NUEVO (damc2): el admin cambia nombre y descripción
+  actualizar: async (grupoId: number, nombreGrupo: string, descripcion: string | null): Promise<void> => {
+    await apiClient.put(`/Grupos/${grupoId}`, { nombreGrupo, descripcion });
   },
 
   unirse: async (codigoInvitacion: string): Promise<MiGrupo> => {
@@ -40,7 +34,8 @@ export const grupoService = {
     return response.data;
   },
 
-    salir: async (grupoId: number): Promise<void> => {
+  // NUEVO (damc2): salir, expulsar y pasar la administración
+  salir: async (grupoId: number): Promise<void> => {
     await apiClient.post(`/Grupos/${grupoId}/salir`);
   },
 
@@ -48,13 +43,7 @@ export const grupoService = {
     await apiClient.delete(`/Grupos/${grupoId}/miembros/${miembroId}`);
   },
 
-  transferirAdministracion: async (
-    grupoId: number,
-    nuevoAdminId: number
-  ): Promise<void> => {
-    await apiClient.put(
-      `/Grupos/${grupoId}/transferir-administracion`,
-      { nuevoAdminId }
-    );
+  transferirAdministracion: async (grupoId: number, nuevoAdminId: number): Promise<void> => {
+    await apiClient.put(`/Grupos/${grupoId}/transferir-administracion`, { nuevoAdminId });
   },
 };

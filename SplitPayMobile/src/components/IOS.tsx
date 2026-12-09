@@ -148,7 +148,9 @@ export const Pressy: React.FC<{
   accessibilityLabel?: string;
   /** Además de encoger, baja la opacidad a 70 % al presionar (botones). */
   atenuar?: boolean;
-}> = ({ onPress, onLongPress, disabled, style, children, escala = 0.97, haptic = true, accessibilityLabel, atenuar }) => {
+  hitSlop?: number; // NUEVO (mig4): agranda la zona de toque sin cambiar el tamaño visible
+  ocupado?: boolean; // NUEVO (mig4): el lector de pantalla dice que está cargando
+}> = ({ onPress, onLongPress, disabled, style, children, escala = 0.97, haptic = true, accessibilityLabel, atenuar, hitSlop, ocupado }) => {
   const s = useRef(new Animated.Value(1)).current;
   const animar = (a: number, d: number) =>
     Animated.timing(s, { toValue: a, duration: d, easing: motion.easeOut, useNativeDriver: motion.native }).start();
@@ -163,6 +165,8 @@ export const Pressy: React.FC<{
       disabled={disabled || (!onPress && !onLongPress)}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled, busy: !!ocupado }}
+      hitSlop={hitSlop}
       onPressIn={() => animar(escala, motion.pressIn)}
       onPressOut={() => animar(1, motion.pressOut)}
     >
@@ -294,7 +298,11 @@ export const Section: React.FC<{
   const items = React.Children.toArray(children).filter(Boolean);
   return (
     <FadeIn index={index} style={[styles.section, style]}>
-      {title ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
+      {title ? (
+        <Text style={styles.sectionTitle} accessibilityRole="header" accessibilityLabel={title}>
+          {title.toUpperCase()}
+        </Text>
+      ) : null}
       {items.length > 0 ? (
         <View style={styles.sectionCard}>
           {items.map((child, i) => (
@@ -323,8 +331,15 @@ export const Row: React.FC<{
   chevron?: boolean;
   right?: React.ReactNode;
   destructive?: boolean;
-}> = ({ title, subtitle, value, valueColor, icon, tint, left, onPress, onLongPress, chevron, right, destructive }) => (
+  hint?: string; // NUEVO (mig4): qué pasa al tocarla, para lectores de pantalla
+  marcada?: boolean; // NUEVO (mig4): la fila es una casilla; el lector dice si está marcada
+}> = ({ title, subtitle, value, valueColor, icon, tint, left, onPress, onLongPress, chevron, right, destructive, hint, marcada }) => (
   <Pressable
+    // NUEVO (mig4): el lector de pantalla lee la fila completa y sabe si se puede tocar
+    accessibilityRole={marcada !== undefined ? 'checkbox' : onPress || onLongPress ? 'button' : undefined}
+    accessibilityState={marcada !== undefined ? { checked: marcada } : undefined}
+    accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
+    accessibilityHint={hint}
     onPress={() => {
       if (onPress) {
         tap();
@@ -386,6 +401,10 @@ export const Button: React.FC<{
       onPress={onPress}
       disabled={disabled || loading}
       atenuar
+      ocupado={loading}
+      accessibilityLabel={title}
+      // NUEVO (mig4): los botones chicos y medianos se tocan como si midieran 44 pt
+      hitSlop={(44 - t.h) / 2 > 0 ? (44 - t.h) / 2 : undefined}
       style={[
         variant === 'filled' ? raisedShadow : null,
         { borderRadius: t.r, alignSelf: size === 'large' ? 'stretch' : 'flex-start', opacity: disabled ? 0.35 : 1 },
@@ -452,6 +471,8 @@ export function Segmented<T extends string>({
               onChange(opt);
             }}
             style={styles.segment}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
           >
             <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={1}>
               {labels?.[opt] ?? opt}
@@ -474,6 +495,7 @@ export const Field: React.FC<TextInputProps & { label: string }> = ({ label, sty
       <Text style={[styles.rowTitle, { width: 104 }, foco && { color: colors.blue, fontWeight: '600' }]}>{label}</Text>
       <TextInput
         ref={campo}
+        accessibilityLabel={label} // NUEVO (mig4): el lector dice qué campo es
         placeholderTextColor={colors.tertiaryLabel}
         selectionColor={colors.blue}
         onFocus={(e) => {

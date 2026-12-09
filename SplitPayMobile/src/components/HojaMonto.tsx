@@ -37,7 +37,7 @@ export const HojaMonto: React.FC<Props> = ({ visible, nombre, enCuenta, montoFij
   }, [visible]);
 
   const Opcion = ({ icono, titulo, color = colors.blue, onPress }: { icono: React.ComponentProps<typeof Ionicons>['name']; titulo: string; color?: string; onPress: () => void }) => (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.opcion, pressed && { opacity: 0.6 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.opcion, pressed && { opacity: 0.6 }]}>
       <Ionicons name={icono} size={22} color={color} />
       <Text style={[styles.opcionTexto, { color }]}>{titulo}</Text>
     </Pressable>

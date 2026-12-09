@@ -1,6 +1,6 @@
 import { useRefresco } from '../utils/refresco';
-import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, StyleSheet, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
@@ -21,8 +21,11 @@ import { nombreRol, plural, compartirCodigo } from '../utils/textos';
 //   4. "Cambiar de grupo": tus otros grupos, con lo que debes en cada uno.
 //   5. "Agregar un grupo": crear o unirse; cada opción se abre al tocarla (antes los dos formularios estaban siempre abiertos).
 // NUEVO (mig2): "Mis gastos" (sin grupo) aparece como una opción más; ahí no hay código ni miembros.
+// NUEVO (damc2): editar el grupo, salir, expulsar y pasar la administración.
+// CAMBIO (mig4): "Editar" está en la tarjeta del grupo y "Salir del grupo" va solo, hasta abajo.
+//   Al tocar un miembro, el admin ve qué puede hacer; antes de salir o expulsar se avisa si hay deuda,
+//   y si eres el único admin primero eliges quién se queda a cargo.
 export default function GroupsScreen() {
-  const salidaVoluntaria = useRef(false);
   const { user, grupoActivo, cambiarGrupo } = useAuth();
   const navigation = useNavigation<any>();
 
@@ -33,143 +36,38 @@ export default function GroupsScreen() {
   const [nombreNuevo, setNombreNuevo] = useState('');
   const [codigo, setCodigo] = useState('');
   const [guardando, setGuardando] = useState(false);
-  const [editandoGrupo, setEditandoGrupo] = useState(false);
-  const [nombreGrupoEditar, setNombreGrupoEditar] = useState('');
+  const [editando, setEditando] = useState(false); // NUEVO (damc2)
+  const [nombreEditar, setNombreEditar] = useState('');
   const [descripcionEditar, setDescripcionEditar] = useState('');
 
-    console.log('ROLES:', {
-    rolGrupo: grupoActivo?.rol,
-    rolUsuario: user?.usuarioId,
-});
-const administrarMiembro = async (miembro: MiembroGrupo) => {
-  if (
-    grupoActivo?.rol !== 'Admin' ||
-    miembro.usuarioId === user?.usuarioId ||
-    miembro.rol === 'Admin'
-  ) {
-    return;
-  }
-
-  const opcion = await elegirOpcion(
-    'Administrar miembro',
-    `¿Qué deseas hacer con ${miembro.nombreCompleto}?`,
-    [
-      { text: 'Transferir administración' },
-      { text: 'Expulsar del grupo', destructive: true },
-    ]
-  );
-
-  if (opcion === 0) {
-    const transferir = await confirmar(
-      'Transferir administración',
-      `¿Deseas convertir a ${miembro.nombreCompleto} en administrador?`,
-      'Transferir'
-    );
-
-    if (!transferir) return;
-
-    try {
-      await grupoService.transferirAdministracion(
-        grupoActivo.grupoId,
-        miembro.usuarioId
-      );
-      await cargar();
-      avisar('Administración transferida', 'El cambio se realizó correctamente.');
-    } catch (error:any) {
-        console.error('ERROR AL TRANSFERIR:', {
-    url: error.config?.baseURL + error.config?.url,
-    metodo: error.config?.method,
-    estado: error.response?.status,
-    respuesta: error.response?.data,
-  });
-      avisar('Error', mensajeDeError(error, 'No se pudo transferir la administración.'));
-    }
-  }
-
-  if (opcion === 1) {
-    const expulsar = await confirmar(
-      'Expulsar miembro',
-      `¿Estás seguro de que deseas expulsar a ${miembro.nombreCompleto} del grupo?`,
-      'Expulsar',
-      true
-    );
-
-    if (!expulsar) return;
-
-    try {
-      await grupoService.expulsarMiembro(
-        grupoActivo.grupoId,
-        miembro.usuarioId
-      );
-      await cargar();
-      avisar('Miembro expulsado', 'El miembro se eliminó del grupo correctamente.');
-    } catch (error) {
-      avisar('Error', mensajeDeError(error, 'No se pudo expulsar al miembro.'));
-    }
-  }
-};
-
+  const esAdmin = grupoActivo?.rol === 'Admin' && !grupoActivo?.esPersonal;
 
   const cargar = async () => {
     try {
       setCargando(true);
-      const listaGrupos = await grupoService.misGrupos();
+      const lista = await grupoService.misGrupos();
+      setGrupos(lista);
+      const enLista = lista.find((g) => g.grupoId === grupoActivo?.grupoId);
 
-  console.log('ROLES DEL SERVIDOR:', listaGrupos.map(g => ({
-    grupoId: g.grupoId,
-    nombre: g.nombreGrupo,
-    rol: g.rol,
-    })));
+      // NUEVO (damc2): si te sacaron del grupo activo, pasas a "Mis gastos"
+      if (grupoActivo && !enLista) {
+        await cambiarGrupo(lista.find((g) => g.esPersonal) ?? (await grupoService.personal()));
+        setMiembros([]);
+        avisar('Ya no estás en este grupo', `El administrador te sacó de "${grupoActivo.nombreGrupo}". Ahora estás en Mis gastos.`);
+        return;
+      }
 
-    setGrupos(listaGrupos);
-    
-    const grupoActualizado = listaGrupos.find(
-  g => g.grupoId === grupoActivo?.grupoId
-  );
-    
-    // Si el usuario ya no pertenece al grupo activo,
-// cambiarlo automáticamente a su grupo personal.
-  
-  
-  if (grupoActivo && !grupoActualizado) {
-    const nombreGrupoAnterior = grupoActivo.nombreGrupo;
+      // NUEVO (damc2): si cambió tu rol, el nombre o la descripción, se actualiza el grupo activo
+      if (
+        enLista &&
+        (enLista.rol !== grupoActivo?.rol ||
+          enLista.nombreGrupo !== grupoActivo?.nombreGrupo ||
+          (enLista.descripcion ?? null) !== (grupoActivo?.descripcion ?? null))
+      ) {
+        await cambiarGrupo(enLista);
+      }
 
-    const fueSalidaVoluntaria = salidaVoluntaria.current;
-    salidaVoluntaria.current = false;
-
-    const grupoPersonal =
-      listaGrupos.find(g => g.esPersonal) ??
-      await grupoService.personal();
-
-    await cambiarGrupo(grupoPersonal);
-    setMiembros([]);
-
-    if (!fueSalidaVoluntaria) {
-      avisar(
-        'Ya no formas parte de este grupo',
-        `Es posible que hayas sido expulsado de "${nombreGrupoAnterior}". Ahora estás en Mis gastos.`
-      );
-    }
-
-  return;
-}
-
-
-    if (
-    grupoActualizado &&
-    (
-      grupoActualizado.rol !== grupoActivo?.rol ||
-      grupoActualizado.nombreGrupo !== grupoActivo?.nombreGrupo ||
-      grupoActualizado.descripcion !== grupoActivo?.descripcion
-    )
-  ) {
-    await cambiarGrupo(grupoActualizado);
-  }
-
-setMiembros(grupoActualizado
-  ? (await gastoService.obtenerResumenGrupo()).miembros
-  : []
-);
+      setMiembros(enLista ? (await gastoService.obtenerResumenGrupo()).miembros : []);
     } catch (error) {
       console.error('Error al cargar grupos:', error);
     } finally {
@@ -180,6 +78,7 @@ setMiembros(grupoActualizado
 
   useFocusEffect(
     useCallback(() => {
+      setEditando(false);
       cargar();
     }, [grupoActivo?.grupoId])
   );
@@ -238,57 +137,113 @@ setMiembros(grupoActualizado
     }
   };
 
-    const guardarEdicionGrupo = async () => {
+  // NUEVO (damc2, CAMBIO mig4: se abre desde la tarjeta): cambiar nombre y descripción
+  const abrirEdicion = () => {
     if (!grupoActivo) return;
+    setNombreEditar(grupoActivo.nombreGrupo);
+    setDescripcionEditar(grupoActivo.descripcion ?? '');
+    setEditando(true);
+  };
 
-    if (!nombreGrupoEditar.trim()) {
-      return avisar('Falta el nombre', 'El nombre del grupo es obligatorio.');
-    }
-
+  const guardarEdicion = async () => {
+    if (!grupoActivo) return;
+    const nombre = nombreEditar.trim();
+    if (!nombre) return avisar('Falta el nombre', 'Escribe cómo se llamará el grupo.');
+    const descripcion = descripcionEditar.trim() || null;
     try {
       setGuardando(true);
-
-      const nombre = nombreGrupoEditar.trim();
-      const descripcion = descripcionEditar.trim() || null;
-
-      await grupoService.actualizar(
-        grupoActivo.grupoId,
-        nombre,
-        descripcion
-      );
-
-      const grupoActualizado = {
-        ...grupoActivo,
-        nombreGrupo: nombre,
-        descripcion,
-      };
-
-      await cambiarGrupo(grupoActualizado);
-
-        setGrupos(prev =>
-        prev.map(g =>
-        g.grupoId === grupoActivo.grupoId
-        ? {
-          ...g,
-          nombreGrupo: nombre,
-          descripcion,
-          }
-        : g
-    )
-  );
-
-      setEditandoGrupo(false);
-
-      avisar('Grupo actualizado', 'Los cambios se guardaron correctamente.');
+      await grupoService.actualizar(grupoActivo.grupoId, nombre, descripcion);
+      await cambiarGrupo({ ...grupoActivo, nombreGrupo: nombre, descripcion });
+      setGrupos((prev) => prev.map((g) => (g.grupoId === grupoActivo.grupoId ? { ...g, nombreGrupo: nombre, descripcion } : g)));
+      setEditando(false);
     } catch (error) {
-      avisar(
-        'No se pudo actualizar',
-        mensajeDeError(error, 'Intenta de nuevo.')
-      );
+      avisar('No se pudo guardar', mensajeDeError(error, 'Intenta de nuevo.'));
     } finally {
       setGuardando(false);
     }
   };
+
+  // NUEVO (mig4): texto de deuda para los avisos de salir y expulsar
+  const avisoDeuda = (quien: string, monto: number) =>
+    monto > 0 ? `\n\n${quien} ${formatMoney(monto)} en este grupo. Esa deuda se queda registrada aquí.` : '';
+
+  // NUEVO (damc2, CAMBIO mig4: avisa la deuda y aclara que el admin queda como miembro)
+  const administrarMiembro = async (m: MiembroGrupo) => {
+    if (!grupoActivo) return;
+    const opcion = await elegirOpcion(m.nombreCompleto, '¿Qué quieres hacer?', [
+      { text: 'Hacer administrador' },
+      { text: 'Sacar del grupo', destructive: true },
+    ]);
+    if (opcion === 0) {
+      const ok = await confirmar(
+        'Hacer administrador',
+        `${m.nombreCompleto} será el administrador del grupo y tú quedarás como miembro.`,
+        'Cambiar'
+      );
+      if (!ok) return;
+      try {
+        await grupoService.transferirAdministracion(grupoActivo.grupoId, m.usuarioId);
+        await cargar();
+      } catch (error) {
+        avisar('No se pudo cambiar', mensajeDeError(error, 'Intenta de nuevo.'));
+      }
+    }
+    if (opcion === 1) {
+      const ok = await confirmar(
+        'Sacar del grupo',
+        `${m.nombreCompleto} ya no verá los gastos de "${grupoActivo.nombreGrupo}".` +
+          avisoDeuda('Aún debe', m.deudaPendiente ?? 0),
+        'Sacar',
+        true
+      );
+      if (!ok) return;
+      try {
+        await grupoService.expulsarMiembro(grupoActivo.grupoId, m.usuarioId);
+        await cargar();
+      } catch (error) {
+        avisar('No se pudo sacar', mensajeDeError(error, 'Intenta de nuevo.'));
+      }
+    }
+  };
+
+  // NUEVO (damc2, CAMBIO mig4): si eres el único admin, primero eliges quién se queda a cargo
+  const salirDelGrupo = async () => {
+    if (!grupoActivo) return;
+    const otrosMiembros = miembros.filter((m) => m.usuarioId !== user?.usuarioId);
+    const hayOtroAdmin = otrosMiembros.some((m) => m.rol === 'Admin');
+    let nuevoAdmin: MiembroGrupo | null = null;
+
+    if (esAdmin && !hayOtroAdmin && otrosMiembros.length > 0) {
+      const i = await elegirOpcion(
+        '¿Quién queda a cargo?',
+        'Eres el único administrador. Elige a quién le pasas el grupo antes de salir.',
+        otrosMiembros.map((m) => ({ text: m.nombreCompleto }))
+      );
+      if (i < 0) return;
+      nuevoAdmin = otrosMiembros[i];
+    }
+
+    const ok = await confirmar(
+      'Salir del grupo',
+      `Ya no verás los gastos de "${grupoActivo.nombreGrupo}".` +
+        (nuevoAdmin ? ` ${nuevoAdmin.nombreCompleto} quedará como administrador.` : '') +
+        avisoDeuda('Aún debes', actual?.deudaPendiente ?? 0),
+      'Salir',
+      true
+    );
+    if (!ok) return;
+
+    try {
+      if (nuevoAdmin) await grupoService.transferirAdministracion(grupoActivo.grupoId, nuevoAdmin.usuarioId);
+      await grupoService.salir(grupoActivo.grupoId);
+      // Al cambiar de grupo la pantalla se vuelve a cargar sola
+      await cambiarGrupo(grupos.find((g) => g.esPersonal) ?? (await grupoService.personal()));
+      avisar('Saliste del grupo', 'Ahora estás en Mis gastos.');
+    } catch (error) {
+      avisar('No se pudo salir', mensajeDeError(error, 'Intenta de nuevo.'));
+    }
+  };
+
   // Filas de "Agregar un grupo": cada opción se abre debajo de su fila
   const filasAgregar: React.ReactNode[] = [
     <Row key="crear" icon="add" tint="blue" title="Crear un grupo nuevo" subtitle="Serás el administrador" onPress={() => setAbierto(abierto === 'crear' ? null : 'crear')} />,
@@ -329,41 +284,44 @@ setMiembros(grupoActualizado
         <>
           {/* 1. Grupo actual */}
           <FadeIn style={[styles.actual, softShadow]}>
-            {grupoActivo.esPersonal ? <IconTile icon="wallet" tint="blue" size={64} /> : <Avatar nombre={grupoActivo.nombreGrupo} size={64} />}
+            {grupoActivo.esPersonal ? <IconTile icon="wallet" tint="indigo" size={64} /> : <Avatar nombre={grupoActivo.nombreGrupo} size={64} />}
             <Text style={styles.actualEtiqueta}>ESTÁS EN</Text>
-            
-            <Text style={styles.actualNombre} numberOfLines={2}>
+            <Text style={styles.actualNombre} numberOfLines={2} accessibilityRole="header">
               {grupoActivo.nombreGrupo}
             </Text>
-
+            {/* NUEVO (damc2): descripción del grupo */}
             {grupoActivo.descripcion?.trim() ? (
-              <Text
-                style={[
-                  styles.actualDetalle,
-                  {
-                    textAlign: 'center',
-                    marginTop: 6,
-                    marginBottom: 4,
-                  },
-                ]}
-                numberOfLines={3}
-              >
+              <Text style={styles.actualDescripcion} numberOfLines={3}>
                 {grupoActivo.descripcion}
               </Text>
             ) : null}
-
-            <Text style={[styles.actualDetalle, { marginTop: 0 }]}>
+            <Text style={styles.actualDetalle}>
               {grupoActivo.esPersonal
                 ? 'Solo tú · tus gastos personales'
                 : `${nombreRol(grupoActivo.rol)} · ${plural(miembros.length || actual?.totalMiembros || 1, 'miembro')}`}
             </Text>
-
             {actual && !grupoActivo.esPersonal ? (
               <Text style={[styles.actualDeuda, { color: actual.deudaPendiente > 0 ? colors.red : colors.green }]}>
                 {actual.deudaPendiente > 0 ? `Debes ${formatMoney(actual.deudaPendiente)}` : 'Estás al corriente'}
               </Text>
             ) : null}
+            {/* NUEVO (mig4): "Editar" junto al nombre, solo para el admin */}
+            {esAdmin && !editando ? (
+              <Button title="Editar" icon="create-outline" variant="tinted" size="small" onPress={abrirEdicion} style={styles.editar} />
+            ) : null}
           </FadeIn>
+
+          {/* NUEVO (damc2, CAMBIO mig4): se abre con "Editar" de la tarjeta */}
+          {esAdmin && editando ? (
+            <Section title="Editar grupo">
+              <Field label="Nombre" placeholder="Nombre del grupo" value={nombreEditar} onChangeText={setNombreEditar} maxLength={100} />
+              <Field label="Descripción" placeholder="Opcional" value={descripcionEditar} onChangeText={setDescripcionEditar} maxLength={300} multiline />
+              <View style={styles.botones}>
+                <Button title="Cancelar" variant="gray" size="medium" onPress={() => setEditando(false)} />
+                <Button title="Guardar" size="medium" onPress={guardarEdicion} loading={guardando} />
+              </View>
+            </Section>
+          ) : null}
 
           {/* 2. Invitar (en "Mis gastos" no se invita a nadie) */}
           {!grupoActivo.esPersonal ? (
@@ -371,7 +329,7 @@ setMiembros(grupoActualizado
             <View style={styles.invitar}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.codigoEtiqueta}>Código de invitación</Text>
-                <Text style={styles.codigo} selectable>
+                <Text style={styles.codigo} selectable accessibilityLabel={`Código de invitación: ${grupoActivo.codigoInvitacion.split('').join(' ')}`}>
                   {grupoActivo.codigoInvitacion}
                 </Text>
               </View>
@@ -386,122 +344,31 @@ setMiembros(grupoActualizado
           </Section>
           ) : null}
 
-          {/* 3. Miembros */}
+          {/* 3. Miembros. NUEVO (mig4): el admin ve cuánto debe cada quien y que puede tocarlos */}
           {miembros.length > 0 && !grupoActivo.esPersonal ? (
-            <Section title={`Miembros (${miembros.length})`} index={2}>
-              {miembros.map((m) => (
-                <Row
-                  key={m.usuarioId}
-                  onPress={
-                  grupoActivo?.rol === 'Admin' &&
-                  m.usuarioId !== user?.usuarioId &&
-                  m.rol !== 'Admin'
-                  ? () => administrarMiembro(m)
-                : undefined
-                }
-                  left={<Avatar nombre={m.nombreCompleto} size={34} />}
-                  title={m.usuarioId === user?.usuarioId ? `${m.nombreCompleto} (tú)` : m.nombreCompleto}
-                  value={nombreRol(m.rol)}
-                  valueColor={m.rol === 'Admin' ? colors.blue : undefined}
-                />
-              ))}
+            <Section
+              title={`Miembros (${miembros.length})`}
+              index={2}
+              footer={esAdmin && miembros.length > 1 ? 'Toca a un miembro para hacerlo administrador o sacarlo del grupo.' : undefined}
+            >
+              {miembros.map((m) => {
+                const tocable = esAdmin && m.usuarioId !== user?.usuarioId && m.rol !== 'Admin';
+                const deuda = m.deudaPendiente ?? 0;
+                return (
+                  <Row
+                    key={m.usuarioId}
+                    left={<Avatar nombre={m.nombreCompleto} size={34} />}
+                    title={m.usuarioId === user?.usuarioId ? `${m.nombreCompleto} (tú)` : m.nombreCompleto}
+                    subtitle={esAdmin && deuda > 0 ? `Debe ${formatMoney(deuda)}` : undefined}
+                    value={nombreRol(m.rol)}
+                    valueColor={m.rol === 'Admin' ? colors.blue : undefined}
+                    onPress={tocable ? () => administrarMiembro(m) : undefined}
+                    hint={tocable ? 'Abre las opciones para este miembro' : undefined}
+                  />
+                );
+              })}
             </Section>
           ) : null}
-          
-      {!grupoActivo?.esPersonal && (
-  <Section title="Opciones del grupo" index={3}>
-    {grupoActivo.rol === 'Admin' && (
-  <>
-    <Row
-      title="Editar grupo"
-      subtitle="Cambiar el nombre o la descripción"
-      icon="create-outline"
-      onPress={() => {
-        if (!editandoGrupo) {
-          setNombreGrupoEditar(grupoActivo.nombreGrupo);
-          setDescripcionEditar(grupoActivo.descripcion ?? '');
-        }
-        setEditandoGrupo(!editandoGrupo);
-      }}
-    />
-
-    {editandoGrupo && (
-      <View style={styles.form}>
-        <Field
-          label="Nombre del grupo"
-          value={nombreGrupoEditar}
-          onChangeText={setNombreGrupoEditar}
-          placeholder="Nombre del grupo"
-          maxLength={100}
-        />
-
-        <Field
-          label="Descripción (opcional)"
-          value={descripcionEditar}
-          onChangeText={setDescripcionEditar}
-          placeholder="Describe brevemente el grupo"
-          maxLength={300}
-          multiline
-        />
-
-        <View style={styles.formBtn}>
-          <Button
-            title="Cancelar"
-            variant="gray"
-            onPress={() => setEditandoGrupo(false)}
-          />
-          <Button
-            title="Guardar cambios"
-            onPress={guardarEdicionGrupo}
-            loading={guardando}
-          />
-        </View>
-      </View>
-    )}
-  </>
-)}
-    <Row
-      title="Salir del grupo"
-      subtitle="Dejarás de formar parte de este grupo"
-      icon="log-out"
-      destructive
-      onPress={async () => {
-        const salir = await confirmar(
-          'Salir del grupo',
-          '¿Estás seguro de que deseas salir? Luego de esto ya no tendrás acceso a los gastos del grupo.',
-          'Salir',
-          true
-        );
-
-        if (!salir) return;
-
-      try {
-        salidaVoluntaria.current = true;
-        await grupoService.salir(grupoActivo.grupoId);
-
-        await cambiarGrupo(await grupoService.personal());
-
-        avisar(
-        'Has salido del grupo',
-        'Tu membresía se eliminó correctamente.'
-      );
-
-  await cargar();
-}
-        
-        catch (error) {
-          salidaVoluntaria.current = false;
-
-          avisar(
-            'No se pudo salir del grupo correctamente',
-            mensajeDeError(error, 'No fue posible salir del grupo.')
-          );
-        }
-      }}
-    />
-  </Section>
-)}
-
         </>
       ) : null}
 
@@ -510,7 +377,7 @@ setMiembros(grupoActualizado
         <Section title={grupoActivo?.esPersonal ? 'Mis grupos' : 'Cambiar de grupo'} index={3} footer="Toca uno para pasarte a él. La app mostrará sus gastos.">
           {otros.map((g) => (
             g.esPersonal ? (
-              <Row key={g.grupoId} left={<IconTile icon="wallet" tint="blue" size={38} />} title={g.nombreGrupo} subtitle="Solo tú · tus gastos personales" onPress={() => seleccionar(g)} />
+              <Row key={g.grupoId} left={<IconTile icon="wallet" tint="indigo" size={38} />} title={g.nombreGrupo} subtitle="Solo tú · tus gastos personales" onPress={() => seleccionar(g)} />
             ) : (
             <Row
               key={g.grupoId}
@@ -530,6 +397,13 @@ setMiembros(grupoActualizado
       <Section title="Agregar un grupo" index={4}>
         {filasAgregar}
       </Section>
+
+      {/* 6. NUEVO (damc2, CAMBIO mig4: va solo y al final, como en iOS) */}
+      {grupoActivo && !grupoActivo.esPersonal ? (
+        <Section index={5} footer="Tus gastos y pagos se quedan en el grupo como historial.">
+          <Row icon="log-out-outline" tint="red" title="Salir del grupo" destructive chevron={false} onPress={salirDelGrupo} hint="Pide confirmación antes de salir" />
+        </Section>
+      ) : null}
     </FormScroll>
   );
 }
@@ -548,6 +422,7 @@ const styles = StyleSheet.create({
   },
   actualEtiqueta: { ...type.caption, fontWeight: '600', color: colors.secondaryLabel, letterSpacing: 0.6, marginTop: 14 },
   actualNombre: { ...type.title2, color: colors.label, textAlign: 'center', marginTop: 2 },
+  actualDescripcion: { ...type.subhead, color: colors.secondaryLabel, textAlign: 'center', marginTop: 6 }, // NUEVO (damc2)
   actualDetalle: { ...type.subhead, color: colors.secondaryLabel, marginTop: 4 },
   actualDeuda: { ...type.subhead, fontWeight: '600', marginTop: 6 },
   invitar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
@@ -555,4 +430,6 @@ const styles = StyleSheet.create({
   codigo: { fontSize: 28, fontWeight: '700', letterSpacing: 4, color: colors.label, fontVariant: ['tabular-nums'], marginTop: 2 },
   form: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
   formBtn: { alignSelf: 'flex-end' },
+  editar: { marginTop: 14 }, // NUEVO (mig4)
+  botones: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, paddingHorizontal: 16, paddingVertical: 12 }, // NUEVO (mig4)
 });
