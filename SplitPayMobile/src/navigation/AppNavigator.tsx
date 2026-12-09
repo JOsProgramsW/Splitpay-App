@@ -1,8 +1,8 @@
 import React from 'react';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator, NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { colors, colorDeModo } from '../theme/ios';
@@ -21,6 +21,9 @@ import ApprovalsScreen from '../screens/ApprovalsScreen';
 import NombreScreen from '../screens/NombreScreen';
 import ResumenScreen from '../screens/ResumenScreen'; // NUEVO (mig3)
 import { Pressy } from '../components/IOS';
+import { EnlaceInvitacion } from '../components/EnlaceInvitacion'; // NUEVO (mig4)
+
+const navegacion = createNavigationContainerRef<any>(); // NUEVO (mig4): para ir al grupo al abrir un enlace
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator(); // NUEVO (mig3)
@@ -48,6 +51,24 @@ const largeTitle: NativeStackNavigationOptions = {
   headerShadowVisible: false,
   headerStyle: { backgroundColor: colors.groupedBackground },
 };
+
+// NUEVO (mig4): pantallas que se abren encima (Mis grupos, Periódicos...): título chico y centrado,
+// como en WhatsApp. El título grande queda solo en las pestañas.
+const pantallaEncima: NativeStackNavigationOptions = {
+  headerTitleAlign: 'center',
+  headerTitleStyle: { fontWeight: '600', color: colors.label },
+  headerShadowVisible: false,
+  headerStyle: { backgroundColor: colors.groupedBackground },
+};
+
+// NUEVO (mig4): "atrás" es solo la flecha, sin texto, y se toca fácil (44 pt)
+function BotonAtras({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="Atrás" style={styles.atras}>
+      <Ionicons name="chevron-back" size={28} color={colors.blue} />
+    </Pressable>
+  );
+}
 
 // Formularios: se abren como hoja modal (sheet) igual que en las apps nativas de iOS
 const modalSheet: NativeStackNavigationOptions = {
@@ -97,7 +118,7 @@ function BotonMas({ onPress, color }: { onPress: () => void; color: string }) {
 
 function Pestanas({ navigation }: { navigation: any }) {
   const { grupoActivo, esAdmin, esPersonal } = useAuth();
-  const color = colorDeModo(esPersonal); // NUEVO (mig3): índigo en Mis gastos, azul en un grupo
+  const color = colorDeModo(esPersonal); // CAMBIO (mig4): siempre azul
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -133,8 +154,17 @@ export default function AppNavigator() {
   if (!listo) return null;
 
   return (
-    <NavigationContainer theme={iosTheme}>
-      <Stack.Navigator screenOptions={{ headerTintColor: colors.blue, headerBackTitle: 'Atrás' }}>
+    <NavigationContainer theme={iosTheme} ref={navegacion}>
+      <EnlaceInvitacion navegacion={navegacion} />
+      <Stack.Navigator
+        screenOptions={({ navigation }) => ({
+          headerTintColor: colors.blue,
+          headerTitleStyle: { color: colors.label },
+          // CAMBIO (mig4): flecha propia en lugar de "← Atrás"
+          headerBackVisible: false,
+          headerLeft: navigation.canGoBack() ? () => <BotonAtras onPress={navigation.goBack} /> : undefined,
+        })}
+      >
         {user && !user.nombreCompleto?.trim() ? (
           // NUEVO (v8): cuenta recién creada sin nombre: primero se le pregunta cómo se llama
           <Stack.Screen name="Nombre" component={NombreScreen} options={{ headerShown: false }} />
@@ -143,19 +173,19 @@ export default function AppNavigator() {
             {/* CAMBIO (mig3): Inicio, Gastos, Resumen y Perfil ahora son pestañas */}
             <Stack.Screen name="Tabs" component={Pestanas} options={{ headerShown: false, title: 'Inicio' }} />
             <Stack.Screen name="CreateExpense" component={CreateExpenseScreen} options={{ ...modalSheet, title: 'Nuevo gasto' }} />
-            <Stack.Screen name="Groups" component={GroupsScreen} options={{ ...largeTitle, title: 'Mis grupos' }} />
-            <Stack.Screen name="Recurring" component={RecurringPaymentsScreen} options={{ ...largeTitle, title: 'Pagos periódicos' }} />
+            <Stack.Screen name="Groups" component={GroupsScreen} options={{ ...pantallaEncima, title: 'Mis grupos' }} />
+            <Stack.Screen name="Recurring" component={RecurringPaymentsScreen} options={{ ...pantallaEncima, title: 'Pagos periódicos' }} />
             <Stack.Screen name="CreateRecurring" component={CreateRecurringScreen} options={{ ...modalSheet, title: 'Nuevo pago periódico' }} />
-            <Stack.Screen name="Statement" component={AccountStatementScreen} options={{ ...largeTitle, title: 'Estado de cuenta' }} />
+            <Stack.Screen name="Statement" component={AccountStatementScreen} options={{ ...pantallaEncima, title: 'Estado de cuenta' }} />
             {/* NUEVO (registro de pagos) */}
             <Stack.Screen
               name="ExpenseDetail"
               component={ExpenseDetailScreen}
-              options={{ title: 'Detalle del gasto', headerShadowVisible: false, headerStyle: { backgroundColor: colors.groupedBackground } }}
+              options={{ ...pantallaEncima, title: 'Detalle del gasto' }}
             />
-            <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ ...largeTitle, title: 'Por aprobar' }} />
+            <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ ...pantallaEncima, title: 'Por aprobar' }} />
             {/* NUEVO (mig3): Mi perfil cuando todavía no hay grupo (sin barra de pestañas) */}
-            <Stack.Screen name="PerfilSolo" component={ProfileScreen} options={{ ...largeTitle, title: 'Mi perfil' }} />
+            <Stack.Screen name="PerfilSolo" component={ProfileScreen} options={{ ...pantallaEncima, title: 'Mi perfil' }} />
           </>
         ) : (
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
@@ -171,6 +201,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.separator,
     ...(Platform.OS === 'web' ? { height: 62, paddingBottom: 8 } : null),
   },
+  atras: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: Platform.OS === 'web' ? 4 : -10 },
   masLugar: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mas: {
     width: 52,

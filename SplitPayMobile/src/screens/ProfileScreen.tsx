@@ -80,7 +80,7 @@ export default function ProfileScreen() {
       {grupoActivo ? (
         <Section index={4}>
           {/* NUEVO (mig3): Mis grupos ya no está en la barra; se abre desde aquí */}
-          <Row icon="people" tint="indigo" title="Mis grupos" onPress={() => navigation.navigate('Groups')} />
+          <Row icon="people" tint="blue" title="Mis grupos" onPress={() => navigation.navigate('Groups')} />
           <Row
             icon="help-buoy"
             tint="blue"

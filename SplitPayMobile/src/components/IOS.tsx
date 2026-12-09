@@ -174,7 +174,8 @@ export const Pressy: React.FC<{
         style={[
           style,
           { transform: [{ scale: s }] },
-          atenuar ? { opacity: s.interpolate({ inputRange: [escala, 1], outputRange: [0.7, 1], extrapolate: 'clamp' }) } : null,
+          // CAMBIO (mig4): desactivado no se anima, así se ve tenue (antes esta opacidad lo tapaba)
+          atenuar && !disabled ? { opacity: s.interpolate({ inputRange: [escala, 1], outputRange: [0.7, 1], extrapolate: 'clamp' }) } : null,
         ]}
       >
         {children}

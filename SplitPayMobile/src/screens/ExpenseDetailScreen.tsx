@@ -293,7 +293,7 @@ export default function ExpenseDetailScreen() {
           <Row
             key={i}
             icon={a.icon}
-            tint={a.icon === 'checkmark-circle' ? 'blue' : a.icon === 'time' ? 'teal' : 'indigo'}
+            tint={a.icon === 'checkmark-circle' ? 'blue' : a.icon === 'time' ? 'teal' : 'blue'}
             title={a.texto}
             subtitle={[haceCuanto(a.fecha), a.nota].filter(Boolean).join(' · ')}
           />

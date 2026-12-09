@@ -92,7 +92,7 @@ export default function RecurringPaymentsScreen() {
   };
 
   const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
-  const colorFrecuencia = { Semanal: colors.teal, Quincenal: colors.indigo, Mensual: colors.blue } as Record<string, string>;
+  const colorFrecuencia = { Semanal: colors.teal, Quincenal: colors.blue, Mensual: colors.blue } as Record<string, string>;
 
   // Equivalente mensual aproximado de lo activo (semanal ×4.33, quincenal ×2)
   const mensual = lista

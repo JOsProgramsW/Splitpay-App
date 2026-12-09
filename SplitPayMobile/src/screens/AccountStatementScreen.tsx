@@ -229,7 +229,7 @@ export default function AccountStatementScreen() {
               onPress={() => exportar('excel')}
               right={exportando === 'excel' ? <ActivityIndicator /> : undefined}
             />
-            <Row icon="share-outline" tint="indigo" title="Compartir como texto" onPress={compartir} />
+            <Row icon="share-outline" tint="blue" title="Compartir como texto" onPress={compartir} />
           </Section>
         </>
       )}

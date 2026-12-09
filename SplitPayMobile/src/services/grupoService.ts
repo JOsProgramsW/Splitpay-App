@@ -46,4 +46,15 @@ export const grupoService = {
   transferirAdministracion: async (grupoId: number, nuevoAdminId: number): Promise<void> => {
     await apiClient.put(`/Grupos/${grupoId}/transferir-administracion`, { nuevoAdminId });
   },
+
+  // NUEVO (mig4): enlace o QR que vence en 1 a 168 horas, y unirse con él
+  crearInvitacion: async (grupoId: number, horas: number): Promise<{ token: string; fechaExpira: string }> => {
+    const response = await apiClient.post(`/Grupos/${grupoId}/invitaciones`, { horas });
+    return response.data;
+  },
+
+  unirseEnlace: async (token: string): Promise<MiGrupo> => {
+    const response = await apiClient.post<MiGrupo>('/Grupos/unirse-enlace', { token });
+    return response.data;
+  },
 };

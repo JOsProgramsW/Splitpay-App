@@ -390,7 +390,7 @@ export default function HomeScreen() {
           se hace con el selector de arriba, así que en Mis gastos ya no hace falta esta sección */}
       {!esPersonal ? (
       <View ref={grupoRef} collapsable={false} style={styles.grupoWrap} onLayout={(e) => (posY.current.grupo = e.nativeEvent.layout.y)}>
-      <Section title="Grupo" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }} footer="Ahí ves a los miembros y el código para invitar a alguien.">
+      <Section title="Grupo" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }}>{/* CAMBIO (mig4): sin texto de pie, la fila ya lo dice */}
         <Row
           left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} tint="blue" />}
           title={grupoActivo?.nombreGrupo ?? 'Mi grupo'}
