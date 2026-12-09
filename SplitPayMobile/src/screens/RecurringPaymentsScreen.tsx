@@ -19,7 +19,7 @@ import { recordatoriosSoportados, recordatoriosActivos, activarRecordatorios, de
 // y en la PC no funcionaba).
 // NUEVO (mig2): "Recordarme un día antes" (notificación en el teléfono a las 9:00 antes de cada cobro).
 export default function RecurringPaymentsScreen() {
-  const { esAdmin, grupoActivo } = useAuth();
+  const { esAdmin, esPersonal, grupoActivo } = useAuth();
   const [avisos, setAvisos] = useState(false); // NUEVO (mig2): recordatorios activados en este teléfono
   const navigation = useNavigation<any>();
   const [lista, setLista] = useState<GastoRecurrente[]>([]);
@@ -137,7 +137,9 @@ export default function RecurringPaymentsScreen() {
         <FadeIn style={styles.vacio}>
           <IconTile icon="repeat" tint="blue" size={60} />
           <Text style={styles.vacioTitulo}>Sin pagos fijos</Text>
-          <Text style={styles.vacioTexto}>Programa la renta, el internet o la luz una sola vez y SplitPay los divide cada periodo.</Text>
+          <Text style={styles.vacioTexto}>
+            {esPersonal ? 'Programa la renta, Netflix o el gimnasio y te avisamos antes de cada cobro.' : 'Programa la renta, el internet o la luz y se divide en el grupo cada vez.'}
+          </Text>
           {esAdmin ? (
             <>
               <Button title="Programar el primero" onPress={() => navigation.navigate('CreateRecurring')} style={{ alignSelf: 'stretch', marginTop: 20 }} />
@@ -161,19 +163,15 @@ export default function RecurringPaymentsScreen() {
           <FadeIn style={styles.resumen}>
             <Text style={styles.resumenLabel}>Compromiso mensual estimado</Text>
             <Text style={styles.resumenMonto}>{formatMoney(mensual)}</Text>
-            <Text style={styles.resumenSub}>
-              {lista.filter((r) => r.activo).length} {lista.filter((r) => r.activo).length === 1 ? 'activo' : 'activos'} ·{' '}
-              {lista.filter((r) => !r.activo).length} en pausa
-            </Text>
+            {/* CAMBIO: solo se dice cuántos están en pausa, si hay */}
+            {lista.some((r) => !r.activo) ? (
+              <Text style={styles.resumenSub}>{lista.filter((r) => !r.activo).length} en pausa</Text>
+            ) : null}
           </FadeIn>
 
           <Section
             index={1}
-            footer={
-              esAdmin
-                ? 'Cuando pagues, regístralo aquí. El interruptor pausa el recordatorio; toca el nombre para eliminarlo.'
-                : 'Cuando pagues, regístralo aquí.'
-            }
+            footer={esAdmin ? 'El interruptor lo pausa; toca el nombre para eliminarlo.' : undefined}
           >
             {lista.map((r) => {
               const { icon, tint } = iconoDeGasto(r.concepto);

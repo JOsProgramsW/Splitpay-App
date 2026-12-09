@@ -123,9 +123,15 @@ export function FilaTicket({
       <Row
         title="Foto del ticket"
         subtitle={valor ? 'Toca para verla' : 'Opcional'}
-        left={valor ? <Image source={{ uri: valor }} style={styles.miniFila} /> : undefined}
+        left={
+          valor ? (
+            // la miniatura abre la foto (la fila no es botón: adentro ya está el de quitar)
+            <Pressable onPress={() => setVerla(true)} accessibilityRole="button" accessibilityLabel="Ver foto del ticket" hitSlop={6} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+              <Image source={{ uri: valor }} style={styles.miniFila} />
+            </Pressable>
+          ) : undefined
+        }
         chevron={false}
-        onPress={valor ? () => setVerla(true) : undefined}
         right={
           cargando || ocupado ? (
             <ActivityIndicator color={colors.blue} />
