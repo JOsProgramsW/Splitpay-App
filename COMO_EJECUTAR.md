@@ -14,6 +14,7 @@ Si algún día necesitas crearla de nuevo, abre `Base de datos/SplitPayDB.sql` e
 > Rama mig2: ejecuta también `Base de datos/SplitPayDB_migracion_v5.sql` (pagos mixtos: quién pagó la cuenta) y `Base de datos/SplitPayDB_migracion_v6.sql` (Mis gastos sin grupo y comprobante de pago).
 > Rama mig3: ejecuta también `Base de datos/SplitPayDB_migracion_v7.sql` (presupuesto mensual del grupo).
 > Rama damc2 y mig4: ejecuta también `Base de datos/SplitPayDB_migracion_v8.sql` (descripción del grupo).
+> Rama mig4: ejecuta también `Base de datos/SplitPayDB_migracion_v9.sql` (enlaces de invitación que vencen).
 
 ## 2. API (terminal 1)
 
