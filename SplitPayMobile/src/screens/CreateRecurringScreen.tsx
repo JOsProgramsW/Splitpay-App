@@ -12,6 +12,7 @@ import { iconoDeGasto } from '../utils/iconos';
 import { colors, type, formatMoney } from '../theme/ios';
 import { hoyISO, esFechaValida, fechaLegible, aISO } from '../utils/fechas';
 import { avisar } from '../utils/alerta';
+import { leerMonto } from '../utils/reparto';
 
 // NUEVO (pagos periódicos): alta de un gasto que se repite cada semana, quincena o mes.
 // CAMBIO (mig2, frontend): se muestra cuánto le toca a cada quien y cuándo serán el primer y el segundo cobro,
@@ -41,12 +42,12 @@ export default function CreateRecurringScreen() {
     gastoService.obtenerResumenGrupo().then((r) => setMiembros(r.totalMiembros)).catch(() => {});
   }, []);
 
-  const montoNum = parseFloat(monto) || 0;
+  const montoNum = leerMonto(monto) ?? 0;
   const periodo = frecuencia === 'Semanal' ? 'semana' : frecuencia === 'Quincenal' ? 'quincena' : 'mes';
 
   const guardar = async () => {
     if (!concepto.trim()) return avisar('Falta el concepto', 'Escribe qué se paga, por ejemplo "Renta".');
-    if (montoNum <= 0) return avisar('Falta el monto', 'El monto debe ser mayor a $0.00.');
+    if (montoNum <= 0) return avisar('Revisa el monto', 'Escribe una cantidad válida mayor a cero, con hasta dos decimales.');
     if (!esFechaValida(fechaInicio)) return avisar('Fecha no válida', 'Elige la fecha del primer cobro en el calendario.');
 
     try {
@@ -58,7 +59,7 @@ export default function CreateRecurringScreen() {
         frecuencia,
         fechaInicio,
       });
-      avisar('Listo', `"${concepto.trim()}" se cobrará cada ${periodo}, empezando el ${fechaLegible(fechaInicio)}.`);
+      avisar('Listo', `Se recordará cada ${periodo}, empezando el ${fechaLegible(fechaInicio)}. Registra el pago cuando lo hagas.`);
       navigation.goBack();
     } catch (error: any) {
       avisar('Error', error.response?.data?.mensaje || 'No se pudo guardar.');
@@ -101,7 +102,7 @@ export default function CreateRecurringScreen() {
         index={2}
         footer={
           esFechaValida(fechaInicio)
-            ? `El siguiente será el ${fechaLegible(siguienteFecha(fechaInicio, frecuencia))}. Si la fecha del primero es hoy o ya pasó, el gasto se crea de inmediato.`
+            ? `El siguiente será el ${fechaLegible(siguienteFecha(fechaInicio, frecuencia))}. Registra el gasto cuando hayas pagado.`
             : undefined
         }
       >

@@ -29,7 +29,7 @@ public class GastosController : GrupoControllerBase
         var membresia = await _grupoService.ObtenerMembresiaAsync(ObtenerUsuarioIdDesdeToken(), ObtenerGrupoIdSolicitado());
         if (membresia == null) return SinAcceso();
 
-        // NUEVO: antes de listar se generan los pagos periódicos que ya vencieron
+        // La consulta no registra pagos periódicos sin confirmación.
         await _recurrenteService.GenerarGastosPendientesAsync(membresia.GrupoId);
 
         var gastos = await _gastoService.ListarGastosGrupoAsync(membresia.GrupoId, estado);
@@ -49,14 +49,30 @@ public class GastosController : GrupoControllerBase
         return Ok(gasto);
     }
 
+    [HttpGet("mi-actividad")]
+    public async Task<IActionResult> MiActividad()
+    {
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var grupos = await _grupoService.ListarMisGruposAsync(usuarioId);
+        var movimientos = new List<(MiGrupoDto Grupo, GastoResponseDto Gasto)>();
+        foreach (var grupo in grupos)
+        {
+            var gastos = await _gastoService.ListarGastosGrupoAsync(grupo.GrupoId);
+            movimientos.AddRange(gastos
+                .Where(g => grupo.EsPersonal || g.PagadoPorId == usuarioId || g.Cuotas.Any(c => c.UsuarioId == usuarioId))
+                .Select(g => (grupo, g)));
+        }
+
+        return Ok(movimientos.OrderByDescending(x => x.Gasto.FechaGasto).Take(10)
+            .Select(x => new { x.Grupo.GrupoId, x.Grupo.NombreGrupo, x.Grupo.EsPersonal, x.Gasto }));
+    }
+
     [HttpPost]
     public async Task<IActionResult> CrearGasto([FromBody] CreateGastoDto dto)
     {
         var usuarioId = ObtenerUsuarioIdDesdeToken();
         var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
         if (membresia == null) return SinAcceso();
-        if (membresia.Rol != "Admin") return SoloAdmin();
-
         GastoResponseDto creado;
         try
         {
@@ -76,7 +92,9 @@ public class GastosController : GrupoControllerBase
         if (membresia == null) return SinAcceso();
         if (membresia.Rol != "Admin") return SoloAdmin();
 
-        var actualizado = await _gastoService.ActualizarGastoAsync(id, membresia.GrupoId, dto);
+        bool actualizado;
+        try { actualizado = await _gastoService.ActualizarGastoAsync(id, membresia.GrupoId, dto); }
+        catch (ArgumentException ex) { return BadRequest(new { exito = false, mensaje = ex.Message }); }
         if (!actualizado)
             return NotFound(new { exito = false, mensaje = "Gasto no encontrado." });
 

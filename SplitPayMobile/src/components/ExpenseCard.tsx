@@ -16,7 +16,7 @@ interface Props {
 // CAMBIO (mig2): en "Mis gastos" no hay cuotas: sin chip de pagadas ni barra.
 export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
   const esPeriodico = (gasto.descripcion ?? '').startsWith('Pago periódico');
-  const { icon, tint } = iconoDeGasto(gasto.concepto);
+  const { icon, tint } = iconoDeGasto(gasto.concepto, gasto.categoria);
   const { esPersonal, user } = useAuth();
   // CAMBIO (mig4): en un grupo la celda dice qué significa para ti, en lugar de "1 de 3 pagadas"
   const yo = user?.usuarioId;
@@ -34,6 +34,8 @@ export const ExpenseCard: React.FC<Props> = ({ gasto }) => {
     ? null
     : miCuota.estadoPago === 'Pagado'
     ? { texto: 'Ya pagaste tu parte', color: colors.green }
+    : miCuota.estadoPago === 'EnRevision'
+    ? { texto: 'Pago en revisión', color: colors.blue }
     : { texto: `Le debes ${formatMoney(miCuota.montoAsignado)}`, color: colors.orange };
   const fechaCorta = new Date(gasto.fechaGasto).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
   const fecha = new Date(gasto.fechaGasto).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });

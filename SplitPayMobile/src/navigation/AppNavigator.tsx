@@ -23,6 +23,7 @@ import ResumenScreen from '../screens/ResumenScreen'; // NUEVO (mig3)
 import { Pressy } from '../components/IOS';
 import { EnlaceInvitacion } from '../components/EnlaceInvitacion'; // NUEVO (mig4)
 import { BotonEncabezado } from './BotonEncabezado'; // NUEVO (mig4)
+import { BlurView } from 'expo-blur';
 
 const navegacion = createNavigationContainerRef<any>(); // NUEVO (mig4): para ir al grupo al abrir un enlace
 
@@ -120,9 +121,12 @@ function Pestanas({ navigation }: { navigation: any }) {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
+        animation: 'fade',
+        transitionSpec: { animation: 'timing', config: { duration: 180 } },
         tabBarActiveTintColor: color,
         tabBarInactiveTintColor: colors.secondaryLabel,
         tabBarLabelStyle: { fontSize: 10.5, fontWeight: '600' },
+        tabBarBackground: () => <BlurView tint="light" intensity={35} style={StyleSheet.absoluteFill} />,
         tabBarStyle: grupoActivo ? styles.barra : { display: 'none' },
         tabBarIcon: ({ focused, color, size }) =>
           iconos[route.name] ? <Ionicons name={iconos[route.name][focused ? 0 : 1]} size={size - 1} color={color} /> : null,
@@ -131,7 +135,7 @@ function Pestanas({ navigation }: { navigation: any }) {
       <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Inicio' }} />
       <Tab.Screen name="ExpensesList" component={GastosPestana} options={{ title: 'Gastos' }} />
       {/* Solo quien puede anotar gastos ve el + (en un grupo, el admin) */}
-      {esAdmin && (
+      {!!grupoActivo && (
         <Tab.Screen
           name="NuevoGasto"
           component={Vacio}
@@ -194,7 +198,8 @@ export default function AppNavigator() {
 
 const styles = StyleSheet.create({
   barra: {
-    backgroundColor: 'rgba(249,249,251,0.97)',
+    position: 'absolute',
+    backgroundColor: Platform.OS === 'android' ? 'rgba(249,249,251,0.94)' : 'transparent',
     borderTopColor: colors.separator,
     ...(Platform.OS === 'web' ? { height: 62, paddingBottom: 8 } : null),
   },

@@ -26,12 +26,16 @@ export interface CuotaRevision {
 export interface UpdateGastoRequest {
   concepto: string;
   descripcion?: string;
+  montoTotal?: number;
+  fechaGasto?: string;
+  categoria?: string;
 }
 
 export interface GastoResponse {
   gastoId: number;
   concepto: string;
   descripcion?: string;
+  categoria?: string | null;
   montoTotal: number;
   fechaGasto: string;
   creadoPor: string;
@@ -45,7 +49,9 @@ export interface GastoResponse {
 export interface CreateGastoRequest {
   concepto: string;
   descripcion?: string;
+  categoria?: string;
   montoTotal: number;
+  fechaGasto?: string;
   pagadoPorId?: number; // NUEVO (pagos mixtos): vacío = lo cobra el grupo
   participantesIds?: number[]; // NUEVO (pagos mixtos): vacío = entre todos
   montos?: { usuarioId: number; monto: number }[]; // NUEVO (mig3): cuánto paga alguien; el resto, partes iguales

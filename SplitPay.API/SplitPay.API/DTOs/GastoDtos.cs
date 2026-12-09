@@ -15,6 +15,10 @@ public class CreateGastoDto
     [Range(0.01, 9999999.99, ErrorMessage = "El monto total debe ser mayor a 0.")]
     public decimal MontoTotal { get; set; }
 
+    public DateTime? FechaGasto { get; set; }
+    [MaxLength(40)]
+    public string? Categoria { get; set; }
+
     // NUEVO (pagos mixtos)
     // Quién pagó la cuenta. CAMBIO (mig4): vacío = quien anota el gasto (ya no "el grupo").
     public int? PagadoPorId { get; set; }
@@ -41,6 +45,12 @@ public class UpdateGastoDto
 
     [MaxLength(300)]
     public string? Descripcion { get; set; }
+
+    [Range(0.01, 9999999.99)]
+    public decimal? MontoTotal { get; set; }
+    public DateTime? FechaGasto { get; set; }
+    [MaxLength(40)]
+    public string? Categoria { get; set; }
 }
 
 public class CuotaDetalleDto
@@ -60,6 +70,7 @@ public class GastoResponseDto
     public int GastoId { get; set; }
     public string Concepto { get; set; } = string.Empty;
     public string? Descripcion { get; set; }
+    public string? Categoria { get; set; }
     public decimal MontoTotal { get; set; }
     public DateTime FechaGasto { get; set; }
     public string CreadoPor { get; set; } = string.Empty;

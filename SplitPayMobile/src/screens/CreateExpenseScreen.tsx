@@ -11,8 +11,11 @@ import { iconoDeGasto } from '../utils/iconos';
 import { gastadoEnMes, nombreMes, umbralCruzado } from '../utils/resumenMes';
 import { colors, type, formatMoney } from '../theme/ios';
 import { avisar, mensajeDeError } from '../utils/alerta';
-import { repartir } from '../utils/reparto'; // NUEVO (mig3): monto por persona
+import { leerMonto, repartir } from '../utils/reparto'; // NUEVO (mig3): monto por persona
 import { HojaMonto } from '../components/HojaMonto'; // NUEVO (mig3)
+import { DateField } from '../components/DateField';
+import { hoyISO, esFechaValida } from '../utils/fechas';
+import { SelectorCategoria } from '../components/SelectorCategoria';
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
 
@@ -39,12 +42,16 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const [concepto, setConcepto] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [montoTotal, setMontoTotal] = useState('');
+  const [fechaGasto, setFechaGasto] = useState(hoyISO());
+  const [categoria, setCategoria] = useState('');
+  const [verCategoria, setVerCategoria] = useState(false);
   const [guardando, setGuardando] = useState(false);
   // NUEVO (mig3): palomita al guardar y, si se cruzó el presupuesto, el aviso que va después
   const [exito, setExito] = useState<{ texto: string; aviso: string | null } | null>(null);
 
   // NUEVO (pagos mixtos)
   const [miembros, setMiembros] = useState<MiembroGrupo[]>([]);
+  const [errorMiembros, setErrorMiembros] = useState(false);
   const [pagadoPorId, setPagadoPorId] = useState<number | null>(user?.usuarioId ?? null); // CAMBIO (mig4): por defecto tú
   const [participantes, setParticipantes] = useState<number[]>([]);
   const [abierto, setAbierto] = useState<'pago' | 'entre' | null>(null);
@@ -54,14 +61,18 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const ultimaHoja = useRef<number | null>(null); // la hoja sigue mostrando a la misma persona mientras se cierra
   if (hojaDe !== null) ultimaHoja.current = hojaDe;
 
-  useEffect(() => {
+  const cargarMiembros = () => {
     gastoService
       .obtenerResumenGrupo()
       .then((r) => {
         setMiembros(r.miembros);
         setParticipantes(r.miembros.map((m) => m.usuarioId)); // al inicio: entre todos
+        setErrorMiembros(false);
       })
-      .catch(() => {}); // si falla, el gasto se divide entre todos como antes
+      .catch(() => setErrorMiembros(true));
+  };
+  useEffect(() => {
+    cargarMiembros();
   }, []);
 
   const nombre = (id: number) => {
@@ -73,7 +84,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const entreTodos = miembros.length === 0 || participantes.length === miembros.length;
   const cuantos = miembros.length === 0 ? totalMiembros : participantes.length;
 
-  const montoNumerico = parseFloat(montoTotal) || 0;
+  const montoNumerico = leerMonto(montoTotal) ?? 0;
   const cuotaEstimada = cuantos > 0 ? montoNumerico / cuantos : 0;
 
   // NUEVO (mig3): cuánto le toca a cada quien (mismo orden que la API: el de la lista de miembros)
@@ -108,6 +119,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 
   // NUEVO (mig3): ¿con este gasto se llegó al 80 % o se pasó del presupuesto del mes? Regresa el aviso o null.
   const avisoPresupuesto = async (monto: number): Promise<string | null> => {
+    if (!esPersonal) return null;
     try {
       const [lista, resumen] = await Promise.all([gastoService.listarGastos(), gastoService.obtenerResumenGrupo()]);
       const hoy = new Date();
@@ -128,16 +140,24 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   };
 
   const handleGuardar = async () => {
+    if (!esPersonal && (errorMiembros || miembros.length === 0)) {
+      avisar('No se pudo cargar el grupo', 'Intenta cargar los miembros antes de guardar el gasto.');
+      return;
+    }
     if (!concepto.trim()) {
       avisar('Validación', 'Ingresa el concepto del gasto.');
       return;
     }
     if (montoNumerico <= 0) {
-      avisar('Validación', 'El monto total debe ser mayor a $0.00.');
+      avisar('Revisa el monto', 'Escribe una cantidad válida mayor a cero, con hasta dos decimales.');
       return;
     }
     if (errorReparto) {
       avisar('Revisa los montos', errorReparto);
+      return;
+    }
+    if (!esFechaValida(fechaGasto)) {
+      avisar('Fecha no válida', 'Elige la fecha del gasto.');
       return;
     }
 
@@ -147,6 +167,8 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         concepto: concepto.trim(),
         descripcion: descripcion.trim() || undefined,
         montoTotal: montoNumerico,
+        fechaGasto,
+        categoria: categoria || undefined,
         pagadoPorId: pagadoPorId ?? undefined,
         participantesIds: entreTodos ? undefined : participantes,
         montos: hayFijos ? Object.entries(fijos).map(([id, monto]) => ({ usuarioId: Number(id), monto })) : undefined,
@@ -201,7 +223,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   filasCuenta.push(
     <Row
       key="entre"
-      title="Entre"
+      title="Dividir entre"
       value={(entreTodos ? `Todos (${cuantos})` : `${cuantos} ${cuantos === 1 ? 'persona' : 'personas'}`) + (hayFijos ? ' · montos propios' : '')}
       onPress={() => setAbierto(abierto === 'entre' ? null : 'entre')}
     />
@@ -228,7 +250,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
                   onPress={() => setHojaDe(m.usuarioId)}
                   hitSlop={8}
                   style={({ pressed }) => [styles.mas, pressed && { opacity: 0.5 }]}
-                  accessibilityLabel={`Más opciones para ${m.nombreCompleto}`}
+                  accessibilityLabel={`Cambiar monto de ${m.nombreCompleto}`}
                 >
                   <Ionicons name="ellipsis-horizontal-circle" size={26} color={colors.blue} />
                 </Pressable>
@@ -260,8 +282,16 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       <Section title="Gasto">
         <Field label="Concepto" placeholder="Ej. Cena en restaurante" value={concepto} onChangeText={setConcepto} />
         <Field label="Monto" placeholder="$0.00" keyboardType="decimal-pad" value={montoTotal} onChangeText={setMontoTotal} />
+        <DateField label="Fecha" value={fechaGasto} onChange={setFechaGasto} />
+        <Row title="Categoría" value={categoria || 'Automática'} onPress={() => setVerCategoria(true)} />
         <Field label="Notas" placeholder="Opcional" multiline value={descripcion} onChangeText={setDescripcion} />
       </Section>
+
+      {!esPersonal && errorMiembros ? (
+        <Section footer="Necesitamos cargar a los miembros para repartir este gasto.">
+          <Row icon="cloud-offline" tint="gray" title="No se pudieron cargar los miembros" subtitle="Toca para intentar de nuevo" onPress={cargarMiembros} />
+        </Section>
+      ) : null}
 
       {/* NUEVO (pagos mixtos) */}
       {miembros.length > 0 && !esPersonal ? (
@@ -272,21 +302,21 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 
       {!esPersonal ? (
       <Section
-        title="Prorrateo automático"
+        title="Así queda la cuenta"
         index={2}
         footer={
           hayFijos
             ? 'Quien tiene monto propio paga eso; lo demás se reparte en partes iguales.'
-            : `Se dividirá entre ${cuantos} ${cuantos === 1 ? 'miembro' : 'miembros'}.`
+            : 'Para cambiar el monto de una persona, toca Dividir entre y después el botón de tres puntos.'
         }
       >
         {/* NUEVO (mig3): con montos propios se ve lo de cada quien en lugar de una sola cuota */}
-        {hayFijos ? (
+        {miembros.length > 0 ? (
           <View style={styles.varia}>
-            <Text style={styles.variaTitulo}>Varía por persona</Text>
+            <Text style={styles.variaTitulo}>{pagadoPorId ? `${nombreSimple(pagadoPorId).split(' ')[0]} pagó la cuenta` : 'Reparto'}</Text>
             {enOrden.map((id) => (
               <View key={id} style={styles.variaFila}>
-                <Text style={styles.variaNombre} numberOfLines={1}>{nombre(id)}</Text>
+                <Text style={styles.variaNombre} numberOfLines={1}>{nombre(id)}{id === pagadoPorId ? ' · parte cubierta' : ''}</Text>
                 <Text style={[styles.variaMonto, fijos[id] !== undefined && { color: colors.blue }]}>
                   {formatMoney(reparto.montos[id] ?? 0)}
                 </Text>
@@ -314,9 +344,10 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       ) : null}
 
       <View style={{ paddingHorizontal: 16 }}>
-        <Button title={esPersonal ? 'Guardar gasto' : 'Guardar y asignar cuotas'} onPress={handleGuardar} loading={guardando} />
+        <Button title="Guardar gasto" onPress={handleGuardar} loading={guardando} />
       </View>
     </FormScroll>
+    <SelectorCategoria visible={verCategoria} valor={categoria} onElegir={setCategoria} onCerrar={() => setVerCategoria(false)} />
     <HojaMonto
       visible={hojaDe !== null}
       nombre={ultimaHoja.current !== null ? nombreSimple(ultimaHoja.current) : ''}

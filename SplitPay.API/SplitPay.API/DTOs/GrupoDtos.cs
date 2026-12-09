@@ -20,6 +20,9 @@ public class CrearGrupoDto
     [Required(ErrorMessage = "El nombre del grupo es obligatorio.")]
     [MaxLength(100)]
     public string NombreGrupo { get; set; } = string.Empty;
+
+    [MaxLength(300)]
+    public string? Descripcion { get; set; }
 }
 
 public class UnirseGrupoDto

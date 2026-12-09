@@ -14,6 +14,8 @@ import { resumenDelMes, nombreMes, parsearMonto } from '../utils/resumenMes';
 import { useRefresco } from '../utils/refresco';
 import { storage } from '../utils/storage';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
+import { ExpenseCard } from '../components/ExpenseCard';
+import { EstadoVacio } from '../components/EstadoVacio';
 
 // NUEVO (mig3): Resumen del mes.
 // En qué se fue el dinero (por categoría), cómo vas contra el presupuesto y contra el mes pasado.
@@ -31,6 +33,7 @@ export default function ResumenScreen() {
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [errorCarga, setErrorCarga] = useState(false);
 
   const cargar = useCallback(async () => {
     if (!grupoActivo) return;
@@ -38,8 +41,9 @@ export default function ResumenScreen() {
       const [lista, resumen] = await Promise.all([gastoService.listarGastos(), gastoService.obtenerResumenGrupo()]);
       setGastos(lista);
       setGrupo(resumen);
+      setErrorCarga(false);
     } catch (error) {
-      avisar('No se pudo cargar', mensajeDeError(error, 'Revisa tu conexión e intenta de nuevo.'));
+      setErrorCarga(true);
     }
   }, [grupoActivo?.grupoId]);
 
@@ -86,7 +90,7 @@ export default function ResumenScreen() {
     <FormScroll
       style={styles.container}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ paddingBottom: 40 }}
+      contentContainerStyle={{ paddingBottom: 110 }}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
@@ -103,7 +107,14 @@ export default function ResumenScreen() {
         </Pressy>
       </View>
 
-      {!r ? (
+      {errorCarga ? (
+        <FadeIn style={[styles.tarjeta, styles.vacio, softShadow]}>
+          <IconTile icon="cloud-offline" tint="gray" size={52} />
+          <Text style={styles.vacioTitulo}>No se pudo cargar el resumen</Text>
+          <Text style={styles.vacioTexto}>Revisa tu conexión e intenta de nuevo.</Text>
+          <Button title="Intentar de nuevo" icon="refresh" onPress={cargar} />
+        </FadeIn>
+      ) : !r ? (
         <View style={[styles.tarjeta, softShadow, { gap: 12 }]}>
           <Esqueleto ancho="50%" alto={18} />
           <Esqueleto ancho="70%" alto={34} />
@@ -111,18 +122,12 @@ export default function ResumenScreen() {
         </View>
       ) : r.cantidad === 0 ? (
         // Mes sin gastos: se dice qué hacer, sin barras ni comparaciones vacías
-        <FadeIn style={[styles.tarjeta, styles.vacio, softShadow]}>
-          <IconTile icon="pie-chart" tint="blue" size={52} />
-          <Text style={styles.vacioTitulo}>Aún no hay gastos en {nombreMes(periodo.mes)}</Text>
-          <Text style={styles.vacioTexto}>
-            {esMesActual
-              ? 'Cuando anotes tus gastos, aquí verás en qué se va tu dinero y cómo vas con tu presupuesto.'
-              : 'Ese mes no se anotó ningún gasto.'}
-          </Text>
-          {esMesActual && esAdmin ? (
-            <Button title="Anotar un gasto" icon="add" onPress={() => navigation.navigate('CreateExpense', {})} />
-          ) : null}
-        </FadeIn>
+        <EstadoVacio
+          icono="pie-chart"
+          titulo={`Aún no hay gastos en ${nombreMes(periodo.mes)}`}
+          texto={esMesActual ? 'Aquí verás el resumen cuando haya gastos.' : 'Ese mes no se anotó ningún gasto.'}
+          accion={esMesActual ? { titulo: 'Anotar un gasto', onPress: () => navigation.navigate('CreateExpense', {}) } : undefined}
+        />
       ) : (
         <>
           {/* Total del mes y, si hay presupuesto, el anillo */}
@@ -131,10 +136,15 @@ export default function ResumenScreen() {
             <Text style={styles.total}>{formatMoney(r.total)}</Text>
             <Text style={styles.detalle}>
               {r.cantidad === 1 ? '1 gasto' : `${r.cantidad} gastos`}
-              {!esPersonal ? ` · Tu parte: ${formatMoney(r.miParte)}` : ''}
             </Text>
+            {!esPersonal ? (
+              <View style={styles.detalleGrupo}>
+                <Text style={styles.detalleGrupoEtiqueta}>Tu parte del mes</Text>
+                <Text style={styles.detalleGrupoMonto}>{formatMoney(r.miParte)}</Text>
+              </View>
+            ) : null}
 
-            {r.totalMesAnterior > 0 ? (
+            {r.totalMesAnterior > 0 && r.total !== r.totalMesAnterior ? (
               <View style={styles.comparacion}>
                 <Ionicons
                   name={r.total <= r.totalMesAnterior ? 'trending-down' : 'trending-up'}
@@ -150,7 +160,7 @@ export default function ResumenScreen() {
             ) : null}
 
             {/* El presupuesto es del mes en curso: en meses pasados no se compara */}
-            {esMesActual && presupuesto ? (
+            {esPersonal && esMesActual && presupuesto ? (
               <View style={styles.anillo}>
                 <AnilloPresupuesto gastado={r.total} presupuesto={presupuesto} />
                 <Text style={styles.restante}>
@@ -185,7 +195,20 @@ export default function ResumenScreen() {
             ))}
           </Section>
 
-          {r.mayor ? (
+          {!esPersonal && gastos ? (
+            <Section title="Movimientos del mes" index={2}>
+              {gastos.filter((g) => {
+                const fecha = new Date(g.fechaGasto);
+                return fecha.getFullYear() === periodo.anio && fecha.getMonth() === periodo.mes;
+              }).map((g) => (
+                <Pressy key={g.gastoId} onPress={() => navigation.navigate('ExpenseDetail', { gastoId: g.gastoId })}>
+                  <ExpenseCard gasto={g} />
+                </Pressy>
+              ))}
+            </Section>
+          ) : null}
+
+          {esPersonal && r.mayor ? (
             <Section title={esPersonal ? "Tu gasto más grande" : "El gasto más grande"} index={2}>
               <Row
                 title={r.mayor.concepto}
@@ -199,7 +222,7 @@ export default function ResumenScreen() {
       )}
 
       {/* Presupuesto: solo el admin lo define (en "Mis gastos" siempre eres admin) */}
-      {esAdmin && r ? (
+      {esPersonal && esAdmin && r ? (
         <Section
           title="Presupuesto mensual"
           index={3}
@@ -280,6 +303,9 @@ const styles = StyleSheet.create({
   etiqueta: { ...type.subhead, color: colors.secondaryLabel, fontWeight: '600' },
   total: { fontSize: 38, fontWeight: '800', letterSpacing: -1, color: colors.label, marginTop: 4, fontVariant: ['tabular-nums'] },
   detalle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
+  detalleGrupo: { marginTop: 18, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  detalleGrupoEtiqueta: { ...type.subhead, color: colors.secondaryLabel },
+  detalleGrupoMonto: { ...type.headline, color: colors.label, fontVariant: ['tabular-nums'] },
   comparacion: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
   comparacionTexto: { ...type.footnote, fontWeight: '600' },
   anillo: { alignItems: 'center', marginTop: 22, gap: 12 },

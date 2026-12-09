@@ -15,6 +15,7 @@ export default function ApprovalsScreen() {
   const navigation = useNavigation<any>();
   const [pagos, setPagos] = useState<CuotaRevision[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(false);
   const [ocupado, setOcupado] = useState<number | null>(null);
   const [verComprobante, setVerComprobante] = useState<number | null>(null); // NUEVO (mig2)
 
@@ -22,8 +23,9 @@ export default function ApprovalsScreen() {
     try {
       setCargando(true);
       setPagos(await cuotaService.listarPorAprobar());
+      setErrorCarga(false);
     } catch (error) {
-      avisar('Error', mensajeDeError(error, 'No se pudieron cargar los pagos.'));
+      setErrorCarga(true);
     } finally {
       setCargando(false);
     }
@@ -59,7 +61,14 @@ export default function ApprovalsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
-      {cargando && pagos.length === 0 ? (
+      {errorCarga ? (
+        <FadeIn style={styles.vacioBox}>
+          <IconTile icon="cloud-offline" tint="gray" size={60} />
+          <Text style={styles.vacioTitulo}>No se pudieron cargar los pagos</Text>
+          <Text style={styles.vacio}>Revisa tu conexión e intenta de nuevo.</Text>
+          <Button title="Intentar de nuevo" icon="refresh" onPress={cargar} loading={cargando} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+        </FadeIn>
+      ) : cargando && pagos.length === 0 ? (
         <ActivityIndicator style={{ marginTop: 40 }} />
       ) : pagos.length === 0 ? (
         <FadeIn style={styles.vacioBox}>

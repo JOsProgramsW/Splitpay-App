@@ -41,6 +41,15 @@ public class GastoRepository : IGastoRepository
 
     public async Task<GastoComun> CrearGastoConCuotasTransaccionalAsync(GastoComun gasto, List<CuotaIndividual> cuotas)
     {
+        if (_context.Database.CurrentTransaction != null)
+        {
+            _context.GastosComunes.Add(gasto);
+            await _context.SaveChangesAsync();
+            foreach (var cuota in cuotas) cuota.GastoId = gasto.GastoId;
+            _context.CuotasIndividuales.AddRange(cuotas);
+            await _context.SaveChangesAsync();
+            return gasto;
+        }
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
@@ -82,6 +91,15 @@ public class GastoRepository : IGastoRepository
     public async Task<bool> ActualizarGastoAsync(GastoComun gasto)
     {
         _context.GastosComunes.Update(gasto);
+        return await _context.SaveChangesAsync() > 0;
+    }
+
+    public async Task<bool> ActualizarGastoPersonalAsync(GastoComun gasto, decimal monto)
+    {
+        var cuotas = await _context.CuotasIndividuales.Where(c => c.GastoId == gasto.GastoId).ToListAsync();
+        if (cuotas.Count != 1) throw new InvalidOperationException("El gasto personal tiene un reparto inesperado.");
+        gasto.MontoTotal = monto;
+        cuotas[0].MontoAsignado = monto;
         return await _context.SaveChangesAsync() > 0;
     }
 

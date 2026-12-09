@@ -13,6 +13,10 @@ import { colors, type, formatMoney, softShadow, radius } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 import { AdjuntarComprobante, VerComprobante } from '../components/Comprobante';
+import { DateField } from '../components/DateField';
+import { aISO, esFechaValida } from '../utils/fechas';
+import { leerMonto } from '../utils/reparto';
+import { SelectorCategoria } from '../components/SelectorCategoria';
 
 const fechaCorta = (f?: string | null) =>
   f ? new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -43,6 +47,10 @@ export default function ExpenseDetailScreen() {
   const [editando, setEditando] = useState(false);
   const [concepto, setConcepto] = useState('');
   const [descripcion, setDescripcion] = useState('');
+  const [montoEditado, setMontoEditado] = useState('');
+  const [fechaEditada, setFechaEditada] = useState('');
+  const [categoria, setCategoria] = useState('');
+  const [verCategoria, setVerCategoria] = useState(false);
 
   const cargar = async () => {
     try {
@@ -50,6 +58,9 @@ export default function ExpenseDetailScreen() {
       setGasto(data);
       setConcepto(data.concepto);
       setDescripcion(data.descripcion ?? '');
+      setMontoEditado(String(data.montoTotal));
+      setFechaEditada(aISO(new Date(data.fechaGasto)));
+      setCategoria(data.categoria ?? '');
     } catch (error) {
       avisar('Error', mensajeDeError(error, 'No se pudo cargar el gasto.'));
       navigation.goBack();
@@ -92,8 +103,11 @@ export default function ExpenseDetailScreen() {
 
   const guardarEdicion = async () => {
     if (!concepto.trim()) return avisar('Validación', 'El concepto no puede quedar vacío.');
+    const monto = leerMonto(montoEditado);
+    if (esPersonal && !monto) return avisar('Revisa el monto', 'Escribe una cantidad válida mayor a cero, con hasta dos decimales.');
+    if (esPersonal && !esFechaValida(fechaEditada)) return avisar('Fecha no válida', 'Elige la fecha del gasto.');
     try {
-      await gastoService.actualizarGasto(gastoId, { concepto: concepto.trim(), descripcion: descripcion.trim() || undefined });
+      await gastoService.actualizarGasto(gastoId, { concepto: concepto.trim(), descripcion: descripcion.trim() || undefined, categoria, ...(esPersonal ? { montoTotal: monto!, fechaGasto: fechaEditada } : {}) });
       setEditando(false);
       await cargar();
     } catch (error) {
@@ -128,7 +142,7 @@ export default function ExpenseDetailScreen() {
       </ScrollView>
     );
 
-  const { icon, tint } = iconoDeGasto(gasto.concepto);
+  const { icon, tint } = iconoDeGasto(gasto.concepto, gasto.categoria);
   const completo = gasto.totalCuotas > 0 && gasto.cuotasPagadas === gasto.totalCuotas;
   const miCuota = gasto.cuotas.find((c) => c.usuarioId === user?.usuarioId);
   // La cuota de quien pagó la cuenta nace pagada; no cuenta para bloquear el borrado
@@ -173,7 +187,7 @@ export default function ExpenseDetailScreen() {
         <View style={styles.participantes}>
           <AvataresJuntos nombres={gasto.cuotas.map((c) => c.nombreUsuario)} size={26} />
           <Text style={styles.meta}>
-            Entre {gasto.cuotas.length} {gasto.cuotas.length === 1 ? 'persona' : 'personas'} · {formatMoney(gasto.cuotas[0]?.montoAsignado ?? 0)} c/u
+            Entre {gasto.cuotas.length} {gasto.cuotas.length === 1 ? 'persona' : 'personas'}
           </Text>
         </View>
         ) : null}
@@ -202,16 +216,16 @@ export default function ExpenseDetailScreen() {
                   : `Pagada el ${fechaCorta(miCuota.fechaPago)}.`
                 : esRevisor
                   ? 'Como tú cobras este gasto, tu pago queda registrado al momento.'
-                  : `Le debes ${formatMoney(miCuota.montoAsignado)} a ${quienCobra}. Cuando le pagues, márcalo aquí para que lo confirme.`
+                  : `Le debes ${formatMoney(miCuota.montoAsignado)} a ${quienCobra}. Págale por fuera de la app y después avísale aquí para que lo confirme.`
           }
         >
-          <Row title="Te toca pagar" value={formatMoney(miCuota.montoAsignado)} right={<StatusBadge estado={miCuota.estadoPago} />} />
+          <Row title="Tu parte" value={formatMoney(miCuota.montoAsignado)} right={<StatusBadge estado={miCuota.estadoPago} />} />
           {miCuota.estadoPago === 'Pendiente' ? (
             <View style={styles.pagoBox}>
               <Field label="Nota" placeholder="Opcional: transferencia, efectivo…" value={nota} onChangeText={setNota} maxLength={150} />
               {!esRevisor ? <AdjuntarComprobante valor={comprobante} onCambiar={setComprobante} /> : null}
               <Button
-                title="Marcar como pagado"
+                title="Ya pagué"
                 icon="checkmark-circle"
                 loading={ocupado === miCuota.cuotaId}
                 onPress={() => reportar(miCuota)}
@@ -227,7 +241,7 @@ export default function ExpenseDetailScreen() {
 
       {/* Cuotas de todos */}
       {!esPersonal ? (
-      <Section title={`Cuotas (${gasto.cuotas.length})`} index={2} footer={
+      <Section title={`Partes de la cuenta (${gasto.cuotas.length})`} index={2} footer={
           esRevisor
             ? gasto.pagadoPorId
               ? `Tú pagaste la cuenta: aprueba los pagos que te reporten o toca "Ya me pagó".${porRevisar ? ` Tienes ${porRevisar} por revisar.` : ''}`
@@ -303,9 +317,12 @@ export default function ExpenseDetailScreen() {
       {/* Administración del gasto */}
       {esAdmin ? (
         editando ? (
-          <Section title="Editar gasto" index={4} footer="El monto no se puede cambiar porque ya está repartido en cuotas.">
+          <Section title="Editar gasto" index={4} footer={esPersonal ? undefined : 'El monto no se puede cambiar porque ya está repartido.'}>
             <View style={styles.pagoBox}>
               <Field label="Concepto" value={concepto} onChangeText={setConcepto} maxLength={100} />
+              {esPersonal ? <Field label="Monto" value={montoEditado} onChangeText={setMontoEditado} keyboardType="decimal-pad" /> : null}
+              {esPersonal && fechaEditada ? <DateField label="Fecha" value={fechaEditada} onChange={setFechaEditada} /> : null}
+              <Row title="Categoría" value={categoria || 'Automática'} onPress={() => setVerCategoria(true)} />
               <Field label="Notas" placeholder="Opcional" value={descripcion} onChangeText={setDescripcion} maxLength={250} />
               <View style={styles.acciones}>
                 <Button title="Cancelar" variant="gray" size="medium" onPress={() => setEditando(false)} />
@@ -315,13 +332,14 @@ export default function ExpenseDetailScreen() {
           </Section>
         ) : (
           <Section index={4} footer={hayPagados ? 'No se puede eliminar un gasto que ya tiene cuotas pagadas.' : undefined}>
-            <Row title="Editar concepto y notas" icon="create" tint="blue" onPress={() => setEditando(true)} />
+            <Row title={esPersonal ? 'Editar gasto' : 'Editar concepto y notas'} icon="create" tint="blue" onPress={() => setEditando(true)} />
             {!hayPagados ? <Row title="Eliminar gasto" destructive chevron={false} onPress={eliminar} /> : null}
           </Section>
         )
       ) : null}
 
       <VerComprobante cuotaId={verComprobante} onCerrar={() => setVerComprobante(null)} />
+      <SelectorCategoria visible={verCategoria} valor={categoria} onElegir={setCategoria} onCerrar={() => setVerCategoria(false)} />
     </FormScroll>
   );
 }

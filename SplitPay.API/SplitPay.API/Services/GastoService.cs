@@ -107,8 +107,9 @@ public class GastoService : IGastoService
             CreadoPorId = creadoPorId,
             Concepto = dto.Concepto.Trim(),
             Descripcion = dto.Descripcion?.Trim(),
+            Categoria = string.IsNullOrWhiteSpace(dto.Categoria) ? null : dto.Categoria.Trim(),
             MontoTotal = dto.MontoTotal,
-            FechaGasto = fecha ?? DateTime.Now,
+            FechaGasto = fecha ?? dto.FechaGasto ?? DateTime.Now,
             PagadoPorId = pagadoPorId // NUEVO (pagos mixtos)
         };
 
@@ -149,6 +150,7 @@ public class GastoService : IGastoService
                 GastoId = g.GastoId,
                 Concepto = g.Concepto,
                 Descripcion = g.Descripcion,
+                Categoria = g.Categoria,
                 MontoTotal = g.MontoTotal,
                 FechaGasto = g.FechaGasto,
                 CreadoPor = creador,
@@ -201,6 +203,15 @@ public class GastoService : IGastoService
 
         gasto.Concepto = dto.Concepto.Trim();
         gasto.Descripcion = dto.Descripcion?.Trim();
+        if (dto.Categoria != null) gasto.Categoria = string.IsNullOrWhiteSpace(dto.Categoria) ? null : dto.Categoria.Trim();
+
+        if (dto.MontoTotal.HasValue || dto.FechaGasto.HasValue)
+        {
+            var grupo = await _repo.ObtenerGrupoConMiembrosAsync(grupoId);
+            if (grupo?.EsPersonal != true) throw new ArgumentException("Solo puedes cambiar monto y fecha en Mis gastos.");
+            if (dto.FechaGasto.HasValue) gasto.FechaGasto = dto.FechaGasto.Value;
+            if (dto.MontoTotal.HasValue) return await _repo.ActualizarGastoPersonalAsync(gasto, dto.MontoTotal.Value);
+        }
 
         return await _repo.ActualizarGastoAsync(gasto);
     }

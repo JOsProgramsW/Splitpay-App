@@ -13,12 +13,11 @@ public interface IRecurrenteService
     Task<bool> CambiarEstadoAsync(int recurrenteId, int grupoId, bool activo);
     Task<bool> EliminarAsync(int recurrenteId, int grupoId);
     Task<int> GenerarGastosPendientesAsync(int grupoId);
+    Task<GastoResponseDto?> RegistrarPagoAsync(int recurrenteId, int grupoId, int usuarioId, DateTime fechaPrevista);
 }
 
 public class RecurrenteService : IRecurrenteService
 {
-    // Tope de seguridad: si la app no se abrió en mucho tiempo, no se generan más de 24 gastos de golpe por plantilla.
-    private const int MaxGeneracionesPorPlantilla = 24;
 
     private readonly AppDbContext _context;
     private readonly IGastoService _gastoService;
@@ -56,9 +55,6 @@ public class RecurrenteService : IRecurrenteService
         _context.GastosRecurrentes.Add(recurrente);
         await _context.SaveChangesAsync();
 
-        // Si el primer cobro es hoy (o una fecha pasada) se genera de inmediato
-        await GenerarGastosPendientesAsync(grupoId);
-
         return ADto(recurrente);
     }
 
@@ -86,49 +82,35 @@ public class RecurrenteService : IRecurrenteService
     }
 
     /// <summary>
-    /// Genera los gastos cuya fecha ya llegó. Se llama cada vez que se consulta el grupo
-    /// (generación "perezosa"), así no se necesita un servicio en segundo plano.
+    /// Conserva la compatibilidad con los puntos de consulta anteriores. Los gastos se registran al confirmar el pago.
     /// </summary>
     public async Task<int> GenerarGastosPendientesAsync(int grupoId)
     {
-        var hoy = DateTime.Today;
-        var pendientes = await _context.GastosRecurrentes
-            .Where(r => r.GrupoId == grupoId && r.Activo && r.ProximaFecha <= hoy)
-            .ToListAsync();
+        await Task.CompletedTask;
+        return 0;
+    }
 
-        int generados = 0;
-        foreach (var r in pendientes)
+    public async Task<GastoResponseDto?> RegistrarPagoAsync(int recurrenteId, int grupoId, int usuarioId, DateTime fechaPrevista)
+    {
+        await using var transaccion = await _context.Database.BeginTransactionAsync();
+        var r = await _context.GastosRecurrentes.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.RecurrenteId == recurrenteId && x.GrupoId == grupoId && x.Activo);
+        if (r == null) return null;
+        if (r.ProximaFecha.Date != fechaPrevista.Date) throw new InvalidOperationException("El pago ya fue registrado. Actualiza la lista.");
+        var siguiente = CalcularSiguienteFecha(r.ProximaFecha, r.Frecuencia);
+        var apartado = await _context.GastosRecurrentes
+            .Where(x => x.RecurrenteId == recurrenteId && x.GrupoId == grupoId && x.Activo && x.ProximaFecha == r.ProximaFecha)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ProximaFecha, siguiente));
+        if (apartado == 0) throw new InvalidOperationException("El pago ya fue registrado. Actualiza la lista.");
+        var gasto = await _gastoService.CrearGastoConProrrateoAsync(grupoId, usuarioId, new CreateGastoDto
         {
-            int vueltas = 0;
-            while (r.ProximaFecha <= hoy && vueltas < MaxGeneracionesPorPlantilla)
-            {
-                // CAMBIO (mig3): Inicio pide varias cosas a la vez y cada consulta generaba el mismo cobro
-                // (salía repetido). Ahora cada fecha se "aparta" en la base de datos antes de crear el gasto:
-                // solo la consulta que logra mover la fecha crea el gasto; las demás ven que ya no está y se detienen.
-                var fecha = r.ProximaFecha;
-                var siguiente = CalcularSiguienteFecha(fecha, r.Frecuencia);
-                var apartado = await _context.GastosRecurrentes
-                    .Where(x => x.RecurrenteId == r.RecurrenteId && x.ProximaFecha == fecha)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.ProximaFecha, siguiente));
-                if (apartado == 0) break; // otra consulta ya generó este cobro
-
-                await _gastoService.CrearGastoConProrrateoAsync(grupoId, r.CreadoPorId, new CreateGastoDto
-                {
-                    Concepto = r.Concepto,
-                    Descripcion = $"Pago periódico ({r.Frecuencia}). {r.Descripcion}".Trim(),
-                    MontoTotal = r.MontoTotal
-                }, fecha);
-
-                r.ProximaFecha = siguiente;
-                vueltas++;
-                generados++;
-            }
-        }
-
-        if (generados > 0)
-            await _context.SaveChangesAsync();
-
-        return generados;
+            Concepto = r.Concepto,
+            Descripcion = $"Pago periódico ({r.Frecuencia}). {r.Descripcion}".Trim(),
+            MontoTotal = r.MontoTotal,
+            PagadoPorId = usuarioId,
+        });
+        await transaccion.CommitAsync();
+        return gasto;
     }
 
     public static DateTime CalcularSiguienteFecha(DateTime fecha, string frecuencia)

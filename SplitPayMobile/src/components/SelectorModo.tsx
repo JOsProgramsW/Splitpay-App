@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, Animated, ActivityIndicator, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, Animated, ActivityIndicator, ScrollView, useWindowDimensions, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -12,6 +12,7 @@ import { tokenDeEnlace } from '../utils/invitacion';
 import { colors, raisedShadow, type } from '../theme/ios';
 import { nombreRol, plural } from '../utils/textos';
 import { avisar, mensajeDeError } from '../utils/alerta';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 
 // NUEVO (mig3): que siempre se note si estás en "Mis gastos" (solo tú) o en un grupo, y cambiar en un toque.
 // Una bolita del color del modo (índigo con una persona = personal, azul con varias = grupo), en el lugar
@@ -31,6 +32,10 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
   const subir = useRef(new Animated.Value(400)).current;
   const [hoja, setHoja] = useState<HojaGrupo>(null);
   const [texto, setTexto] = useState('');
+  const [descripcion, setDescripcion] = useState('');
+  const [escanear, setEscanear] = useState(false);
+  const [, pedirCamara] = useCameraPermissions();
+  const lecturaEnCurso = useRef(false);
   const [guardando, setGuardando] = useState(false);
   const [nuevo, setNuevo] = useState<MiGrupo | null>(null); // grupo recién creado, para compartir su enlace
 
@@ -39,14 +44,24 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
     onCerrar();
     setHoja(null);
     setTexto('');
+    setDescripcion('');
+    setEscanear(false);
     setTimeout(() => setHoja(h), 350);
+  };
+
+  const abrirCamara = async () => {
+    const permiso = await pedirCamara();
+    if (!permiso.granted) return avisar('Cámara no disponible', 'Permite el acceso a la cámara o pega el enlace de invitación.');
+    Keyboard.dismiss();
+    lecturaEnCurso.current = false;
+    setEscanear(true);
   };
 
   const crear = async () => {
     if (!texto.trim()) return;
     try {
       setGuardando(true);
-      const g = await grupoService.crearGrupo(texto.trim());
+      const g = await grupoService.crearGrupo(texto.trim(), descripcion);
       await cambiarGrupo(g);
       vibrar('exito');
       setNuevo(g);
@@ -179,11 +194,21 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
       </Modal>
 
       <Hoja visible={hoja === 'crear'} titulo="Nuevo grupo" onCerrar={() => setHoja(null)}>
-        <CampoHoja etiqueta="Nombre del grupo" value={texto} onChangeText={setTexto} maxLength={100} autoFocus onSubmitEditing={crear} returnKeyType="done" />
+        <CampoHoja etiqueta="Nombre del grupo" value={texto} onChangeText={setTexto} maxLength={100} autoFocus returnKeyType="next" />
+        <CampoHoja etiqueta="Descripción (opcional)" value={descripcion} onChangeText={setDescripcion} maxLength={300} multiline />
         <Button title="Crear" onPress={crear} loading={guardando} disabled={!texto.trim()} />
       </Hoja>
 
-      <Hoja visible={hoja === 'unirse'} titulo="Unirme a un grupo" onCerrar={() => setHoja(null)}>
+      <Hoja visible={hoja === 'unirse'} titulo="Unirme a un grupo" onCerrar={() => { setEscanear(false); setHoja(null); }}>
+        {escanear ? (
+          <CameraView style={styles.camara} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }) => {
+            if (lecturaEnCurso.current) return;
+            lecturaEnCurso.current = true;
+            setEscanear(false);
+            if (tokenDeEnlace(data)) setTexto(data);
+            else avisar('Código no válido', 'Escanea una invitación de SplitPay.');
+          }} />
+        ) : <Button title="Escanear QR" icon="qr-code-outline" variant="tinted" onPress={abrirCamara} />}
         <CampoHoja etiqueta="Código o enlace" value={texto} onChangeText={setTexto} autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={unirse} returnKeyType="go" />
         <Button title="Unirme" onPress={unirse} loading={guardando} disabled={!texto.trim()} />
       </Hoja>
@@ -212,6 +237,7 @@ const styles = StyleSheet.create({
   tarjeta: { backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' },
   vacio: { ...type.footnote, color: colors.secondaryLabel, paddingHorizontal: 16 },
   separador: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: 62 },
+  camara: { height: 220, borderRadius: 14, overflow: 'hidden' },
   opcion: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12 },
   opcionIcono: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   opcionTitulo: { ...type.body, color: colors.label, fontWeight: '600' },

@@ -51,6 +51,8 @@ export default function HomeScreen() {
   const [porAprobar, setPorAprobar] = useState(0); // NUEVO: pagos reportados que el admin debe revisar
   const [totalGrupos, setTotalGrupos] = useState(0); // NUEVO (mig2): para la fila "Mis grupos"
   const [cargando, setCargando] = useState(true);
+  const [errorDashboard, setErrorDashboard] = useState(false);
+  const cargaActual = useRef(0);
   const [periodicos, setPeriodicos] = useState<GastoRecurrente[]>([]); // NUEVO (mig2): para "Próximos cobros"
   const [abriendo, setAbriendo] = useState(false); // NUEVO (mig2): creando "Mis gastos"
   const [verGrupos, setVerGrupos] = useState(false); // NUEVO (mig4): lista de grupos
@@ -86,30 +88,43 @@ export default function HomeScreen() {
 
   const cargarDashboard = async () => {
     if (!grupoActivo) return setCargando(false); // cuenta sin grupo: no hay nada que cargar
+    const carga = ++cargaActual.current;
     try {
       setCargando(true);
       const [datosResumen, listaGastos] = await Promise.all([gastoService.obtenerResumenGrupo(), gastoService.listarGastos()]);
+      if (carga !== cargaActual.current) return;
       setResumen(datosResumen);
       setUltimosGastos(listaGastos.slice(0, 3));
       setTotalGastos(listaGastos.length);
+      setErrorDashboard(false);
       // CAMBIO (pagos mixtos): cualquier miembro puede tener pagos por aprobar (si pagó una cuenta)
-      setPorAprobar((await cuotaService.listarPorAprobar()).length);
-      setTotalGrupos((await grupoService.misGrupos()).length);
+      const [aprobaciones, grupos, pagos] = await Promise.allSettled([
+        cuotaService.listarPorAprobar(), grupoService.misGrupos(), recurrenteService.listar(),
+      ]);
+      if (carga !== cargaActual.current) return;
+      if (aprobaciones.status === 'fulfilled') setPorAprobar(aprobaciones.value.length);
+      if (grupos.status === 'fulfilled') setTotalGrupos(grupos.value.length);
       // NUEVO (mig2): próximos cobros y recordatorios del teléfono al día
-      const recurrentes = await recurrenteService.listar();
-      setPeriodicos(recurrentes);
-      programarRecordatorios(recurrentes, grupoActivo);
+      if (pagos.status === 'fulfilled') {
+        setPeriodicos(pagos.value);
+        programarRecordatorios(pagos.value, grupoActivo);
+      }
     } catch (error) {
-      console.error('Error al cargar dashboard:', error);
+      if (carga === cargaActual.current) setErrorDashboard(true);
     } finally {
-      setCargando(false);
+      if (carga === cargaActual.current) setCargando(false);
     }
   };
   const refresco = useRefresco(cargarDashboard); // NUEVO (mig2): ya no se activa solo al volver a la pantalla
 
   useFocusEffect(
     useCallback(() => {
+      setResumen(null);
+      setUltimosGastos([]);
+      setTotalGastos(0);
+      setErrorDashboard(false);
       cargarDashboard();
+      return () => { cargaActual.current++; };
     }, [grupoActivo?.grupoId, esAdmin])
   );
 
@@ -200,9 +215,7 @@ export default function HomeScreen() {
       y: () => 0,
       icon: 'albums',
       titulo: 'La barra de abajo',
-      texto: esAdmin
-        ? 'El botón azul + anota un gasto desde cualquier pestaña. En Gastos ves todos, en Resumen cuánto se gastó en el mes y en Mi perfil repites este tutorial.'
-        : 'En Gastos ves las cuentas del grupo y marcas tu parte como pagada. En Resumen ves cuánto se gastó en el mes y en Mi perfil repites este tutorial.',
+      texto: 'El botón azul + anota un gasto desde cualquier pestaña. En Gastos ves las cuentas; en Resumen, el total del mes.',
     },
   ];
 
@@ -217,7 +230,6 @@ export default function HomeScreen() {
       .join(' · ');
     return l.length > 2 ? `${texto} y ${l.length - 2} más` : texto;
   };
-  const hoy = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   // NUEVO (mig3): saludo según la hora y el monto principal que "cuenta" al aparecer
   const hora = new Date().getHours();
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -237,7 +249,6 @@ export default function HomeScreen() {
       <ScrollView style={styles.container} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30 }}>
         <FadeIn style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
             <Text style={styles.saludo}>{saludo}, {user?.nombreCompleto?.split(' ')[0]}</Text>
           </View>
           {/* Sin grupo no hay barra de pestañas: la foto abre Mi perfil (para cerrar sesión) */}
@@ -271,7 +282,7 @@ export default function HomeScreen() {
     <ScrollView
       ref={scrollRef}
       style={styles.container}
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30 }}
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: altoBarra + 30 }}
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
       {/* CAMBIO (mig4): arriba la fecha y el nombre del grupo con una flechita. Tocar el nombre abre
@@ -279,7 +290,6 @@ export default function HomeScreen() {
           (en Mis gastos, tu foto abre tu perfil). */}
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
           <View ref={modoRef} collapsable={false} style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
             <Pressy onPress={() => setVerGrupos(true)} escala={0.98} style={styles.titulo} accessibilityLabel={`Estás en ${esPersonal ? 'Mis gastos' : grupoActivo.nombreGrupo}. Toca para cambiar de grupo`}>
               <Text style={styles.nombreGrupo} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{esPersonal ? 'Mis gastos' : grupoActivo.nombreGrupo}</Text>
@@ -296,6 +306,19 @@ export default function HomeScreen() {
       </View>
       <SelectorModo abierta={verGrupos} onCerrar={() => setVerGrupos(false)} />
 
+      {errorDashboard ? (
+        <FadeIn style={[styles.bienvenida, softShadow]}>
+          <IconTile icon="cloud-offline" tint="gray" size={56} />
+          <Text style={styles.bienvenidaTitulo}>No se pudo cargar Inicio</Text>
+          <Text style={styles.bienvenidaTexto}>Revisa la conexión e intenta de nuevo para ver tus saldos y gastos.</Text>
+          <Button title="Intentar de nuevo" icon="refresh" onPress={cargarDashboard} loading={cargando} />
+        </FadeIn>
+      ) : cargando && !resumen ? (
+        <View style={{ marginHorizontal: 16, gap: 14 }}>
+          <Esqueleto alto={150} redondeo={22} />
+          <Esqueleto alto={100} redondeo={18} />
+        </View>
+      ) : <>
       {/* Tarjeta principal */}
       <FadeIn index={1} style={[styles.heroWrap, raisedShadow]}>
           <View ref={heroRef} collapsable={false} style={[styles.hero, { backgroundColor: colorDeModo(esPersonal) }]}>
@@ -317,7 +340,7 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={styles.heroLabel}>{deuda > 0 ? 'Debes' : teDeben > 0 ? 'Te deben' : 'Estás al corriente'}</Text>
               <Pressy
-                onPress={() => avisar('¿Cómo funcionan los grupos?', 'Sirven para dividir gastos con otras personas.\n\nPor ejemplo, si Ana paga $300 de una cena entre tres, a cada quien le tocan $100. Ana ya pagó su parte, así que las otras dos personas le deben $100 cada una.\n\nLa app lleva la cuenta de quién debe y quién ya pagó; el dinero se entrega por fuera de la app.')}
+                onPress={() => avisar('¿Cómo funcionan los grupos?', '1. Ana paga una cena de $300 y la anota en el grupo.\n\n2. Se divide entre tres: a cada persona le tocan $100.\n\n3. Ana ya pagó su parte. Las otras dos personas le deben $100 cada una.\n\nLa app lleva la cuenta; el dinero se entrega por fuera de la app.')}
                 accessibilityLabel="Cómo funcionan los grupos"
                 style={{ padding: 8, margin: -8 }}
               >
@@ -330,7 +353,7 @@ export default function HomeScreen() {
             ) : (
               <View style={styles.alCorriente}>
                 <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                <Text style={[styles.heroSub, { color: '#FFFFFF', marginTop: 0 }]}>No debes nada y nadie te debe</Text>
+                <Text style={[styles.heroSub, { color: '#FFFFFF', marginTop: 0 }]}>Sin pagos pendientes</Text>
               </View>
             )}
             {deuda > 0 && teDeben > 0 ? (
@@ -340,10 +363,34 @@ export default function HomeScreen() {
                 <Text style={[styles.statLabel, { marginTop: 2 }]} numberOfLines={1}>{personas(resumen?.deudoresTuyos, false)}</Text>
               </View>
             ) : null}
+            {deuda > 0 || teDeben > 0 ? (
+              <Pressy onPress={() => navigation.navigate('ExpensesList')} accessibilityLabel="Ver gastos y pagos pendientes" style={{ alignSelf: 'flex-start', marginTop: 16, paddingVertical: 6 }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Ver gastos y pagos ›</Text>
+              </Pressy>
+            ) : null}
             </>
             )}
           </View>
       </FadeIn>
+
+      {!esPersonal && resumen ? (
+        <View style={styles.panorama}>
+          <View style={{ flex: 1 }}>
+          <Pressy onPress={() => navigation.navigate('Resumen')} accessibilityLabel={`Gasto del grupo este mes: ${formatMoney(resumen.gastadoEsteMes ?? 0)}. Ver resumen`} style={styles.panoramaCard}>
+            <View style={styles.panoramaIcon}><Ionicons name="bar-chart-outline" size={20} color={colors.blue} /></View>
+            <Text style={styles.panoramaValor} numberOfLines={1} adjustsFontSizeToFit>{formatMoney(resumen.gastadoEsteMes ?? 0)}</Text>
+            <Text style={styles.panoramaEtiqueta}>Gastado este mes</Text>
+          </Pressy>
+          </View>
+          <View style={{ flex: 1 }}>
+          <Pressy onPress={() => navigation.navigate('Groups')} accessibilityLabel={`${resumen.totalMiembros} integrantes. Ver grupo`} style={styles.panoramaCard}>
+            <View style={styles.panoramaIcon}><Ionicons name="people-outline" size={21} color={colors.blue} /></View>
+            <Text style={styles.panoramaValor}>{resumen.totalMiembros}</Text>
+            <Text style={styles.panoramaEtiqueta}>{resumen.totalMiembros === 1 ? 'Integrante' : 'Integrantes'}</Text>
+          </Pressy>
+          </View>
+        </View>
+      ) : null}
 
       {/* NUEVO (mig3): Primeros pasos (solo quien puede hacerlos: el admin, o tú en Mis gastos) */}
       {esAdmin && user ? (
@@ -360,7 +407,7 @@ export default function HomeScreen() {
       {/* Accesos rápidos */}
       <View ref={gridRef} collapsable={false} style={styles.grid} onLayout={(e) => (posY.current.grid = e.nativeEvent.layout.y)}>
         {visibles.map((a, i) => (
-          <FadeIn key={a.titulo} index={i + 2} style={[styles.tileWrap, esAncho && { width: '25%' }]}>
+          <FadeIn key={a.titulo} index={i + 2} style={styles.tileWrap}>
             <Pressy onPress={a.ir} style={styles.tileCard}>
               <IconTile icon={a.icon} tint={a.tint} size={34} />
               <Text style={styles.tileTitulo} numberOfLines={1}>
@@ -375,7 +422,7 @@ export default function HomeScreen() {
       </View>
 
       {porAprobar > 0 ? (
-        <Section index={6} footer="Miembros que marcaron su cuota como pagada.">
+        <Section index={6}>
           <Row
             icon="checkmark-done"
             tint="blue"
@@ -411,7 +458,12 @@ export default function HomeScreen() {
             </Pressy>
           ))}
         </Section>
+      ) : !cargando ? (
+        <Section title="Últimos movimientos" index={7}>
+          <Row icon="receipt-outline" tint="blue" title="Aún no hay movimientos" subtitle="Anota un gasto para comenzar." chevron={false} onPress={() => navigation.navigate('CreateExpense', {})} />
+        </Section>
       ) : null}
+      </>}
 
       <Tutorial visible={verTutorial} pasos={pasosTutorial} scrollRef={scrollRef} onTerminar={terminarTutorial} />
     </ScrollView>
@@ -481,6 +533,11 @@ const styles = StyleSheet.create({
   },
   statLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600' },
   statValor: { color: '#FFFFFF', fontSize: 17, fontWeight: '700', marginTop: 1, fontVariant: ['tabular-nums'] },
+  panorama: { flexDirection: 'row', gap: 10, marginHorizontal: 16, marginBottom: 18 },
+  panoramaCard: { flex: 1, backgroundColor: colors.card, borderRadius: 18, padding: 15, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  panoramaIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: 'rgba(0,122,255,0.09)', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  panoramaValor: { ...type.title3, color: colors.label, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  panoramaEtiqueta: { ...type.footnote, color: colors.secondaryLabel, marginTop: 4 },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 11, marginBottom: 14 },
   grupoWrap: { marginHorizontal: 16, marginBottom: 26 },

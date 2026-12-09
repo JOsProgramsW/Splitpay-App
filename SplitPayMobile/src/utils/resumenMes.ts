@@ -49,7 +49,7 @@ export function resumenDelMes(gastos: GastoResponse[], anio: number, mes: number
   // Junta los montos por categoría
   const porCategoria = new Map<Categoria, CategoriaMes>();
   for (const g of delMes) {
-    const cat = categoriaDeGasto(g.concepto);
+    const cat = categoriaDeGasto(g.concepto, g.categoria);
     const actual = porCategoria.get(cat.nombre) ?? { ...cat, monto: 0, porcentaje: 0 };
     actual.monto += g.montoTotal;
     porCategoria.set(cat.nombre, actual);

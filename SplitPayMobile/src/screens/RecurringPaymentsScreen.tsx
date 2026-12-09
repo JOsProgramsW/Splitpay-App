@@ -5,7 +5,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { recurrenteService } from '../services/recurrenteService';
 import { GastoRecurrente } from '../types/recurrentes';
-import { Section, Row, IconTile, Chip, Pressy, FadeIn, Button, vibrar } from '../components/IOS';
+import { Section, Row, IconTile, Chip, Pressy, FadeIn, Button, Esqueleto, vibrar } from '../components/IOS';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, type, formatMoney, raisedShadow } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
@@ -24,6 +24,8 @@ export default function RecurringPaymentsScreen() {
   const navigation = useNavigation<any>();
   const [lista, setLista] = useState<GastoRecurrente[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [registrando, setRegistrando] = useState<number | null>(null);
+  const [errorCarga, setErrorCarga] = useState(false);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -42,10 +44,11 @@ export default function RecurringPaymentsScreen() {
       setCargando(true);
       const datos = await recurrenteService.listar();
       setLista(datos);
+      setErrorCarga(false);
       setAvisos(await recordatoriosActivos());
       if (grupoActivo) programarRecordatorios(datos, grupoActivo); // NUEVO (mig2)
     } catch (error) {
-      console.error('Error al cargar pagos periódicos:', error);
+      setErrorCarga(true);
     } finally {
       setCargando(false);
     }
@@ -65,6 +68,19 @@ export default function RecurringPaymentsScreen() {
     } catch (error: any) {
       avisar('Error', error.response?.data?.mensaje || 'No se pudo actualizar.');
     }
+  };
+
+  const registrar = async (r: GastoRecurrente) => {
+    if (!(await confirmar('Registrar pago', `¿Ya pagaste ${formatMoney(r.montoTotal)} de ${r.concepto}? Se registrará a tu nombre.`, 'Sí, ya pagué'))) return;
+    try {
+      setRegistrando(r.recurrenteId);
+      await recurrenteService.registrarPago(r.recurrenteId, r.proximaFecha);
+      await cargar();
+      avisar('Pago registrado', 'El gasto ya aparece en tu lista.');
+    } catch (error: any) {
+      avisar('No se pudo registrar', error.response?.data?.mensaje || 'Intenta de nuevo.');
+      await cargar();
+    } finally { setRegistrando(null); }
   };
 
   // NUEVO (mig2): encender o apagar los recordatorios (pide permiso la primera vez)
@@ -105,7 +121,19 @@ export default function RecurringPaymentsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
-      {lista.length === 0 && !cargando ? (
+      {errorCarga ? (
+        <FadeIn style={styles.vacio}>
+          <IconTile icon="cloud-offline" tint="gray" size={60} />
+          <Text style={styles.vacioTitulo}>No se pudieron cargar los pagos</Text>
+          <Text style={styles.vacioTexto}>Revisa tu conexión e intenta de nuevo.</Text>
+          <Button title="Intentar de nuevo" icon="refresh" onPress={cargar} loading={cargando} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+        </FadeIn>
+      ) : cargando && lista.length === 0 ? (
+        <View style={{ margin: 16, gap: 12 }}>
+          <Esqueleto alto={120} redondeo={18} />
+          <Esqueleto alto={72} redondeo={18} />
+        </View>
+      ) : lista.length === 0 ? (
         <FadeIn style={styles.vacio}>
           <IconTile icon="repeat" tint="blue" size={60} />
           <Text style={styles.vacioTitulo}>Sin pagos periódicos</Text>
@@ -143,15 +171,15 @@ export default function RecurringPaymentsScreen() {
             index={1}
             footer={
               esAdmin
-                ? 'Cada pago se genera solo como gasto en su fecha. El interruptor lo pausa; toca un pago para eliminarlo.'
-                : 'Cada pago se genera automáticamente como gasto en su fecha.'
+                ? 'Cuando pagues, regístralo aquí. El interruptor pausa el recordatorio; toca el nombre para eliminarlo.'
+                : 'Cuando pagues, regístralo aquí.'
             }
           >
             {lista.map((r) => {
               const { icon, tint } = iconoDeGasto(r.concepto);
               return (
+                <View key={r.recurrenteId}>
                 <Row
-                  key={r.recurrenteId}
                   left={<View style={{ opacity: r.activo ? 1 : 0.4 }}><IconTile icon={icon} tint={tint} size={34} /></View>}
                   title={r.concepto}
                   subtitle={r.activo ? `${formatMoney(r.montoTotal)} · próximo ${fecha(r.proximaFecha)}` : `${formatMoney(r.montoTotal)} · en pausa`}
@@ -171,6 +199,10 @@ export default function RecurringPaymentsScreen() {
                     </View>
                   }
                 />
+                {r.activo ? <View style={{ paddingHorizontal: 16, paddingBottom: 12, alignItems: 'flex-end' }}>
+                  <Button title="Ya pagué" variant="tinted" size="small" onPress={() => registrar(r)} loading={registrando === r.recurrenteId} disabled={registrando !== null} />
+                </View> : null}
+                </View>
               );
             })}
           </Section>

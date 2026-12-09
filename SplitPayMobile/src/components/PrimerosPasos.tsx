@@ -31,7 +31,7 @@ export const PrimerosPasos: React.FC<{
 
   const pasos: { id: PasoId; titulo: string; hecho: boolean }[] = [
     { id: 'gasto', titulo: 'Anota tu primer gasto', hecho: totalGastos > 0 },
-    { id: 'presupuesto', titulo: 'Define el presupuesto del mes', hecho: !!resumen?.presupuestoMensual },
+    ...(esPersonal ? [{ id: 'presupuesto' as PasoId, titulo: 'Define el presupuesto del mes', hecho: !!resumen?.presupuestoMensual }] : []),
     { id: 'periodico', titulo: 'Agrega un pago periódico', hecho: totalRecurrentes > 0 },
     esPersonal
       ? { id: 'resumen', titulo: 'Revisa tu resumen del mes', hecho: resumenVisto }

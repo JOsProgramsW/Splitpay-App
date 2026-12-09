@@ -8,8 +8,8 @@ export const grupoService = {
     return response.data;
   },
 
-  crearGrupo: async (nombreGrupo: string): Promise<MiGrupo> => {
-    const response = await apiClient.post<MiGrupo>('/Grupos', { nombreGrupo });
+  crearGrupo: async (nombreGrupo: string, descripcion?: string): Promise<MiGrupo> => {
+    const response = await apiClient.post<MiGrupo>('/Grupos', { nombreGrupo, descripcion: descripcion?.trim() || null });
     return response.data;
   },
 

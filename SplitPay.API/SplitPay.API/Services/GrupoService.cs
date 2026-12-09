@@ -64,6 +64,7 @@ public class GrupoService : IGrupoService
         var grupo = new Grupo
         {
             NombreGrupo = dto.NombreGrupo.Trim(),
+            Descripcion = string.IsNullOrWhiteSpace(dto.Descripcion) ? null : dto.Descripcion.Trim(),
             CodigoInvitacion = Guid.NewGuid().ToString("N")[..6].ToUpper()
         };
         _context.Grupos.Add(grupo);

@@ -10,6 +10,13 @@ export type Categoria =
   | 'Comida' | 'Casa y servicios' | 'Transporte' | 'Viajes' | 'Entretenimiento' | 'Salud'
   | 'Escuela y trabajo' | 'Compras' | 'Mascotas' | 'Regalos' | 'Finanzas' | 'Otros';
 
+export const categorias: Categoria[] = ['Comida', 'Casa y servicios', 'Transporte', 'Viajes', 'Entretenimiento', 'Salud', 'Escuela y trabajo', 'Compras', 'Mascotas', 'Regalos', 'Finanzas', 'Otros'];
+const iconosCategoria: Record<Categoria, IconName> = {
+  'Comida': 'restaurant', 'Casa y servicios': 'home', 'Transporte': 'car', 'Viajes': 'airplane',
+  'Entretenimiento': 'film', 'Salud': 'medkit', 'Escuela y trabajo': 'school', 'Compras': 'bag-handle',
+  'Mascotas': 'paw', 'Regalos': 'gift', 'Finanzas': 'wallet', 'Otros': 'receipt',
+};
+
 // El orden importa: gana la primera regla que coincida.
 const reglas: { palabras: string[]; icon: IconName; tint: TintName; categoria: Categoria }[] = [
   // Casa y servicios
@@ -82,13 +89,17 @@ const contiene = (texto: string, palabra: string) =>
   palabra.length <= 4 ? (' ' + texto + ' ').includes(' ' + palabra + ' ') : (' ' + texto).includes(' ' + palabra);
 
 // NUEVO (mig3): categoría, ícono y color de un gasto (el ícono y la categoría siempre coinciden)
-export const categoriaDeGasto = (concepto: string): { nombre: Categoria; icon: IconName; tint: TintName } => {
+export const categoriaDeGasto = (concepto: string, elegida?: string | null): { nombre: Categoria; icon: IconName; tint: TintName } => {
+  if (elegida && categorias.includes(elegida as Categoria)) {
+    const nombre = elegida as Categoria;
+    return { nombre, icon: iconosCategoria[nombre], tint: nombre === 'Otros' ? 'gray' : 'blue' };
+  }
   const texto = normalizar(concepto).replace(/[^a-z0-9 ]/g, ' ');
   const regla = reglas.find((r) => r.palabras.some((p) => contiene(texto, p)));
   return regla ? { nombre: regla.categoria, icon: regla.icon, tint: regla.tint } : { nombre: 'Otros', icon: 'receipt', tint: 'gray' };
 };
 
-export const iconoDeGasto = (concepto: string): { icon: IconName; tint: TintName } => {
-  const { icon, tint } = categoriaDeGasto(concepto);
+export const iconoDeGasto = (concepto: string, categoria?: string | null): { icon: IconName; tint: TintName } => {
+  const { icon, tint } = categoriaDeGasto(concepto, categoria);
   return { icon, tint };
 };

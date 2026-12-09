@@ -28,6 +28,12 @@ public class CambiarEstadoRecurrenteDto
     public bool Activo { get; set; }
 }
 
+public class RegistrarRecurrenteDto
+{
+    [Required]
+    public DateTime? FechaPrevista { get; set; }
+}
+
 public class RecurrenteResponseDto
 {
     public int RecurrenteId { get; set; }

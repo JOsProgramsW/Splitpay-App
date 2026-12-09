@@ -55,6 +55,20 @@ public class RecurrentesController : GrupoControllerBase
         return Ok(new { exito = true, mensaje = dto.Activo ? "Pago periódico reanudado." : "Pago periódico pausado." });
     }
 
+    [HttpPost("{id:int}/registrar-pago")]
+    public async Task<IActionResult> RegistrarPago(int id, [FromBody] RegistrarRecurrenteDto dto)
+    {
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
+        if (membresia == null) return SinAcceso();
+        try
+        {
+            var gasto = await _recurrenteService.RegistrarPagoAsync(id, membresia.GrupoId, usuarioId, dto.FechaPrevista!.Value);
+            return gasto == null ? NotFound(new { mensaje = "Pago periódico no disponible." }) : Ok(gasto);
+        }
+        catch (InvalidOperationException ex) { return Conflict(new { mensaje = ex.Message }); }
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Eliminar(int id)
     {

@@ -28,6 +28,7 @@ CREATE TABLE GastosComunes (
     CreadoPorId INT NOT NULL FOREIGN KEY REFERENCES Usuarios(UsuarioId),
     Concepto VARCHAR(100) NOT NULL,
     Descripcion VARCHAR(300) NULL,
+    Categoria NVARCHAR(40) NULL,
     MontoTotal DECIMAL(10,2) NOT NULL CHECK (MontoTotal > 0),
     FechaGasto DATETIME NOT NULL DEFAULT GETDATE(),
     PagadoPorId INT NULL FOREIGN KEY REFERENCES Usuarios(UsuarioId) -- NUEVO v5 (pagos mixtos)

@@ -39,6 +39,8 @@ public class GastoComun
     public int CreadoPorId { get; set; }
     public string Concepto { get; set; } = string.Empty;
     public string? Descripcion { get; set; }
+    [MaxLength(40)]
+    public string? Categoria { get; set; }
 
     [Column(TypeName = "decimal(10,2)")]
     public decimal MontoTotal { get; set; }

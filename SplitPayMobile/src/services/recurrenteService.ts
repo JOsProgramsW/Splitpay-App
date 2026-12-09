@@ -13,6 +13,10 @@ export const recurrenteService = {
     return response.data;
   },
 
+  registrarPago: async (id: number, fechaPrevista: string): Promise<void> => {
+    await apiClient.post(`/Recurrentes/${id}/registrar-pago`, { fechaPrevista });
+  },
+
   cambiarEstado: async (id: number, activo: boolean): Promise<void> => {
     await apiClient.put(`/Recurrentes/${id}/estado`, { activo });
   },

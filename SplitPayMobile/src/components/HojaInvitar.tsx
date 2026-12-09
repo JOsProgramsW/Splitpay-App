@@ -81,11 +81,9 @@ export const HojaInvitar: React.FC<Props> = ({ visible, grupoId, nombreGrupo, co
       <View style={styles.qr} accessible accessibilityLabel={enlace ? `Código QR para unirse a ${nombreGrupo}` : 'Creando el enlace'}>
         {enlace ? <QRCode value={enlace} size={200} color={colors.label} backgroundColor={colors.card} /> : error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.blue} />}
       </View>
-      {enlace ? (
-        <Text style={styles.vence}>
-          Vence {vence}
-        </Text>
-      ) : null}
+      <Text style={styles.vence} selectable>
+        {enlace ? `Vence ${vence} · ` : ''}Código {codigo}
+      </Text>
 
       <Segmented options={duraciones} value={duracion} onChange={cambiarDuracion} labels={nombreDuracion} />
 
@@ -97,9 +95,6 @@ export const HojaInvitar: React.FC<Props> = ({ visible, grupoId, nombreGrupo, co
         {!web || nav?.share ? <App icono="ellipsis-horizontal" nombre="Más" activo={!!enlace} onPress={mas} /> : null}
       </View>
 
-      <Text style={styles.codigo} selectable accessibilityLabel={`O usa el código ${codigo.split('').join(' ')}`}>
-        O usa el código <Text style={styles.codigoValor}>{codigo}</Text>
-      </Text>
     </Hoja>
   );
 };

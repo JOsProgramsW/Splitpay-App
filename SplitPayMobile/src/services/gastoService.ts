@@ -2,6 +2,10 @@ import apiClient from '../api/apiClient';
 import { CreateGastoRequest, GastoResponse, GrupoResumen, UpdateGastoRequest } from '../types/gastos';
 
 export const gastoService = {
+  miActividad: async (): Promise<{ grupoId: number; nombreGrupo: string; esPersonal: boolean; gasto: GastoResponse }[]> => {
+    const response = await apiClient.get('/Gastos/mi-actividad');
+    return response.data;
+  },
   obtenerResumenGrupo: async (): Promise<GrupoResumen> => {
     const response = await apiClient.get<GrupoResumen>('/Grupos/resumen');
     return response.data;

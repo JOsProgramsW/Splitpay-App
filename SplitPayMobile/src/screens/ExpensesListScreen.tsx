@@ -8,6 +8,7 @@ import { ExpenseCard } from '../components/ExpenseCard';
 import { Section, Segmented, FadeIn, IconTile, Pressy, Esqueleto, Progress, Button } from '../components/IOS';
 import { colors, type, formatMoney, softShadow } from '../theme/ios';
 import { useAuth } from '../context/AuthContext';
+import { EstadoVacio } from '../components/EstadoVacio';
 
 // CAMBIO (iOS): filtros con control segmentado y lista agrupada.
 // CAMBIO (iOS v2): entrada animada y estado vacío ilustrado.
@@ -20,14 +21,16 @@ export default function ExpensesListScreen() {
   const [gastos, setGastos] = useState<GastoResponse[]>([]);
   const [filtro, setFiltro] = useState<'Todos' | 'Por cobrar'>('Todos');
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(false);
 
   const cargarGastos = async () => {
     try {
       setCargando(true);
       const data = await gastoService.listarGastos(filtro === 'Por cobrar' ? 'Pendientes' : 'Todos'); // la API usa "Pendientes"
       setGastos(data);
+      setErrorCarga(false);
     } catch (error) {
-      console.error('Error al cargar gastos:', error);
+      setErrorCarga(true);
     } finally {
       setCargando(false);
     }
@@ -48,6 +51,7 @@ export default function ExpensesListScreen() {
   return (
     <ScrollView
       style={styles.container}
+      contentContainerStyle={{ paddingBottom: 100 }}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
@@ -59,28 +63,26 @@ export default function ExpensesListScreen() {
         <View style={{ height: 12 }} />
       )}
 
-      {cargando && gastos.length === 0 ? (
+      {errorCarga ? (
+        <FadeIn style={styles.vacioBox}>
+          <IconTile icon="cloud-offline" tint="gray" size={60} />
+          <Text style={styles.vacioTitulo}>No se pudieron cargar los gastos</Text>
+          <Text style={styles.vacio}>Revisa tu conexión e intenta de nuevo.</Text>
+          <Button title="Intentar de nuevo" icon="refresh" onPress={cargarGastos} loading={cargando} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+        </FadeIn>
+      ) : cargando && gastos.length === 0 ? (
         <View style={{ marginHorizontal: 16, gap: 10 }}>
           <Esqueleto alto={110} redondeo={16} />
           <Esqueleto alto={64} redondeo={12} />
           <Esqueleto alto={64} redondeo={12} />
         </View>
       ) : gastos.length === 0 ? (
-        <FadeIn style={styles.vacioBox}>
-          <IconTile icon={filtro === 'Por cobrar' ? 'checkmark' : 'receipt'} tint={filtro === 'Por cobrar' ? 'blue' : 'gray'} size={60} />
-          <Text style={styles.vacioTitulo}>{filtro === 'Por cobrar' ? 'Todo liquidado' : 'Sin gastos todavía'}</Text>
-          <Text style={styles.vacio}>
-            {filtro === 'Por cobrar'
-              ? 'Todos los gastos del grupo ya están pagados.'
-              : esAdmin
-                ? 'Anota el primero y aparecerá aquí.'
-                : 'Cuando se registre un gasto aparecerá aquí.'}
-          </Text>
-          {/* NUEVO (mig3): la pantalla vacía lleva directo a la acción */}
-          {filtro === 'Todos' && esAdmin ? (
-            <Button title="Anotar un gasto" onPress={() => navigation.navigate('CreateExpense', {})} style={{ alignSelf: 'stretch', marginTop: 20 }} />
-          ) : null}
-        </FadeIn>
+        <EstadoVacio
+          icono={filtro === 'Por cobrar' ? 'checkmark' : 'receipt'}
+          titulo={filtro === 'Por cobrar' ? 'Todo liquidado' : 'Sin gastos todavía'}
+          texto={filtro === 'Por cobrar' ? 'Todos los gastos del grupo ya están pagados.' : 'Anota el primero y aparecerá aquí.'}
+          accion={filtro === 'Todos' ? { titulo: 'Anotar un gasto', onPress: () => navigation.navigate('CreateExpense', {}) } : undefined}
+        />
       ) : (
         <>
         <FadeIn style={[styles.resumen, softShadow]}>
@@ -96,7 +98,7 @@ export default function ExpensesListScreen() {
           <>
           <Progress value={total ? cobrado / total : 0} />
           <View style={styles.resumenFila}>
-            <Text style={styles.resumenDato}>Cobrado {formatMoney(cobrado)}</Text>
+            <Text style={styles.resumenDato}>Partes pagadas {formatMoney(cobrado)}</Text>
             <Text style={styles.resumenDato}>
               {liquidados} de {gastos.length} liquidados
             </Text>
@@ -106,13 +108,6 @@ export default function ExpensesListScreen() {
         </FadeIn>
         <Section
           index={1}
-          footer={
-            filtro === 'Por cobrar'
-              ? `${gastos.length} ${gastos.length === 1 ? 'gasto que alguien no ha pagado' : 'gastos que alguien no ha pagado'}. Toca uno para ver quién falta.`
-              : esPersonal
-                ? 'Toca un gasto para ver su detalle.'
-                : `${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}. Toca uno para ver las cuotas.`
-          }
         >
           {gastos.map((g) => (
             // NUEVO: al tocar un gasto se abre su detalle (cuotas y pagos)
