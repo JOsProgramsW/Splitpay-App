@@ -12,7 +12,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow, radius } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
-import { AdjuntarComprobante, VerComprobante } from '../components/Comprobante';
+import { AdjuntarComprobante, VerComprobante, VerTicket, elegirComprobante } from '../components/Comprobante';
 import { DateField } from '../components/DateField';
 import { aISO, esFechaValida } from '../utils/fechas';
 import { leerMonto } from '../utils/reparto';
@@ -42,6 +42,8 @@ export default function ExpenseDetailScreen() {
   const [nota, setNota] = useState('');
   const [comprobante, setComprobante] = useState<string | null>(null); // NUEVO (mig2)
   const [verComprobante, setVerComprobante] = useState<number | null>(null); // cuota cuya foto se está viendo
+  const [verTicket, setVerTicket] = useState(false); // NUEVO (mig4)
+  const [subiendoTicket, setSubiendoTicket] = useState(false);
   const [ocupado, setOcupado] = useState<number | null>(null); // cuota que se está procesando
   const rechazando = useRef<number | null>(null); // NUEVO (mig3): para vibrar distinto al rechazar
   const [editando, setEditando] = useState(false);
@@ -149,6 +151,31 @@ export default function ExpenseDetailScreen() {
   const hayPagados = !esPersonal && gasto.cuotas.some((c) => c.estadoPago === 'Pagado' && c.usuarioId !== gasto.pagadoPorId);
   // NUEVO (pagos mixtos): quién revisa los pagos de este gasto
   const esRevisor = gasto.pagadoPorId ? gasto.pagadoPorId === user?.usuarioId : esAdmin;
+  // NUEVO (mig4): la foto del ticket la pone quien anotó o pagó el gasto, o el admin
+  const puedeTicket = esAdmin || esPersonal || gasto.creadoPorId === user?.usuarioId || gasto.pagadoPorId === user?.usuarioId;
+  const ponerTicket = async () => {
+    try {
+      setSubiendoTicket(true);
+      const foto = await elegirComprobante();
+      if (!foto) return;
+      await gastoService.guardarTicket(gasto.gastoId, foto);
+      vibrar('exito');
+      cargar();
+    } catch (error) {
+      avisar('No se pudo', mensajeDeError(error, 'No se pudo guardar la foto.'));
+    } finally {
+      setSubiendoTicket(false);
+    }
+  };
+  const quitarTicket = async () => {
+    if (!(await confirmar('Quitar foto del ticket', 'La foto se borra de este gasto.', 'Quitar', true))) return;
+    try {
+      await gastoService.quitarTicket(gasto.gastoId);
+      cargar();
+    } catch (error) {
+      avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
+    }
+  };
   const quienCobra = gasto.pagadoPorId ? gasto.pagadoPor ?? 'quien pagó' : 'el administrador';
   // NUEVO (mig2): lo que falta por pagar entre todos
   const faltante = gasto.cuotas.filter((c) => c.estadoPago !== 'Pagado').reduce((s, c) => s + c.montoAsignado, 0);
@@ -201,6 +228,18 @@ export default function ExpenseDetailScreen() {
         </View>
         ) : null}
       </FadeIn>
+
+      {/* NUEVO (mig4): foto del ticket */}
+      {gasto.tieneTicket ? (
+        <Section>
+          <Row icon="receipt" tint="blue" title="Ver foto del ticket" onPress={() => setVerTicket(true)} />
+          {puedeTicket ? <Row title="Quitar foto" destructive chevron={false} onPress={quitarTicket} /> : null}
+        </Section>
+      ) : puedeTicket ? (
+        <Section>
+          <Row icon="camera" tint="blue" title={subiendoTicket ? 'Guardando foto…' : 'Agregar foto del ticket'} onPress={subiendoTicket ? undefined : ponerTicket} />
+        </Section>
+      ) : null}
 
       {/* Mi cuota (en "Mis gastos" no hay partes que pagar) */}
       {esPersonal ? null : miCuota ? (
@@ -339,6 +378,7 @@ export default function ExpenseDetailScreen() {
       ) : null}
 
       <VerComprobante cuotaId={verComprobante} onCerrar={() => setVerComprobante(null)} />
+      <VerTicket gastoId={verTicket ? gasto.gastoId : null} onCerrar={() => setVerTicket(false)} />
       <SelectorCategoria visible={verCategoria} valor={categoria} onElegir={setCategoria} onCerrar={() => setVerCategoria(false)} />
     </FormScroll>
   );

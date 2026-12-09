@@ -11,4 +11,6 @@ public interface IGastoService
     Task<GastoResponseDto?> ObtenerDetalleGastoAsync(int gastoId, int grupoId);
     Task<bool> ActualizarGastoAsync(int gastoId, int grupoId, UpdateGastoDto dto);
     Task<(bool Exito, string Mensaje)> EliminarGastoAsync(int gastoId, int grupoId);
+    Task<string?> ObtenerTicketAsync(int gastoId, int grupoId); // NUEVO (mig4)
+    Task<(bool Exito, string Mensaje)> GuardarTicketAsync(int gastoId, int grupoId, int usuarioId, bool esAdmin, string? foto); // NUEVO (mig4)
 }

@@ -5,6 +5,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Button, Pressy } from './IOS';
 import { colors, type } from '../theme/ios';
 import { cuotaService } from '../services/cuotaService';
+import { gastoService } from '../services/gastoService';
 import { avisar, mensajeDeError } from '../utils/alerta';
 
 // NUEVO (mig2): comprobante de pago opcional.
@@ -26,7 +27,12 @@ export async function elegirComprobante(): Promise<string | null> {
 }
 
 // Botón "Adjuntar comprobante" y, si ya hay uno, la miniatura con "Quitar"
-export function AdjuntarComprobante({ valor, onCambiar }: { valor: string | null; onCambiar: (v: string | null) => void }) {
+// CAMBIO (mig4): los textos se pueden cambiar para usarlo también con la foto del ticket
+type Textos = { boton: string; listo: string; sub: string };
+const textosComprobante: Textos = { boton: 'Adjuntar comprobante (opcional)', listo: 'Comprobante listo', sub: 'Se enviará con tu aviso de pago' };
+export const textosTicket: Textos = { boton: 'Agregar foto del ticket (opcional)', listo: 'Foto del ticket lista', sub: 'Se guarda con el gasto' };
+
+export function AdjuntarComprobante({ valor, onCambiar, textos = textosComprobante }: { valor: string | null; onCambiar: (v: string | null) => void; textos?: Textos }) {
   const [cargando, setCargando] = useState(false);
 
   const elegir = async () => {
@@ -42,14 +48,14 @@ export function AdjuntarComprobante({ valor, onCambiar }: { valor: string | null
   };
 
   if (!valor)
-    return <Button title="Adjuntar comprobante (opcional)" variant="gray" size="medium" icon="image-outline" onPress={elegir} loading={cargando} />;
+    return <Button title={textos.boton} variant="gray" size="medium" icon="image-outline" onPress={elegir} loading={cargando} />;
 
   return (
     <View style={styles.adjunto}>
       <Image source={{ uri: valor }} style={styles.miniatura} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.adjuntoTitulo}>Comprobante listo</Text>
-        <Text style={styles.adjuntoSub}>Se enviará con tu aviso de pago</Text>
+        <Text style={styles.adjuntoTitulo}>{textos.listo}</Text>
+        <Text style={styles.adjuntoSub}>{textos.sub}</Text>
       </View>
       <Button title="Quitar" variant="plain" size="small" color={colors.red} onPress={() => onCambiar(null)} />
     </View>
@@ -58,26 +64,35 @@ export function AdjuntarComprobante({ valor, onCambiar }: { valor: string | null
 
 // Ventana que descarga y muestra la foto del comprobante de una cuota
 export function VerComprobante({ cuotaId, onCerrar }: { cuotaId: number | null; onCerrar: () => void }) {
+  return <VerFoto id={cuotaId} titulo="Comprobante de pago" cargar={cuotaService.comprobante} onCerrar={onCerrar} />;
+}
+
+// NUEVO (mig4): la foto del ticket de un gasto
+export function VerTicket({ gastoId, onCerrar }: { gastoId: number | null; onCerrar: () => void }) {
+  return <VerFoto id={gastoId} titulo="Foto del ticket" cargar={gastoService.ticket} onCerrar={onCerrar} />;
+}
+
+// CAMBIO (mig4): la ventana sirve para cualquier foto que se pide aparte
+function VerFoto({ id, titulo, cargar, onCerrar }: { id: number | null; titulo: string; cargar: (id: number) => Promise<string>; onCerrar: () => void }) {
   const [foto, setFoto] = useState<string | null>(null);
   const { width, height } = useWindowDimensions();
 
   useEffect(() => {
-    if (cuotaId == null) return setFoto(null);
-    cuotaService
-      .comprobante(cuotaId)
+    if (id == null) return setFoto(null);
+    cargar(id)
       .then(setFoto)
       .catch((error) => {
-        avisar('No se pudo', mensajeDeError(error, 'No se pudo cargar el comprobante.'));
+        avisar('No se pudo', mensajeDeError(error, 'No se pudo cargar la foto.'));
         onCerrar();
       });
-  }, [cuotaId]);
+  }, [id]);
 
   const ancho = Math.min(width - 32, 520);
   return (
-    <Modal transparent visible={cuotaId != null} animationType="fade" onRequestClose={onCerrar}>
+    <Modal transparent visible={id != null} animationType="fade" onRequestClose={onCerrar}>
       <Pressable style={styles.fondo} onPress={onCerrar} accessible={false}>
         <View style={[styles.tarjeta, { width: ancho }]}>
-          <Text style={styles.titulo}>Comprobante de pago</Text>
+          <Text style={styles.titulo}>{titulo}</Text>
           {foto ? (
             <Image source={{ uri: foto }} style={{ width: ancho - 32, height: Math.min(height * 0.65, 640) }} resizeMode="contain" />
           ) : (

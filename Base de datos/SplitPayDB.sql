@@ -19,7 +19,8 @@ CREATE TABLE Usuarios (
     NombreCompleto VARCHAR(120) NOT NULL,
     Email VARCHAR(150) NOT NULL UNIQUE,
     PasswordHash VARCHAR(255) NOT NULL,
-    Rol VARCHAR(20) NOT NULL CHECK (Rol IN ('Admin', 'Miembro'))
+    Rol VARCHAR(20) NOT NULL CHECK (Rol IN ('Admin', 'Miembro')),
+    DatosPago NVARCHAR(200) NULL -- NUEVO v12: cómo pagarle (banco, CLABE o tarjeta)
 );
 
 CREATE TABLE GastosComunes (
@@ -43,6 +44,14 @@ CREATE TABLE CuotasIndividuales (
     FechaPago DATETIME NULL,          -- NUEVO (registro de pagos)
     NotaPago NVARCHAR(150) NULL,      -- NUEVO (registro de pagos)
     Comprobante NVARCHAR(MAX) NULL    -- NUEVO v6: foto opcional del comprobante
+);
+
+-- NUEVO v12: foto del ticket de un gasto (aparte, para que las listas no la carguen)
+CREATE TABLE TicketsGasto (
+    GastoId INT NOT NULL PRIMARY KEY FOREIGN KEY REFERENCES GastosComunes(GastoId) ON DELETE CASCADE,
+    Foto NVARCHAR(MAX) NOT NULL,
+    SubidoPorId INT NOT NULL FOREIGN KEY REFERENCES Usuarios(UsuarioId),
+    Fecha DATETIME NOT NULL DEFAULT GETDATE()
 );
 
 CREATE TABLE PagosRegistrados (

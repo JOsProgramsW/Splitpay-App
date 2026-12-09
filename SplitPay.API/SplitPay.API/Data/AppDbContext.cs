@@ -16,4 +16,5 @@ public class AppDbContext : DbContext
     public DbSet<UsuarioGrupo> UsuarioGrupos { get; set; }
     public DbSet<GastoRecurrente> GastosRecurrentes { get; set; }
     public DbSet<InvitacionGrupo> InvitacionesGrupo { get; set; } // NUEVO (mig4)
+    public DbSet<TicketGasto> TicketsGasto { get; set; } // NUEVO (mig4)
 }

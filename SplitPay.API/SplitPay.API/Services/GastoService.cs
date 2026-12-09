@@ -33,6 +33,10 @@ public class GastoService : IGastoService
         string nombreDe(int id) => miembros.FirstOrDefault(m => m.UsuarioId == id)?.NombreCompleto ?? "Alguien que salió del grupo";
         List<SaldoDto> aDto(List<(int UsuarioId, decimal Monto)> lista) =>
             lista.Select(x => new SaldoDto { UsuarioId = x.UsuarioId, Nombre = nombreDe(x.UsuarioId), Monto = x.Monto }).ToList();
+        // NUEVO (mig4): a quien le debes, ves cómo pagarle
+        var cuentas = aDto(ReglasGrupo.Cuentas(deudas, usuarioId));
+        foreach (var c in cuentas.Where(c => c.Monto < 0))
+            c.DatosPago = miembros.FirstOrDefault(m => m.UsuarioId == c.UsuarioId)?.DatosPago;
         var (debes, teDeben) = ReglasGrupo.Saldos(deudas, usuarioId);
         var deudaIndividual = debes.Sum(x => x.Monto);
 
@@ -62,7 +66,7 @@ public class GastoService : IGastoService
             TeDeben = teDeben.Sum(x => x.Monto),
             Debes = aDto(debes),
             DeudoresTuyos = aDto(teDeben),
-            Cuentas = aDto(ReglasGrupo.Cuentas(deudas, usuarioId)),
+            Cuentas = cuentas,
             Miembros = miembros.Select(m => new MiembroGrupoDto
             {
                 UsuarioId = m.UsuarioId,
@@ -138,6 +142,7 @@ public class GastoService : IGastoService
         var gastos = await _repo.ObtenerGastosPorGrupoAsync(grupoId);
         var miembros = await _repo.ObtenerMiembrosGrupoAsync(grupoId);
         var cuotas = await _repo.ObtenerCuotasPorGrupoAsync(grupoId);
+        var conTicket = await _repo.GastosConTicketAsync(grupoId); // NUEVO (mig4)
 
         var resultado = new List<GastoResponseDto>();
 
@@ -155,11 +160,13 @@ public class GastoService : IGastoService
                 MontoTotal = g.MontoTotal,
                 FechaGasto = g.FechaGasto,
                 CreadoPor = creador,
+                CreadoPorId = g.CreadoPorId,
                 PagadoPorId = g.PagadoPorId, // NUEVO (pagos mixtos)
                 PagadoPor = g.PagadoPorId == null ? null
                     : miembros.FirstOrDefault(m => m.UsuarioId == g.PagadoPorId)?.NombreCompleto ?? "Usuario",
                 TotalCuotas = cuotasGasto.Count,
                 CuotasPagadas = cuotasGasto.Count(c => c.EstadoPago == "Pagado"),
+                TieneTicket = conTicket.Contains(g.GastoId), // NUEVO (mig4)
                 Cuotas = cuotasGasto.Select(c => new CuotaDetalleDto
                 {
                     CuotaId = c.CuotaId,
@@ -215,6 +222,25 @@ public class GastoService : IGastoService
         }
 
         return await _repo.ActualizarGastoAsync(gasto);
+    }
+
+    // NUEVO (mig4): foto del ticket. Cualquiera del grupo la ve; la pone o la quita quien anotó o pagó el gasto, o el admin.
+    public async Task<string?> ObtenerTicketAsync(int gastoId, int grupoId)
+    {
+        var gasto = await _repo.ObtenerGastoDetalleAsync(gastoId, grupoId);
+        return gasto == null ? null : await _repo.ObtenerTicketAsync(gastoId);
+    }
+
+    public async Task<(bool Exito, string Mensaje)> GuardarTicketAsync(int gastoId, int grupoId, int usuarioId, bool esAdmin, string? foto)
+    {
+        var gasto = await _repo.ObtenerGastoDetalleAsync(gastoId, grupoId);
+        if (gasto == null) return (false, "Gasto no encontrado.");
+        if (!esAdmin && gasto.CreadoPorId != usuarioId && gasto.PagadoPorId != usuarioId)
+            return (false, "Solo quien anotó o pagó el gasto puede cambiar la foto del ticket.");
+        if (foto != null && (!foto.StartsWith("data:image/") || foto.Length > 3_000_000))
+            return (false, "La foto no es válida o pesa demasiado.");
+        await _repo.GuardarTicketAsync(gastoId, usuarioId, foto);
+        return (true, foto == null ? "Foto quitada." : "Foto guardada.");
     }
 
     public async Task<(bool Exito, string Mensaje)> EliminarGastoAsync(int gastoId, int grupoId)

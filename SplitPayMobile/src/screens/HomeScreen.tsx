@@ -26,6 +26,7 @@ import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 import { Hoja } from '../components/Hoja'; // NUEVO (mig4)
 import { PrimerosPasos, PasoId } from '../components/PrimerosPasos'; // NUEVO (mig3)
 import { SelectorModo, PedidoGrupo } from '../components/SelectorModo'; // NUEVO (mig3)
+import * as Clipboard from 'expo-clipboard'; // NUEVO (mig4): copiar los datos para pagarle a alguien
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
@@ -241,6 +242,23 @@ export default function HomeScreen() {
   const saldarCon = async (c: Saldo) => {
     const nombre = c.nombre.split(' ')[0];
     if (c.monto < 0) {
+      // NUEVO (mig4): si guardó cómo pagarle, se muestra y se puede copiar
+      if (c.datosPago) {
+        const copiar = await confirmar(
+          `Le debes ${formatMoney(-c.monto)} a ${nombre}`,
+          `Así le pagas a ${nombre}:
+${c.datosPago}
+
+Cuando lo reciba, lo marca en la app y aquí queda en ceros.`,
+          'Copiar datos',
+        );
+        if (copiar) {
+          await Clipboard.setStringAsync(c.datosPago);
+          vibrar('exito');
+          avisar('Copiado', `Pégalo en la app de tu banco para pagarle a ${nombre}.`);
+        }
+        return;
+      }
       avisar(`Le debes ${formatMoney(-c.monto)} a ${nombre}`, `Págale por fuera de la app (efectivo o transferencia). Cuando ${nombre} lo reciba, lo marca en la app y aquí queda en ceros.`);
       return;
     }
@@ -402,7 +420,7 @@ export default function HomeScreen() {
               key={c.usuarioId}
               left={<Avatar nombre={c.nombre} size={36} />}
               title={c.monto > 0 ? `${c.nombre.split(' ')[0]} te debe` : `Le debes a ${c.nombre.split(' ')[0]}`}
-              subtitle={c.monto > 0 ? 'Toca cuando te pague' : 'Págale por fuera de la app'}
+              subtitle={c.monto > 0 ? 'Toca cuando te pague' : c.datosPago ? 'Toca para ver cómo pagarle' : 'Págale por fuera de la app'}
               value={formatMoney(Math.abs(c.monto))}
               valueColor={c.monto > 0 ? colors.green : colors.orange}
               onPress={() => saldarCon(c)}

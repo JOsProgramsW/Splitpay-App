@@ -16,6 +16,7 @@ import { HojaMonto } from '../components/HojaMonto'; // NUEVO (mig3)
 import { DateField } from '../components/DateField';
 import { hoyISO, esFechaValida } from '../utils/fechas';
 import { SelectorCategoria } from '../components/SelectorCategoria';
+import { AdjuntarComprobante, textosTicket } from '../components/Comprobante'; // NUEVO (mig4)
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
 
@@ -46,8 +47,9 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const [categoria, setCategoria] = useState('');
   const [verCategoria, setVerCategoria] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [ticket, setTicket] = useState<string | null>(null); // NUEVO (mig4): foto del ticket (opcional)
   // NUEVO (mig3): palomita al guardar y, si se cruzó el presupuesto, el aviso que va después
-  const [exito, setExito] = useState<{ texto: string; aviso: string | null } | null>(null);
+  const [exito, setExito] = useState<{ texto: string; aviso: string | null; tituloAviso?: string } | null>(null);
 
   // NUEVO (pagos mixtos)
   const [miembros, setMiembros] = useState<MiembroGrupo[]>([]);
@@ -163,7 +165,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 
     try {
       setGuardando(true);
-      await gastoService.crearGasto({
+      const creado = await gastoService.crearGasto({
         concepto: concepto.trim(),
         descripcion: descripcion.trim() || undefined,
         montoTotal: montoNumerico,
@@ -173,12 +175,24 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         participantesIds: entreTodos ? undefined : participantes,
         montos: hayFijos ? Object.entries(fijos).map(([id, monto]) => ({ usuarioId: Number(id), monto })) : undefined,
       });
+      // NUEVO (mig4): la foto del ticket se sube aparte; si falla, el gasto ya quedó guardado
+      let avisoFoto = '';
+      if (ticket) {
+        try {
+          await gastoService.guardarTicket(creado.gastoId, ticket);
+        } catch {
+          avisoFoto = 'El gasto se guardó, pero la foto del ticket no. Agrégala desde el gasto.';
+        }
+      }
       // NUEVO (mig3): si se cruzó el 80 % o el 100 % del presupuesto, eso es lo que se avisa
-      const aviso = await avisoPresupuesto(montoNumerico);
+      const presupuesto = await avisoPresupuesto(montoNumerico);
+      const aviso = [presupuesto, avisoFoto].filter(Boolean).join(' ') || null;
+      const tituloAviso = presupuesto ? 'Presupuesto' : 'Foto del ticket';
       vibrar('exito');
       // CAMBIO (mig3): en lugar del aviso "Listo", una palomita animada con el mismo texto
       setExito({
         aviso,
+        tituloAviso,
         texto: esPersonal
           ? 'Gasto guardado'
           : pagadoPorId
@@ -288,6 +302,11 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         <Field label="Notas" placeholder="Opcional" multiline value={descripcion} onChangeText={setDescripcion} />
       </Section>
 
+      {/* NUEVO (mig4): foto del ticket, para que nadie dude del monto */}
+      <View style={styles.ticket}>
+        <AdjuntarComprobante valor={ticket} onCambiar={setTicket} textos={textosTicket} />
+      </View>
+
       {!esPersonal && errorMiembros ? (
         <Section footer="Necesitamos cargar a los miembros para repartir este gasto.">
           <Row icon="cloud-offline" tint="gray" title="No se pudieron cargar los miembros" subtitle="Toca para intentar de nuevo" onPress={cargarMiembros} />
@@ -380,7 +399,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       visible={!!exito}
       texto={exito?.texto}
       onFin={() => {
-        if (exito?.aviso) avisar('Presupuesto', exito.aviso);
+        if (exito?.aviso) avisar(exito.tituloAviso ?? 'Presupuesto', exito.aviso);
         navigation.goBack();
       }}
     />
@@ -391,6 +410,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   cabecera: { alignItems: 'center', marginBottom: 22, gap: 10 },
+  ticket: { marginHorizontal: 16, marginTop: -8, marginBottom: 22 },
   cabeceraTitulo: { ...type.title2, color: colors.label, paddingHorizontal: 30 },
   sangria: { width: 28 },
   preview: { alignItems: 'center', paddingVertical: 18 },

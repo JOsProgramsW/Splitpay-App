@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, StyleSheet, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { storage } from '../utils/storage';
 import { useAuth } from '../context/AuthContext';
-import { Section, Row, Avatar, FadeIn } from '../components/IOS';
+import { Section, Row, Avatar, FadeIn, Button, vibrar } from '../components/IOS';
+import { Hoja, CampoHoja } from '../components/Hoja';
+import { gastoService } from '../services/gastoService';
 import { colors, type } from '../theme/ios';
-import { confirmar } from '../utils/alerta';
+import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 import { SelectorModo } from '../components/SelectorModo';
 
 // NUEVO (mig2): perfil propio. Se abre al tocar tu foto en Inicio.
@@ -15,6 +17,27 @@ export default function ProfileScreen() {
   const [verGrupos, setVerGrupos] = useState(false);
   const navigation = useNavigation<any>();
   // CAMBIO: sin «Actividad reciente»; esos gastos ya están en Inicio y en Gastos
+
+  // NUEVO (mig4): datos para que te paguen. Solo los ve quien te debe.
+  const [datosPago, setDatosPago] = useState('');
+  const [editandoPago, setEditandoPago] = useState(false);
+  const [borrador, setBorrador] = useState('');
+  const [guardandoPago, setGuardandoPago] = useState(false);
+  useEffect(() => {
+    gastoService.datosPago().then(setDatosPago).catch(() => {});
+  }, []);
+  const guardarPago = async () => {
+    try {
+      setGuardandoPago(true);
+      setDatosPago(await gastoService.guardarDatosPago(borrador));
+      vibrar('exito');
+      setEditandoPago(false);
+    } catch (error) {
+      avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
+    } finally {
+      setGuardandoPago(false);
+    }
+  };
 
   const cerrarSesion = async () => {
     if (await confirmar('Cerrar sesión', '¿Seguro que quieres salir?', 'Cerrar sesión', true)) signOut();
@@ -34,6 +57,19 @@ export default function ProfileScreen() {
         </Section>
       ) : null}
 
+      <Section index={3} footer="Solo lo ven las personas que te deben, para que sepan a dónde mandarte el dinero.">
+        <Row
+          icon="card"
+          tint="blue"
+          title="Mis datos para que me paguen"
+          subtitle={datosPago || 'Banco y CLABE, o número de tarjeta'}
+          onPress={() => {
+            setBorrador(datosPago);
+            setEditandoPago(true);
+          }}
+        />
+      </Section>
+
       <Section title="Ajustes" index={5}>
           {grupoActivo ? <Row icon="notifications-outline" tint="blue" title="Recordatorios de pagos" onPress={() => navigation.navigate('Recurring')} /> : null}
           <Row
@@ -51,6 +87,11 @@ export default function ProfileScreen() {
         <Row title="Cerrar sesión" destructive chevron={false} onPress={cerrarSesion} />
       </Section>
       <SelectorModo abierta={verGrupos} onCerrar={() => setVerGrupos(false)} />
+      <Hoja visible={editandoPago} titulo="Para que te paguen" onCerrar={() => setEditandoPago(false)}>
+        <Text style={styles.ayudaPago}>Escribe tu banco y CLABE, o tu número de tarjeta. Nunca pongas contraseñas ni el código de atrás.</Text>
+        <CampoHoja etiqueta="Ej. BBVA · CLABE 012 180 0000000000 0" value={borrador} onChangeText={setBorrador} maxLength={200} multiline autoFocus />
+        <Button title="Guardar" onPress={guardarPago} loading={guardandoPago} />
+      </Hoja>
     </ScrollView>
   );
 }
@@ -60,4 +101,5 @@ const styles = StyleSheet.create({
   cabecera: { alignItems: 'center', paddingTop: 12, paddingHorizontal: 20, marginBottom: 20 },
   nombre: { ...type.title2, color: colors.label, marginTop: 14, textAlign: 'center' },
   correo: { ...type.subhead, color: colors.secondaryLabel, marginTop: 2 },
+  ayudaPago: { ...type.subhead, color: colors.secondaryLabel, lineHeight: 20 },
 });

@@ -28,6 +28,8 @@ public class Usuario
     [Required, MaxLength(150)] public string Email { get; set; } = string.Empty;
     [Required] public string PasswordHash { get; set; } = string.Empty;
     [Required, MaxLength(20)] public string Rol { get; set; } = "Miembro"; // "Admin" o "Miembro"
+    // NUEVO (mig4): cómo pagarle (banco, CLABE o tarjeta). Solo se muestra a quien le debe.
+    [MaxLength(200)] public string? DatosPago { get; set; }
 }
 
 [Table("GastosComunes")]
@@ -104,6 +106,16 @@ public class GastoRecurrente
     [Required, MaxLength(20)] public string Frecuencia { get; set; } = "Mensual"; // "Semanal", "Quincenal" o "Mensual"
     public DateTime ProximaFecha { get; set; }
     public bool Activo { get; set; } = true;
+}
+
+// NUEVO (mig4): foto del ticket de un gasto, en su propia tabla para que las listas no la carguen.
+[Table("TicketsGasto")]
+public class TicketGasto
+{
+    [Key, DatabaseGenerated(DatabaseGeneratedOption.None)] public int GastoId { get; set; }
+    [Required] public string Foto { get; set; } = string.Empty; // "data:image/jpeg;base64,..." reducida por la app
+    public int SubidoPorId { get; set; }
+    public DateTime Fecha { get; set; } = DateTime.Now;
 }
 
 // NUEVO (mig4): enlace o QR para unirse a un grupo. Deja de servir en FechaExpira (máximo 7 días).

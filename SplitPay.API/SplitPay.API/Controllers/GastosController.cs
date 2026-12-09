@@ -85,6 +85,37 @@ public class GastosController : GrupoControllerBase
         return CreatedAtAction(nameof(ObtenerDetalle), new { id = creado.GastoId }, creado);
     }
 
+    // NUEVO (mig4): foto del ticket
+    [HttpGet("{id:int}/ticket")]
+    public async Task<IActionResult> Ticket(int id)
+    {
+        var membresia = await _grupoService.ObtenerMembresiaAsync(ObtenerUsuarioIdDesdeToken(), ObtenerGrupoIdSolicitado());
+        if (membresia == null) return SinAcceso();
+        var foto = await _gastoService.ObtenerTicketAsync(id, membresia.GrupoId);
+        return foto == null ? NotFound(new { exito = false, mensaje = "Este gasto no tiene foto del ticket." }) : Ok(new { foto });
+    }
+
+    [HttpPut("{id:int}/ticket")]
+    [RequestSizeLimit(4_000_000)]
+    public async Task<IActionResult> GuardarTicket(int id, [FromBody] TicketDto dto)
+    {
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
+        if (membresia == null) return SinAcceso();
+        var (exito, mensaje) = await _gastoService.GuardarTicketAsync(id, membresia.GrupoId, usuarioId, membresia.Rol == "Admin", dto.Foto);
+        return exito ? Ok(new { exito, mensaje }) : BadRequest(new { exito, mensaje });
+    }
+
+    [HttpDelete("{id:int}/ticket")]
+    public async Task<IActionResult> QuitarTicket(int id)
+    {
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
+        if (membresia == null) return SinAcceso();
+        var (exito, mensaje) = await _gastoService.GuardarTicketAsync(id, membresia.GrupoId, usuarioId, membresia.Rol == "Admin", null);
+        return exito ? Ok(new { exito, mensaje }) : BadRequest(new { exito, mensaje });
+    }
+
     [HttpPut("{id:int}")]
     public async Task<IActionResult> ActualizarGasto(int id, [FromBody] UpdateGastoDto dto)
     {

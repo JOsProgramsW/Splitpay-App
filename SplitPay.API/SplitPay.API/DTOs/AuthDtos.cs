@@ -21,6 +21,12 @@ public class ActualizarNombreDto
     [Required, MaxLength(120)] public string NombreCompleto { get; set; } = string.Empty;
 }
 
+// NUEVO (mig4): datos para que te paguen (texto libre: banco, CLABE o tarjeta). Vacío = borrarlos.
+public class DatosPagoDto
+{
+    [MaxLength(200)] public string? DatosPago { get; set; }
+}
+
 public class LoginRequestDto
 {
     [Required, EmailAddress] public string Email { get; set; } = string.Empty;

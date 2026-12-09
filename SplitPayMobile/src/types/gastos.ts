@@ -43,6 +43,8 @@ export interface GastoResponse {
   pagadoPor?: string | null;
   totalCuotas: number;
   cuotasPagadas: number;
+  creadoPorId?: number; // NUEVO (mig4)
+  tieneTicket?: boolean; // NUEVO (mig4): la foto se pide aparte
   cuotas: CuotaDetalle[];
 }
 
@@ -71,6 +73,7 @@ export interface Saldo {
   usuarioId: number;
   nombre: string;
   monto: number;
+  datosPago?: string | null; // NUEVO (mig4): cómo pagarle, solo si tú le debes
 }
 
 export interface GrupoResumen {

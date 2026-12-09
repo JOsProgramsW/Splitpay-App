@@ -48,6 +48,30 @@ public class AuthController : ControllerBase
         }
     }
 
+    // NUEVO (mig4): datos para que te paguen
+    [Authorize]
+    [HttpGet("datos-pago")]
+    public async Task<IActionResult> ObtenerDatosPago()
+    {
+        var claim = User.FindFirst(ClaimTypes.NameIdentifier) ?? User.FindFirst("sub");
+        return Ok(new { datosPago = await _authService.ObtenerDatosPagoAsync(int.Parse(claim!.Value)) });
+    }
+
+    [Authorize]
+    [HttpPut("datos-pago")]
+    public async Task<IActionResult> GuardarDatosPago([FromBody] DatosPagoDto dto)
+    {
+        try
+        {
+            var claim = User.FindFirst(ClaimTypes.NameIdentifier) ?? User.FindFirst("sub");
+            return Ok(new { exito = true, datosPago = await _authService.GuardarDatosPagoAsync(int.Parse(claim!.Value), dto.DatosPago) });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+    }
+
     // NUEVO: "Usar otra cuenta" en "¿Cómo te llamas?": borra la cuenta que quedó sin terminar
     [Authorize]
     [HttpDelete("registro-incompleto")]

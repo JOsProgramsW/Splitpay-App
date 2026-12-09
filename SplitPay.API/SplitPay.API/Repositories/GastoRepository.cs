@@ -111,8 +111,29 @@ public class GastoRepository : IGastoRepository
 
     public async Task<bool> EliminarGastoAsync(GastoComun gasto)
     {
+        // NUEVO (mig4): la foto del ticket se va con el gasto
+        _context.TicketsGasto.RemoveRange(_context.TicketsGasto.Where(t => t.GastoId == gasto.GastoId));
         _context.GastosComunes.Remove(gasto);
         return await _context.SaveChangesAsync() > 0;
+    }
+
+    // NUEVO (mig4): qué gastos tienen foto del ticket, sin traer las fotos
+    public async Task<HashSet<int>> GastosConTicketAsync(int grupoId) =>
+        (await (from t in _context.TicketsGasto
+                join g in _context.GastosComunes on t.GastoId equals g.GastoId
+                where g.GrupoId == grupoId
+                select t.GastoId).ToListAsync()).ToHashSet();
+
+    public async Task<string?> ObtenerTicketAsync(int gastoId) =>
+        await _context.TicketsGasto.Where(t => t.GastoId == gastoId).Select(t => t.Foto).FirstOrDefaultAsync();
+
+    public async Task GuardarTicketAsync(int gastoId, int usuarioId, string? foto)
+    {
+        var actual = await _context.TicketsGasto.FindAsync(gastoId);
+        if (foto == null) { if (actual != null) _context.TicketsGasto.Remove(actual); }
+        else if (actual == null) _context.TicketsGasto.Add(new TicketGasto { GastoId = gastoId, Foto = foto, SubidoPorId = usuarioId });
+        else { actual.Foto = foto; actual.SubidoPorId = usuarioId; actual.Fecha = DateTime.Now; }
+        await _context.SaveChangesAsync();
     }
 
     public async Task<List<CuotaIndividual>> ObtenerCuotasPorGrupoAsync(int grupoId)

@@ -15,6 +15,8 @@ public interface IAuthService
     Task<AuthResponseDto> LoginAsync(LoginRequestDto dto);
     Task<string> ActualizarNombreAsync(int usuarioId, string nombreCompleto);
     Task DescartarRegistroIncompletoAsync(int usuarioId);
+    Task<string?> ObtenerDatosPagoAsync(int usuarioId); // NUEVO (mig4)
+    Task<string?> GuardarDatosPagoAsync(int usuarioId, string? datos); // NUEVO (mig4)
 }
 
 public class AuthService : IAuthService
@@ -37,6 +39,20 @@ public class AuthService : IAuthService
         usuario.NombreCompleto = nombre;
         await _context.SaveChangesAsync();
         return nombre;
+    }
+
+    // NUEVO (mig4): cómo pagarle a esta persona
+    public async Task<string?> ObtenerDatosPagoAsync(int usuarioId) =>
+        (await _context.Usuarios.FindAsync(usuarioId))?.DatosPago;
+
+    public async Task<string?> GuardarDatosPagoAsync(int usuarioId, string? datos)
+    {
+        var texto = (datos ?? string.Empty).Trim();
+        if (texto.Length > 200) throw new Exception("Escribe menos de 200 letras.");
+        var usuario = await _context.Usuarios.FindAsync(usuarioId) ?? throw new Exception("Usuario no encontrado.");
+        usuario.DatosPago = texto.Length == 0 ? null : texto;
+        await _context.SaveChangesAsync();
+        return usuario.DatosPago;
     }
 
     // NUEVO: si alguien crea su cuenta y en "¿Cómo te llamas?" elige "Usar otra cuenta",

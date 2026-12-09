@@ -74,11 +74,19 @@ public class GastoResponseDto
     public decimal MontoTotal { get; set; }
     public DateTime FechaGasto { get; set; }
     public string CreadoPor { get; set; } = string.Empty;
+    public int CreadoPorId { get; set; } // NUEVO (mig4): quien lo anotó puede poner la foto del ticket
     public int? PagadoPorId { get; set; }   // NUEVO (pagos mixtos)
     public string? PagadoPor { get; set; }  // NUEVO (pagos mixtos): nombre de quien pagó
     public int TotalCuotas { get; set; }
     public int CuotasPagadas { get; set; }
+    public bool TieneTicket { get; set; } // NUEVO (mig4): la foto se pide aparte
     public List<CuotaDetalleDto> Cuotas { get; set; } = new();
+}
+
+// NUEVO (mig4): foto del ticket como data URL
+public class TicketDto
+{
+    [Required] public string Foto { get; set; } = string.Empty;
 }
 
 public class MiembroGrupoDto
@@ -97,6 +105,7 @@ public class SaldoDto
     public int UsuarioId { get; set; }
     public string Nombre { get; set; } = string.Empty;
     public decimal Monto { get; set; }
+    public string? DatosPago { get; set; } // NUEVO (mig4): solo cuando tú le debes a esta persona
 }
 
 public class GrupoResumenDto
