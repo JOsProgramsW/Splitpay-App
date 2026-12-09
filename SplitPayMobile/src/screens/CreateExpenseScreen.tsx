@@ -329,7 +329,15 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
     </FormScroll>
     <Hoja visible={verNotas} titulo="Notas y foto" onCerrar={() => setVerNotas(false)}>
       <CampoHoja etiqueta="Notas (opcional)" value={descripcion} onChangeText={setDescripcion} multiline maxLength={300} style={styles.notas} />
-      <FotoTicket valor={ticket} onCambiar={setTicket} />
+      <FotoTicket
+        valor={ticket}
+        onCambiar={setTicket}
+        antes={async () => {
+          setVerNotas(false);
+          await new Promise((r) => setTimeout(r, 450)); // espera a que la hoja termine de bajar
+        }}
+        despues={() => setVerNotas(true)}
+      />
       <Button title="Listo" onPress={() => setVerNotas(false)} />
     </Hoja>
     <SelectorCategoria visible={verCategoria} valor={categoria} onElegir={setCategoria} onCerrar={() => setVerCategoria(false)} />

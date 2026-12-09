@@ -83,17 +83,24 @@ export function FotoTicket({
   onCambiar,
   editable = true,
   ocupado = false,
+  antes,
+  despues,
 }: {
   valor: string | null;
   onCambiar: (v: string | null) => void;
   editable?: boolean;
   ocupado?: boolean;
+  // CAMBIO: si el recuadro está dentro de una hoja, la hoja se esconde mientras se elige la foto.
+  // En el teléfono no se pueden mostrar dos ventanas encima (la hoja y la pregunta o la cámara): la app se trababa.
+  antes?: () => Promise<void>;
+  despues?: () => void;
 }) {
   const [verla, setVerla] = useState(false);
   const [cargando, setCargando] = useState(false);
 
   const agregar = async () => {
     try {
+      await antes?.();
       const opcion = Platform.OS === 'web' ? 1 : await elegirOpcion('Foto del ticket', '', [{ text: 'Tomar foto' }, { text: 'Elegir de la galería' }]);
       if (opcion < 0) return;
       setCargando(true);
@@ -103,6 +110,7 @@ export function FotoTicket({
       avisar('No se pudo', mensajeDeError(error, 'No se pudo abrir la foto.'));
     } finally {
       setCargando(false);
+      despues?.();
     }
   };
 

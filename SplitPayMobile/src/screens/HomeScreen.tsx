@@ -374,9 +374,8 @@ Cuando lo reciba, lo marca en la app y aquí queda en ceros.`,
                 {/* NUEVO (mig2): en "Mis gastos" no hay deuda, se muestra lo gastado en el mes */}
                 <Text style={styles.heroLabel}>Gastaste este mes</Text>
                 <Text style={styles.heroMonto}>{formatMoney(montoHero)}</Text>
-                <Text style={styles.heroSub}>
-                  {totalGastos === 0 ? 'Anota tu primer gasto para empezar' : `${plural(totalGastos, 'gasto')} en Mis gastos`}
-                </Text>
+                {/* CAMBIO: el conteo de gastos sobraba; solo se anima a anotar el primero */}
+                {totalGastos === 0 ? <Text style={styles.heroSub}>Anota tu primer gasto para empezar</Text> : null}
               </>
             ) : (
             <>
