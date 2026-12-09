@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
@@ -17,7 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
-import { Button, FadeIn, IconTile, Pressy, tap, useReducedMotion } from '../components/IOS';
+import { Button, FadeIn, Pressy, tap, useReducedMotion } from '../components/IOS';
 import { GrupoEntradas, Entrada } from '../components/Entradas';
 import { HeroSlides, Indicadores, SLIDES, useSlideActual } from '../components/HeroSlides';
 import { colors, motion, type } from '../theme/ios';
@@ -42,7 +43,7 @@ const ENTRADA = 380; // el contenido nuevo aparece
 // Logo: ícono de la app y nombre
 const Logo: React.FC = () => (
   <View style={styles.logo}>
-    <IconTile icon="pie-chart" tint="blue" size={30} />
+    <Image source={require('../../assets/icon.png')} style={styles.logoIcono} />
     <Text style={styles.logoTexto}>SplitPay</Text>
   </View>
 );
@@ -311,6 +312,7 @@ const styles = StyleSheet.create({
   // Barra de 44 pt sobre la foto: atrás a la izquierda, puntos a la derecha
   barraFotos: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, minHeight: 44 },
   logo: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 },
+  logoIcono: { width: 30, height: 30, borderRadius: 7 },
   logoTexto: { ...type.headline, color: colors.label },
   // El contenido sube un poco sobre el fundido de la foto
   debajo: { flex: 1, marginTop: -44 },
