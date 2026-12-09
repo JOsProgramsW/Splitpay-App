@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Image, Modal, ActivityIndicator, Pressable, useWindowDimensions, Platform } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Image, Modal, ActivityIndicator, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Button, Pressy, Row } from './IOS';
 import { colors, type } from '../theme/ios';
@@ -20,21 +22,15 @@ export async function elegirComprobante(): Promise<string | null> {
   return reducir(await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', quality: 1 }));
 }
 
-// NUEVO (mig4): en el teléfono se puede tomar la foto con la cámara
-async function tomarFoto(): Promise<string | null> {
-  const permiso = await ImagePicker.requestCameraPermissionsAsync();
-  if (!permiso.granted) {
-    avisar('Sin permiso de cámara', 'Actívalo en Ajustes, o elige la foto de tu galería.');
-    return null;
-  }
-  return reducir(await ImagePicker.launchCameraAsync({ mediaTypes: 'images', quality: 1 }));
-}
-
 async function reducir(r: ImagePicker.ImagePickerResult): Promise<string | null> {
   if (r.canceled || !r.assets?.length) return null;
-  const foto = r.assets[0];
-  const ctx = ImageManipulator.manipulate(foto.uri);
-  if (foto.width > ANCHO_MAX) ctx.resize({ width: ANCHO_MAX });
+  return reducirFoto(r.assets[0].uri, r.assets[0].width);
+}
+
+// Deja la foto en JPEG de máximo ANCHO_MAX de ancho, como texto base64
+async function reducirFoto(uri: string, ancho: number): Promise<string | null> {
+  const ctx = ImageManipulator.manipulate(uri);
+  if (ancho > ANCHO_MAX) ctx.resize({ width: ANCHO_MAX });
   const imagen = await ctx.renderAsync();
   const guardada = await imagen.saveAsync({ format: SaveFormat.JPEG, compress: 0.6, base64: true });
   return guardada.base64 ? `data:image/jpeg;base64,${guardada.base64}` : null;
@@ -93,11 +89,12 @@ export function FilaTicket({
 }) {
   const [verla, setVerla] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [camara, setCamara] = useState(false); // NUEVO: cámara dentro de la app, como la del QR
 
-  const obtener = async (desde: 'camara' | 'galeria') => {
+  const elegir = async () => {
     try {
       setCargando(true);
-      const foto = desde === 'camara' ? await tomarFoto() : await elegirComprobante();
+      const foto = await elegirComprobante();
       if (foto) onCambiar(foto);
     } catch (error) {
       avisar('No se pudo', mensajeDeError(error, 'No se pudo abrir la foto.'));
@@ -136,14 +133,114 @@ export function FilaTicket({
             editable ? boton('trash-outline', 'Quitar foto del ticket', () => onCambiar(null), true) : undefined
           ) : (
             <View style={styles.botones}>
-              {Platform.OS !== 'web' ? boton('camera-outline', 'Tomar foto del ticket', () => obtener('camara')) : null}
-              {boton('images-outline', 'Elegir foto del ticket', () => obtener('galeria'))}
+              {boton('camera-outline', 'Tomar foto del ticket', () => setCamara(true))}
+              {boton('images-outline', 'Elegir foto del ticket', elegir)}
             </View>
           )
         }
       />
       {valor ? <VentanaFoto visible={verla} titulo="Foto del ticket" foto={valor} onCerrar={() => setVerla(false)} /> : null}
+      {camara ? <CamaraTicket onCerrar={() => setCamara(false)} onFoto={(f) => { setCamara(false); onCambiar(f); }} /> : null}
     </>
+  );
+}
+
+// NUEVO (mig4): cámara a pantalla completa dentro de la app (como al escanear el QR).
+// Tomas la foto, la ves, y eliges "Repetir" o "Usar foto".
+function CamaraTicket({ onCerrar, onFoto }: { onCerrar: () => void; onFoto: (foto: string) => void }) {
+  const insets = useSafeAreaInsets();
+  const [permiso, pedirPermiso] = useCameraPermissions();
+  const camaraRef = useRef<CameraView>(null);
+  const [lista, setLista] = useState(false);
+  const [tomando, setTomando] = useState(false);
+  const [foto, setFoto] = useState<{ uri: string; width: number } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    if (permiso && !permiso.granted && permiso.canAskAgain) pedirPermiso();
+  }, [permiso?.granted, permiso?.canAskAgain]);
+
+  const disparar = async () => {
+    if (!camaraRef.current || tomando) return;
+    try {
+      setTomando(true);
+      const f = await camaraRef.current.takePictureAsync({ quality: 0.8 });
+      if (f) setFoto({ uri: f.uri, width: f.width });
+    } catch (error) {
+      avisar('No se pudo', mensajeDeError(error, 'No se pudo tomar la foto.'));
+    } finally {
+      setTomando(false);
+    }
+  };
+
+  const usar = async () => {
+    if (!foto) return;
+    try {
+      setGuardando(true);
+      const lista64 = await reducirFoto(foto.uri, foto.width);
+      if (lista64) onFoto(lista64);
+    } catch (error) {
+      avisar('No se pudo', mensajeDeError(error, 'No se pudo usar la foto.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const sinPermiso = permiso && !permiso.granted;
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={onCerrar} statusBarTranslucent>
+      <View style={styles.camFondo}>
+        {foto ? (
+          <Image source={{ uri: foto.uri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+        ) : sinPermiso ? (
+          <View style={styles.camAviso}>
+            <Ionicons name="camera-outline" size={44} color="#fff" />
+            <Text style={styles.camAvisoTitulo}>Permite usar la cámara</Text>
+            <Text style={styles.camAvisoTexto}>Así puedes tomar la foto del ticket sin salir de la app.</Text>
+            {permiso?.canAskAgain ? <Button title="Permitir" onPress={pedirPermiso} /> : <Text style={styles.camAvisoTexto}>Actívalo en Ajustes.</Text>}
+          </View>
+        ) : permiso ? (
+          <CameraView ref={camaraRef} style={StyleSheet.absoluteFill} facing="back" onCameraReady={() => setLista(true)} />
+        ) : null}
+
+        {/* Arriba: cerrar */}
+        <Pressable
+          onPress={onCerrar}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar cámara"
+          style={({ pressed }) => [styles.camCerrar, { top: insets.top + 12 }, pressed && { opacity: 0.6 }]}
+        >
+          <Ionicons name="close" size={24} color="#fff" />
+        </Pressable>
+        {!foto && !sinPermiso ? <Text style={[styles.camGuia, { top: insets.top + 20 }]}>Encuadra el ticket completo</Text> : null}
+
+        {/* Abajo: disparar, o repetir / usar */}
+        <View style={[styles.camAbajo, { paddingBottom: insets.bottom + 28 }]}>
+          {foto ? (
+            <>
+              <Pressable onPress={() => setFoto(null)} disabled={guardando} accessibilityRole="button" style={({ pressed }) => [styles.camTexto, pressed && { opacity: 0.6 }]}>
+                <Text style={styles.camTextoLetra}>Repetir</Text>
+              </Pressable>
+              <Pressable onPress={usar} disabled={guardando} accessibilityRole="button" style={({ pressed }) => [styles.camUsar, pressed && { opacity: 0.8 }]}>
+                {guardando ? <ActivityIndicator color="#fff" /> : <Text style={styles.camUsarLetra}>Usar foto</Text>}
+              </Pressable>
+            </>
+          ) : !sinPermiso ? (
+            <Pressable
+              onPress={disparar}
+              disabled={!lista || tomando}
+              accessibilityRole="button"
+              accessibilityLabel="Tomar foto"
+              style={({ pressed }) => [styles.camDisparo, (!lista || tomando) && { opacity: 0.5 }, pressed && { transform: [{ scale: 0.92 }] }]}
+            >
+              <View style={styles.camDisparoCentro} />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -199,6 +296,19 @@ export function VentanaFoto({ visible, titulo, foto, onCerrar }: { visible: bool
 
 const styles = StyleSheet.create({
   botones: { flexDirection: 'row', gap: 10 },
+  camFondo: { flex: 1, backgroundColor: '#000' },
+  camCerrar: { position: 'absolute', left: 16, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  camGuia: { position: 'absolute', alignSelf: 'center', ...type.subhead, color: '#fff', backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, overflow: 'hidden' },
+  camAbajo: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24, paddingTop: 20, paddingHorizontal: 24 },
+  camDisparo: { width: 74, height: 74, borderRadius: 37, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  camDisparoCentro: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#fff' },
+  camTexto: { flex: 1, height: 50, alignItems: 'center', justifyContent: 'center' },
+  camTextoLetra: { ...type.headline, color: '#fff' },
+  camUsar: { flex: 1, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blue },
+  camUsarLetra: { ...type.headline, color: '#fff' },
+  camAviso: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 32 },
+  camAvisoTitulo: { ...type.title3, color: '#fff', textAlign: 'center' },
+  camAvisoTexto: { ...type.subhead, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
   boton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blue + '1A' },
   botonRojo: { backgroundColor: colors.red + '1A' },
   miniFila: { width: 40, height: 40, borderRadius: 8, backgroundColor: colors.fill },
