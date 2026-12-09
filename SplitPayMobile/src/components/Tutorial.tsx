@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Modal, ScrollView, useWindowDimensions } from 'react-native';
-import { Button, FadeIn, IconTile, IconName } from './IOS';
-import { colors, type, raisedShadow } from '../theme/ios';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Modal, ScrollView, useWindowDimensions, Animated, Easing } from 'react-native';
+import { Button, FadeIn, IconTile, IconName, useReducedMotion } from './IOS';
+import { colors, type, raisedShadow, motion } from '../theme/ios';
 
 // NUEVO (mig2): tutorial guiado.
 // Oscurece la pantalla, deja "iluminada" una parte real de la app y explica para qué sirve.
@@ -35,23 +35,60 @@ export function Tutorial({
   const [i, setI] = useState(0);
   const [caja, setCaja] = useState<Caja | null>(null);
   const { width, height } = useWindowDimensions();
+  const reducir = useReducedMotion();
+  const opacidad = useRef(new Animated.Value(0)).current; // NUEVO: entra y sale con desvanecido
+  const [cerrando, setCerrando] = useState(false);
 
-  // Al cambiar de paso: se desplaza hasta la parte y luego mide dónde quedó
+  // CAMBIO: antes se medía a los 400 ms aunque la pantalla siguiera desplazándose, y la luz caía
+  // en otra parte. Ahora se mide varias veces hasta que la posición deja de moverse.
   useEffect(() => {
     if (!visible) {
       setI(0);
       setCaja(null);
+      setCerrando(false);
+      opacidad.setValue(0);
       return;
     }
     const paso = pasos[i];
     setCaja(null);
     scrollRef.current?.scrollTo({ y: Math.max(0, paso.y() - 120), animated: true });
-    const t = setTimeout(() => {
-      if (paso.zona) setCaja(paso.zona());
-      else paso.ref?.current?.measureInWindow((x, y, w, h) => setCaja({ x, y, w, h }));
-    }, 400);
-    return () => clearTimeout(t);
+    let vivo = true;
+    let anterior: Caja | null = null;
+    let iguales = 0;
+    let intentos = 0;
+    let t: ReturnType<typeof setTimeout>;
+    const medir = () => {
+      if (!vivo) return;
+      if (paso.zona) return setCaja(paso.zona());
+      paso.ref?.current?.measureInWindow((x, y, w, h) => {
+        if (!vivo) return;
+        const ahora = { x, y, w, h };
+        const quieto = anterior && Math.abs(anterior.y - y) < 1 && Math.abs(anterior.x - x) < 1;
+        iguales = quieto ? iguales + 1 : 0;
+        anterior = ahora;
+        intentos++;
+        if (iguales >= 2 || intentos > 20) setCaja(ahora);
+        else t = setTimeout(medir, 80);
+      });
+    };
+    t = setTimeout(medir, 150);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
   }, [visible, i]);
+
+  useEffect(() => {
+    if (!visible) return;
+    Animated.timing(opacidad, { toValue: 1, duration: reducir ? 0 : 220, easing: motion.easeOut, useNativeDriver: motion.native }).start();
+  }, [visible]);
+
+  // NUEVO: al saltar o terminar, se desvanece antes de quitarse
+  const cerrar = () => {
+    if (cerrando) return;
+    setCerrando(true);
+    Animated.timing(opacidad, { toValue: 0, duration: reducir ? 0 : 240, easing: Easing.in(Easing.quad), useNativeDriver: motion.native }).start(() => onTerminar());
+  };
 
   if (!visible) return null;
 
@@ -66,8 +103,8 @@ export function Tutorial({
   const izquierda = c ? Math.min(Math.max(16, c.x + c.w / 2 - anchoTarjeta / 2), width - anchoTarjeta - 16) : (width - anchoTarjeta) / 2;
 
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={onTerminar}>
-      <View style={StyleSheet.absoluteFill}>
+    <Modal transparent visible animationType="none" onRequestClose={cerrar}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: opacidad }]} pointerEvents={cerrando ? 'none' : 'auto'}>
         {c ? (
           <>
             {/* 4 rectángulos oscuros alrededor de lo iluminado */}
@@ -106,12 +143,12 @@ export function Tutorial({
                   <View key={j} style={[styles.punto, j === i && styles.puntoActivo]} />
                 ))}
               </View>
-              {!ultimo ? <Button title="Saltar" variant="plain" size="small" onPress={onTerminar} /> : null}
-              <Button title={ultimo ? 'Listo' : 'Siguiente'} size="small" onPress={() => (ultimo ? onTerminar() : setI(i + 1))} />
+              {!ultimo ? <Button title="Saltar" variant="plain" size="small" onPress={cerrar} /> : null}
+              <Button title={ultimo ? 'Listo' : 'Siguiente'} size="small" onPress={() => (ultimo ? cerrar() : setI(i + 1))} />
             </View>
           </FadeIn>
         ) : null}
-      </View>
+      </Animated.View>
     </Modal>
   );
 }

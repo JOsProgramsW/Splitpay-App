@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GrupoResumen } from '../types/gastos';
-import { FadeIn, Pressy, Progress } from './IOS';
+import { FadeIn, Pressy, Progress, useReducedMotion } from './IOS';
 import { colors, softShadow, type } from '../theme/ios';
 import { storage } from '../utils/storage';
 
@@ -22,6 +22,11 @@ export const PrimerosPasos: React.FC<{
   const claveOculto = `primeros_pasos_ocultos_${usuarioId}`;
   const [oculto, setOculto] = useState<boolean | null>(null); // null = todavía no se sabe
   const [resumenVisto, setResumenVisto] = useState(false);
+  // NUEVO: al tocar Ocultar, la tarjeta se desvanece, se encoge y el resto sube suave
+  const reducir = useReducedMotion();
+  const salida = useRef(new Animated.Value(1)).current;
+  const [alto, setAlto] = useState<number | null>(null);
+  const [saliendo, setSaliendo] = useState(false);
 
   // Se vuelve a leer cada vez que Inicio recarga (por ejemplo, al regresar de Resumen)
   useEffect(() => {
@@ -48,8 +53,12 @@ export const PrimerosPasos: React.FC<{
   if (!resumen || oculto !== false) return null;
 
   const ocultar = () => {
-    setOculto(true);
+    if (saliendo) return;
+    setSaliendo(true);
     storage.set(claveOculto, '1');
+    Animated.timing(salida, { toValue: 0, duration: reducir ? 0 : 320, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() =>
+      setOculto(true),
+    );
   };
 
   if (completo) {
@@ -64,7 +73,17 @@ export const PrimerosPasos: React.FC<{
     );
   }
 
+  const envoltura = saliendo && alto
+    ? {
+        opacity: salida,
+        height: salida.interpolate({ inputRange: [0, 1], outputRange: [0, alto] }),
+        transform: [{ scale: salida.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
+        overflow: 'hidden' as const,
+      }
+    : null;
+
   return (
+    <Animated.View style={envoltura} onLayout={(e) => !saliendo && setAlto(e.nativeEvent.layout.height)} pointerEvents={saliendo ? 'none' : 'auto'}>
     <FadeIn index={2} style={[styles.tarjeta, softShadow]}>
       <View style={styles.encabezado}>
         <View style={{ flex: 1 }}>
@@ -100,6 +119,7 @@ export const PrimerosPasos: React.FC<{
         ))}
       </View>
     </FadeIn>
+    </Animated.View>
   );
 };
 
