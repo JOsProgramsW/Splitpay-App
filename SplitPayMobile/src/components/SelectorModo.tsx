@@ -9,7 +9,7 @@ import { vibrar, Button, Avatar, IconTile } from './IOS';
 import { Hoja, CampoHoja } from './Hoja';
 import { HojaInvitar } from './HojaInvitar';
 import { tokenDeEnlace } from '../utils/invitacion';
-import { colors, colorDeModo, raisedShadow, type } from '../theme/ios';
+import { colors, raisedShadow, type } from '../theme/ios';
 import { nombreRol, plural } from '../utils/textos';
 import { avisar, mensajeDeError } from '../utils/alerta';
 
@@ -103,18 +103,18 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
   const compartidos = (grupos ?? []).filter((g) => !g.esPersonal);
 
   const Opcion = ({ activo, icono, tinte, titulo, subtitulo, onPress, cargando }: {
-    activo: boolean; icono: 'person' | 'people'; tinte: string; titulo: string; subtitulo: string; onPress: () => void; cargando: boolean;
+    activo: boolean; icono: 'person' | 'people'; tinte: string; titulo: string; subtitulo?: string; onPress: () => void; cargando: boolean;
   }) => (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: activo, busy: !!cargando }}
-      style={({ pressed }) => [styles.opcion, activo && { backgroundColor: tinte + '14' }, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [styles.opcion, pressed && { opacity: 0.6 }]}
     >
       {icono === 'person' ? <IconTile icon="wallet" tint="blue" size={38} /> : <Avatar nombre={titulo} size={38} />}
       <View style={{ flex: 1 }}>
         <Text style={styles.opcionTitulo} numberOfLines={1}>{titulo}</Text>
-        <Text style={styles.opcionSub} numberOfLines={1}>{subtitulo}</Text>
+        {subtitulo ? <Text style={styles.opcionSub} numberOfLines={1}>{subtitulo}</Text> : null}
       </View>
       {cargando ? <ActivityIndicator color={tinte} /> : activo ? <Ionicons name="checkmark-circle" size={24} color={tinte} /> : null}
     </Pressable>
@@ -126,42 +126,53 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
         <Pressable style={styles.fondo} onPress={cerrar} accessibilityLabel="Cerrar" />
         <Animated.View style={[styles.hoja, raisedShadow, { paddingBottom: insets.bottom + 16, transform: [{ translateY: subir }] }]}>
           <View style={styles.asa} />
-          <Text style={styles.hojaTitulo}>Tus grupos</Text>
-
+          {/* CAMBIO (mig4): lo personal va aparte de los grupos, y crear o unirse son dos íconos
+              junto al título "Grupos" (no ocupan filas) */}
           {grupos === null ? (
             <ActivityIndicator style={{ marginVertical: 24 }} color={colors.blue} />
           ) : (
-            <ScrollView style={{ maxHeight: alto * 0.6 }} contentContainerStyle={{ gap: 6, marginTop: 14 }}>
-              <Opcion
-                activo={esPersonal}
-                icono="person"
-                tinte={colorDeModo(true)}
-                titulo="Mis gastos"
-                subtitulo="Gastos personales"
-                onPress={() => (personal ? elegir(personal) : elegir('personal'))}
-                cargando={cambiando === (personal?.grupoId ?? -1)}
-              />
-              {compartidos.map((g) => (
+            <ScrollView style={{ maxHeight: alto * 0.65 }} contentContainerStyle={{ paddingBottom: 4 }}>
+              <Text style={styles.seccion}>PERSONAL</Text>
+              <View style={styles.tarjeta}>
                 <Opcion
-                  key={g.grupoId}
-                  activo={g.grupoId === grupoActivo?.grupoId}
-                  icono="people"
-                  tinte={colorDeModo(false)}
-                  titulo={g.nombreGrupo}
-                  subtitulo={`${nombreRol(g.rol)} · ${plural(g.totalMiembros, 'miembro')}`}
-                  onPress={() => elegir(g)}
-                  cargando={cambiando === g.grupoId}
+                  activo={esPersonal}
+                  icono="person"
+                  tinte={colors.blue}
+                  titulo="Mis gastos"
+                  onPress={() => (personal ? elegir(personal) : elegir('personal'))}
+                  cargando={cambiando === (personal?.grupoId ?? -1)}
                 />
-              ))}
-              <View style={styles.separador} />
-              <Pressable onPress={() => abrirHoja('crear')} accessibilityRole="button" style={({ pressed }) => [styles.agregar, pressed && { opacity: 0.6 }]}>
-                <Ionicons name="add-circle" size={22} color={colors.blue} />
-                <Text style={styles.agregarTexto}>Nuevo grupo</Text>
-              </Pressable>
-              <Pressable onPress={() => abrirHoja('unirse')} accessibilityRole="button" style={({ pressed }) => [styles.agregar, pressed && { opacity: 0.6 }]}>
-                <Ionicons name="qr-code-outline" size={22} color={colors.blue} />
-                <Text style={styles.agregarTexto}>Unirme a un grupo</Text>
-              </Pressable>
+              </View>
+
+              <View style={styles.seccionFila}>
+                <Text style={[styles.seccion, { flex: 1 }]}>GRUPOS</Text>
+                <Pressable onPress={() => abrirHoja('unirse')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Unirme a un grupo" style={({ pressed }) => [styles.icono, pressed && { opacity: 0.5 }]}>
+                  <Ionicons name="qr-code-outline" size={20} color={colors.blue} />
+                </Pressable>
+                <Pressable onPress={() => abrirHoja('crear')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Nuevo grupo" style={({ pressed }) => [styles.icono, pressed && { opacity: 0.5 }]}>
+                  <Ionicons name="add" size={24} color={colors.blue} />
+                </Pressable>
+              </View>
+              {compartidos.length > 0 ? (
+                <View style={styles.tarjeta}>
+                  {compartidos.map((g, i) => (
+                    <View key={g.grupoId}>
+                      {i > 0 ? <View style={styles.separador} /> : null}
+                      <Opcion
+                        activo={g.grupoId === grupoActivo?.grupoId}
+                        icono="people"
+                        tinte={colors.blue}
+                        titulo={g.nombreGrupo}
+                        subtitulo={`${nombreRol(g.rol)} · ${plural(g.totalMiembros, 'miembro')}`}
+                        onPress={() => elegir(g)}
+                        cargando={cambiando === g.grupoId}
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text style={styles.vacio}>Crea uno con + o únete con el código QR.</Text>
+              )}
             </ScrollView>
           )}
         </Animated.View>
@@ -193,14 +204,16 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
 
 const styles = StyleSheet.create({
   fondo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
-  hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, maxWidth: 560, alignSelf: 'center', width: '100%' },
+  hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.groupedBackground, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, maxWidth: 560, alignSelf: 'center', width: '100%' },
   asa: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.fill, marginBottom: 14 },
-  hojaTitulo: { ...type.title3, color: colors.label, paddingHorizontal: 4 },
-  separador: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginHorizontal: 12, marginVertical: 4 },
-  opcion: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14 },
+  seccion: { ...type.footnote, fontWeight: '600', color: colors.secondaryLabel, paddingHorizontal: 16, marginBottom: 6 },
+  seccionFila: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 22, marginBottom: 2, paddingRight: 4 },
+  icono: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
+  tarjeta: { backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' },
+  vacio: { ...type.footnote, color: colors.secondaryLabel, paddingHorizontal: 16 },
+  separador: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: 62 },
+  opcion: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12 },
   opcionIcono: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   opcionTitulo: { ...type.body, color: colors.label, fontWeight: '600' },
   opcionSub: { ...type.footnote, color: colors.secondaryLabel, marginTop: 1 },
-  agregar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 20 },
-  agregarTexto: { ...type.body, color: colors.blue },
 });
