@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { gastoService } from '../services/gastoService';
@@ -16,7 +16,7 @@ import { HojaMonto } from '../components/HojaMonto'; // NUEVO (mig3)
 import { DateField } from '../components/DateField';
 import { hoyISO, esFechaValida } from '../utils/fechas';
 import { SelectorCategoria } from '../components/SelectorCategoria';
-import { FotoTicket } from '../components/Comprobante'; // NUEVO (mig4)
+import { FilaTicket } from '../components/Comprobante'; // NUEVO (mig4)
 import { Hoja, CampoHoja } from '../components/Hoja';
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
@@ -293,14 +293,9 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         <Field label="Monto" placeholder="$0.00" keyboardType="decimal-pad" value={conSigno(montoTotal)} onChangeText={(t) => setMontoTotal(soloMonto(t))} />
         <DateField label="Fecha" value={fechaGasto} onChange={setFechaGasto} />
         <Row title="Categoría" value={categoria || 'Automática'} onPress={() => setVerCategoria(true)} />
-        {/* CAMBIO (mig4): notas y foto del ticket en una hoja; aquí se ve lo que ya pusiste */}
-        <Row
-          title="Notas y foto"
-          subtitle={descripcion.trim() || undefined}
-          value={!descripcion.trim() && !ticket ? 'Opcional' : undefined}
-          right={ticket ? <Image source={{ uri: ticket }} style={styles.miniatura} /> : undefined}
-          onPress={() => setVerNotas(true)}
-        />
+        {/* CAMBIO (mig4): las notas se escriben en una hoja; aquí se ve lo que ya pusiste */}
+        <Row title="Notas" subtitle={descripcion.trim() || undefined} value={descripcion.trim() ? undefined : 'Opcional'} onPress={() => setVerNotas(true)} />
+        <FilaTicket valor={ticket} onCambiar={setTicket} />
       </Section>
 
       {!esPersonal && errorMiembros ? (
@@ -327,17 +322,8 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         <Button title="Guardar gasto" onPress={handleGuardar} loading={guardando} />
       </View>
     </FormScroll>
-    <Hoja visible={verNotas} titulo="Notas y foto" onCerrar={() => setVerNotas(false)}>
-      <CampoHoja etiqueta="Notas (opcional)" value={descripcion} onChangeText={setDescripcion} multiline maxLength={300} style={styles.notas} />
-      <FotoTicket
-        valor={ticket}
-        onCambiar={setTicket}
-        antes={async () => {
-          setVerNotas(false);
-          await new Promise((r) => setTimeout(r, 450)); // espera a que la hoja termine de bajar
-        }}
-        despues={() => setVerNotas(true)}
-      />
+    <Hoja visible={verNotas} titulo="Notas" onCerrar={() => setVerNotas(false)}>
+      <CampoHoja etiqueta="Ej. propina incluida, pagué con tarjeta" value={descripcion} onChangeText={setDescripcion} multiline maxLength={300} style={styles.notas} autoFocus />
       <Button title="Listo" onPress={() => setVerNotas(false)} />
     </Hoja>
     <SelectorCategoria visible={verCategoria} valor={categoria} onElegir={setCategoria} onCerrar={() => setVerCategoria(false)} />
@@ -377,7 +363,6 @@ const styles = StyleSheet.create({
   cabecera: { alignItems: 'center', marginBottom: 22, gap: 10 },
   cabeceraTitulo: { ...type.title2, color: colors.label, paddingHorizontal: 30 },
   sangria: { width: 28 },
-  miniatura: { width: 30, height: 30, borderRadius: 6, backgroundColor: colors.fill },
   notas: { minHeight: 90, textAlignVertical: 'top' },
   parte: { ...type.body, color: colors.label, fontWeight: '600', fontVariant: ['tabular-nums'] },
   parteFija: { color: colors.blue },

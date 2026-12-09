@@ -12,7 +12,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow, radius } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
-import { AdjuntarComprobante, VerComprobante, FotoTicket } from '../components/Comprobante';
+import { AdjuntarComprobante, VerComprobante, FilaTicket } from '../components/Comprobante';
 import { DateField } from '../components/DateField';
 import { aISO, esFechaValida } from '../utils/fechas';
 import { leerMonto } from '../utils/reparto';
@@ -223,15 +223,11 @@ export default function ExpenseDetailScreen() {
         ) : null}
       </FadeIn>
 
-      {/* NUEVO (mig4): foto del ticket. Tocarla la abre; la X la quita; la cámara la agrega */}
+      {/* NUEVO (mig4): foto del ticket como una fila: tocarla la abre; cámara o galería la agregan */}
       {gasto.tieneTicket || puedeTicket ? (
-        <View style={styles.ticket}>
-          {gasto.tieneTicket && !fotoTicket ? (
-            <View style={styles.ticketCargando} />
-          ) : (
-            <FotoTicket valor={fotoTicket} onCambiar={cambiarTicket} editable={puedeTicket} ocupado={subiendoTicket} />
-          )}
-        </View>
+        <Section>
+          <FilaTicket valor={fotoTicket} onCambiar={cambiarTicket} editable={puedeTicket} ocupado={subiendoTicket || (!!gasto.tieneTicket && !fotoTicket)} />
+        </Section>
       ) : null}
 
       {/* Mi cuota (en "Mis gastos" no hay partes que pagar) */}
@@ -377,8 +373,6 @@ export default function ExpenseDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  ticket: { alignItems: 'center', marginTop: -6, marginBottom: 22 },
-  ticketCargando: { width: 96, height: 96, borderRadius: 14, backgroundColor: colors.fill },
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   cabecera: {
     margin: 16,

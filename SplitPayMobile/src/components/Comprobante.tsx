@@ -3,11 +3,11 @@ import { View, Text, StyleSheet, Image, Modal, ActivityIndicator, Pressable, use
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Button, Pressy } from './IOS';
+import { Button, Pressy, Row } from './IOS';
 import { colors, type } from '../theme/ios';
 import { cuotaService } from '../services/cuotaService';
 import { gastoService } from '../services/gastoService';
-import { avisar, elegirOpcion, mensajeDeError } from '../utils/alerta';
+import { avisar, mensajeDeError } from '../utils/alerta';
 
 // NUEVO (mig2): comprobante de pago opcional.
 // Método simple: se elige una foto (captura de la transferencia, foto del ticket), se reduce a 1000 px de ancho
@@ -76,73 +76,74 @@ export function AdjuntarComprobante({ valor, onCambiar, textos = textosComproban
   );
 }
 
-// NUEVO (mig4): la foto del ticket como un recuadro. Sin foto: una cámara para agregarla.
-// Con foto: la miniatura (tocarla la abre en grande) y una X en la esquina para quitarla.
-export function FotoTicket({
+// NUEVO (mig4): la foto del ticket como una fila más del formulario.
+// Sin foto: dos botones, cámara (tomarla) y galería (elegirla). Con foto: la miniatura (tocar la fila la
+// abre en grande) y un bote de basura para quitarla. Va directo en la pantalla, nunca dentro de una hoja:
+// en el teléfono la cámara no se abre encima de otra ventana.
+export function FilaTicket({
   valor,
   onCambiar,
   editable = true,
   ocupado = false,
-  antes,
-  despues,
 }: {
   valor: string | null;
   onCambiar: (v: string | null) => void;
   editable?: boolean;
   ocupado?: boolean;
-  // CAMBIO: si el recuadro está dentro de una hoja, la hoja se esconde mientras se elige la foto.
-  // En el teléfono no se pueden mostrar dos ventanas encima (la hoja y la pregunta o la cámara): la app se trababa.
-  antes?: () => Promise<void>;
-  despues?: () => void;
 }) {
   const [verla, setVerla] = useState(false);
   const [cargando, setCargando] = useState(false);
 
-  const agregar = async () => {
+  const obtener = async (desde: 'camara' | 'galeria') => {
     try {
-      await antes?.();
-      const opcion = Platform.OS === 'web' ? 1 : await elegirOpcion('Foto del ticket', '', [{ text: 'Tomar foto' }, { text: 'Elegir de la galería' }]);
-      if (opcion < 0) return;
       setCargando(true);
-      const foto = opcion === 0 ? await tomarFoto() : await elegirComprobante();
+      const foto = desde === 'camara' ? await tomarFoto() : await elegirComprobante();
       if (foto) onCambiar(foto);
     } catch (error) {
       avisar('No se pudo', mensajeDeError(error, 'No se pudo abrir la foto.'));
     } finally {
       setCargando(false);
-      despues?.();
     }
   };
 
-  if (!valor) {
-    if (!editable) return null;
-    return (
-      <Pressy onPress={agregar} disabled={cargando || ocupado} style={styles.agregar} accessibilityLabel="Agregar foto del ticket">
-        {cargando || ocupado ? <ActivityIndicator color={colors.blue} /> : <Ionicons name="camera-outline" size={28} color={colors.blue} />}
-        <Text style={styles.agregarTexto}>Foto del ticket</Text>
-      </Pressy>
-    );
-  }
+  const boton = (icono: 'camera-outline' | 'images-outline' | 'trash-outline', etiqueta: string, alTocar: () => void, rojo = false) => (
+    <Pressable
+      onPress={alTocar}
+      disabled={cargando || ocupado}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={etiqueta}
+      style={({ pressed }) => [styles.boton, rojo && styles.botonRojo, pressed && { opacity: 0.5 }]}
+    >
+      <Ionicons name={icono} size={19} color={rojo ? colors.red : colors.blue} />
+    </Pressable>
+  );
+
+  if (!valor && !editable) return null;
 
   return (
-    <View style={styles.marco}>
-      <Pressy onPress={() => setVerla(true)} accessibilityLabel="Ver foto del ticket">
-        <Image source={{ uri: valor }} style={styles.foto} />
-      </Pressy>
-      {editable ? (
-        <Pressable
-          onPress={() => onCambiar(null)}
-          disabled={ocupado}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Quitar foto del ticket"
-          style={({ pressed }) => [styles.quitar, pressed && { opacity: 0.6 }]}
-        >
-          <Ionicons name="close" size={15} color="#FFFFFF" />
-        </Pressable>
-      ) : null}
-      <VentanaFoto visible={verla} titulo="Foto del ticket" foto={valor} onCerrar={() => setVerla(false)} />
-    </View>
+    <>
+      <Row
+        title="Foto del ticket"
+        subtitle={valor ? 'Toca para verla' : 'Opcional'}
+        left={valor ? <Image source={{ uri: valor }} style={styles.miniFila} /> : undefined}
+        chevron={false}
+        onPress={valor ? () => setVerla(true) : undefined}
+        right={
+          cargando || ocupado ? (
+            <ActivityIndicator color={colors.blue} />
+          ) : valor ? (
+            editable ? boton('trash-outline', 'Quitar foto del ticket', () => onCambiar(null), true) : undefined
+          ) : (
+            <View style={styles.botones}>
+              {Platform.OS !== 'web' ? boton('camera-outline', 'Tomar foto del ticket', () => obtener('camara')) : null}
+              {boton('images-outline', 'Elegir foto del ticket', () => obtener('galeria'))}
+            </View>
+          )
+        }
+      />
+      {valor ? <VentanaFoto visible={verla} titulo="Foto del ticket" foto={valor} onCerrar={() => setVerla(false)} /> : null}
+    </>
   );
 }
 
@@ -197,34 +198,10 @@ export function VentanaFoto({ visible, titulo, foto, onCerrar }: { visible: bool
 }
 
 const styles = StyleSheet.create({
-  agregar: {
-    width: 96,
-    height: 96,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.blue + '66',
-    backgroundColor: colors.blue + '0D',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  agregarTexto: { ...type.caption, color: colors.blue, fontWeight: '600' },
-  marco: { width: 96, height: 96 },
-  foto: { width: 96, height: 96, borderRadius: 14, backgroundColor: colors.fill },
-  quitar: {
-    position: 'absolute',
-    top: -7,
-    right: -7,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(60,60,67,0.85)',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  botones: { flexDirection: 'row', gap: 10 },
+  boton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blue + '1A' },
+  botonRojo: { backgroundColor: colors.red + '1A' },
+  miniFila: { width: 40, height: 40, borderRadius: 8, backgroundColor: colors.fill },
   adjunto: {
     flexDirection: 'row',
     alignItems: 'center',
