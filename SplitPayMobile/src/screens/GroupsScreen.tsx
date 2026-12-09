@@ -15,6 +15,8 @@ import { Hoja, CampoHoja } from '../components/Hoja';
 import { HojaInvitar } from '../components/HojaInvitar';
 import { colors, type, formatMoney, softShadow } from '../theme/ios';
 import { avisar, confirmar, elegirOpcion, mensajeDeError } from '../utils/alerta';
+import { HojaUso } from '../components/HojaUso'; // NUEVO (mig4)
+import { plantillaDe, iconoGrupo } from '../utils/plantillas'; // NUEVO (mig4)
 import { plural } from '../utils/textos';
 
 // Información del grupo activo (antes "Mis grupos").
@@ -28,7 +30,7 @@ import { plural } from '../utils/textos';
 //   o unirse se hace con el botón de Inicio, así que aquí ya no aparecen otros grupos.
 //   Al tocar un miembro, el admin ve qué puede hacer; antes de salir o expulsar se avisa si hay deuda,
 //   y si eres el único admin primero eliges quién se queda a cargo.
-type HojaAbierta = 'editar' | 'invitar' | null;
+type HojaAbierta = 'editar' | 'invitar' | 'uso' | null;
 
 export default function GroupsScreen() {
   const { user, grupoActivo, cambiarGrupo } = useAuth();
@@ -229,7 +231,7 @@ export default function GroupsScreen() {
         <>
           {/* 1. Encabezado del grupo, como en WhatsApp */}
           <FadeIn style={styles.cabecera}>
-            {personalActivo ? <IconTile icon="person" tint="blue" size={88} /> : <IconTile icon="people" tint="blue" size={88} />}
+            <IconTile icon={personalActivo ? 'person' : iconoGrupo(grupoActivo.uso)} tint="blue" size={88} />
             <View style={styles.nombreFila}>
               <Text style={styles.nombre} numberOfLines={2} accessibilityRole="header">
                 {grupoActivo.nombreGrupo}
@@ -241,7 +243,7 @@ export default function GroupsScreen() {
               ) : null}
             </View>
             <Text style={styles.detalle}>
-              {personalActivo ? 'Solo tú' : `Grupo · ${plural(miembros.length || actual?.totalMiembros || 1, 'miembro')}`}
+              {personalActivo ? 'Solo tú' : `${plantillaDe(grupoActivo.uso)?.titulo ?? 'Grupo'} · ${plural(miembros.length || actual?.totalMiembros || 1, 'miembro')}`}
             </Text>
             {grupoActivo.descripcion?.trim() ? (
               <Text style={styles.descripcion} numberOfLines={3}>
@@ -258,6 +260,19 @@ export default function GroupsScreen() {
                 <Dato etiqueta="Gastos" valor={String(totales.gastos)} />
               </View>
             </FadeIn>
+          ) : null}
+
+          {/* NUEVO (mig4): el admin puede cambiar para qué es el grupo (la plantilla) */}
+          {!personalActivo && esAdmin ? (
+            <Section index={1}>
+              <Row
+                icon={iconoGrupo(grupoActivo.uso)}
+                tint="blue"
+                title="Para qué es"
+                value={plantillaDe(grupoActivo.uso)?.titulo ?? 'Sin elegir'}
+                onPress={() => abrir('uso')}
+              />
+            </Section>
           ) : null}
 
           {/* 2. Miembros */}
@@ -297,6 +312,7 @@ export default function GroupsScreen() {
       ) : null}
 
       {/* NUEVO (mig4): hojas que suben desde abajo */}
+      <HojaUso visible={hoja === 'uso'} grupo={grupoActivo} onListo={() => setHoja(null)} textoOmitir="Cancelar" />
       <Hoja visible={hoja === 'editar'} titulo="Editar grupo" onCerrar={() => setHoja(null)}>
         <CampoHoja etiqueta="Nombre del grupo" value={nombreEditar} onChangeText={setNombreEditar} maxLength={100} />
         <CampoHoja etiqueta="Descripción (opcional)" value={descripcionEditar} onChangeText={setDescripcionEditar} maxLength={300} multiline style={{ minHeight: 80, textAlignVertical: 'top' }} />

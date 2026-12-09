@@ -15,6 +15,8 @@ public class Grupo
     public bool EsPersonal { get; set; }
     // NUEVO (mig3): presupuesto del mes. Lo define el admin; null = sin presupuesto.
     [Column(TypeName = "decimal(12,2)")] public decimal? PresupuestoMensual { get; set; }
+    // NUEVO (mig4): para qué es el grupo (Roomies, Viaje, Evento, Pareja, Amigos); null = no lo eligieron
+    [MaxLength(20)] public string? Uso { get; set; }
     public ICollection<Usuario> Usuarios { get; set; } = new List<Usuario>();
 }
 

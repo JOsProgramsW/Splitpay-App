@@ -5,9 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { MiGrupo } from '../types/grupos';
-import { vibrar, Button, IconTile } from './IOS';
+import { vibrar, Button, IconTile, IconName } from './IOS';
 import { Hoja, CampoHoja } from './Hoja';
 import { HojaInvitar } from './HojaInvitar';
+import { HojaUso } from './HojaUso'; // NUEVO (mig4)
+import { iconoGrupo } from '../utils/plantillas'; // NUEVO (mig4)
 import { tokenDeEnlace } from '../utils/invitacion';
 import { colors, raisedShadow, type } from '../theme/ios';
 import { nombreRol, plural } from '../utils/textos';
@@ -20,7 +22,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 // CAMBIO (mig4): aquí viven Nuevo grupo y Unirme a un grupo (ya no en la información del grupo).
 // Al crear un grupo sale la hoja para mandar el enlace a tus amigos.
 
-type HojaGrupo = 'crear' | 'unirse' | 'compartir' | null;
+type HojaGrupo = 'crear' | 'unirse' | 'uso' | 'compartir' | null;
 // NUEVO: Inicio puede abrir directo Unirme o Crear (la tarjeta de «¿Te invitaron?»)
 export type PedidoGrupo = { hoja: 'crear' | 'unirse'; n: number } | null;
 
@@ -75,7 +77,7 @@ export function SelectorModo({ abierta, onCerrar, pedido }: { abierta: boolean; 
       await cambiarGrupo(g);
       vibrar('exito');
       setNuevo(g);
-      abrirHoja('compartir');
+      abrirHoja('uso'); // NUEVO (mig4): primero para qué es, luego invitar
     } catch (error) {
       avisar('No se pudo crear', mensajeDeError(error, 'Intenta de nuevo.'));
     } finally {
@@ -130,7 +132,7 @@ export function SelectorModo({ abierta, onCerrar, pedido }: { abierta: boolean; 
   const compartidos = (grupos ?? []).filter((g) => !g.esPersonal);
 
   const Opcion = ({ activo, icono, tinte, titulo, subtitulo, onPress, cargando }: {
-    activo: boolean; icono: 'person' | 'people'; tinte: string; titulo: string; subtitulo?: string; onPress: () => void; cargando: boolean;
+    activo: boolean; icono: 'person' | IconName; tinte: string; titulo: string; subtitulo?: string; onPress: () => void; cargando: boolean;
   }) => (
     <Pressable
       onPress={onPress}
@@ -138,7 +140,7 @@ export function SelectorModo({ abierta, onCerrar, pedido }: { abierta: boolean; 
       accessibilityState={{ selected: activo, busy: !!cargando }}
       style={({ pressed }) => [styles.opcion, pressed && { opacity: 0.6 }]}
     >
-      {icono === 'person' ? <IconTile icon="wallet" tint="blue" size={38} /> : <IconTile icon="people" tint="blue" size={38} />}
+      <IconTile icon={icono === 'person' ? 'wallet' : icono} tint="blue" size={38} />
       <View style={{ flex: 1 }}>
         <Text style={styles.opcionTitulo} numberOfLines={1}>{titulo}</Text>
         {subtitulo ? <Text style={styles.opcionSub} numberOfLines={1}>{subtitulo}</Text> : null}
@@ -190,7 +192,7 @@ export function SelectorModo({ abierta, onCerrar, pedido }: { abierta: boolean; 
                       {i > 0 ? <View style={styles.separador} /> : null}
                       <Opcion
                         activo={g.grupoId === grupoActivo?.grupoId}
-                        icono="people"
+                        icono={iconoGrupo(g.uso)}
                         tinte={colors.blue}
                         titulo={g.nombreGrupo}
                         subtitulo={`${nombreRol(g.rol)} · ${plural(g.totalMiembros, 'miembro')}`}
@@ -227,6 +229,9 @@ export function SelectorModo({ abierta, onCerrar, pedido }: { abierta: boolean; 
         <CampoHoja etiqueta="Código que te mandaron (ej. AB12CD)" value={texto} onChangeText={setTexto} autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={unirse} returnKeyType="go" />
         <Button title="Unirme" onPress={unirse} loading={guardando} disabled={!texto.trim()} />
       </Hoja>
+
+      {/* NUEVO (mig4): ¿para qué es el grupo? (plantilla), con Omitir */}
+      <HojaUso visible={hoja === 'uso'} grupo={nuevo} onListo={() => abrirHoja('compartir')} />
 
       {nuevo ? (
         <HojaInvitar

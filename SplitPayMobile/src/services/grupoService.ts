@@ -19,6 +19,11 @@ export const grupoService = {
     return response.data;
   },
 
+  // NUEVO (mig4): para qué es el grupo (plantilla). null = sin elegir. Solo el admin.
+  definirUso: async (grupoId: number, uso: string | null): Promise<void> => {
+    await apiClient.put(`/Grupos/${grupoId}/uso`, { uso });
+  },
+
   // NUEVO (mig3): define o quita (null) el presupuesto mensual del grupo. Solo el admin.
   definirPresupuesto: async (grupoId: number, monto: number | null): Promise<void> => {
     await apiClient.put(`/Grupos/${grupoId}/presupuesto`, { monto });

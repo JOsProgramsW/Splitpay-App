@@ -17,6 +17,7 @@ Si algún día necesitas crearla de nuevo, abre `Base de datos/SplitPayDB.sql` e
 > Rama mig4: ejecuta también `Base de datos/SplitPayDB_migracion_v9.sql` (enlaces de invitación que vencen) y `Base de datos/SplitPayDB_migracion_v10.sql` (cada gasto lo pagó alguien).
 > Para las categorías elegidas manualmente, ejecuta también `Base de datos/SplitPayDB_migracion_v11.sql`.
 > Para los datos para que te paguen y la foto del ticket, ejecuta también `Base de datos/SplitPayDB_migracion_v12.sql`.
+> Para elegir para qué es el grupo (plantillas), ejecuta también `Base de datos/SplitPayDB_migracion_v13.sql`.
 
 Los pagos periódicos ahora son recordatorios: cada persona debe confirmar «Ya pagué» para registrar el gasto. Los gastos periódicos generados anteriormente se conservan y deben revisarse si no representan pagos reales.
 

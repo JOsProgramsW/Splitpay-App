@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { GrupoResumen } from '../types/gastos';
 import { FadeIn, Pressy, Progress, useReducedMotion } from './IOS';
 import { colors, softShadow, type } from '../theme/ios';
+import { plantillaDe } from '../utils/plantillas'; // NUEVO (mig4)
 import { storage } from '../utils/storage';
 
 // NUEVO (mig3): "Primeros pasos" en Inicio. Cuatro cosas que hacen útil la app; cada una se palomea
@@ -16,9 +17,10 @@ export const PrimerosPasos: React.FC<{
   totalGastos: number;
   totalRecurrentes: number;
   esPersonal: boolean;
+  uso?: string | null; // NUEVO (mig4): la plantilla cambia el paso de pagos fijos
   usuarioId: number;
   onIr: (paso: PasoId) => void;
-}> = ({ resumen, totalGastos, totalRecurrentes, esPersonal, usuarioId, onIr }) => {
+}> = ({ resumen, totalGastos, totalRecurrentes, esPersonal, uso, usuarioId, onIr }) => {
   const claveOculto = `primeros_pasos_ocultos_${usuarioId}`;
   const [oculto, setOculto] = useState<boolean | null>(null); // null = todavía no se sabe
   const [resumenVisto, setResumenVisto] = useState(false);
@@ -37,7 +39,12 @@ export const PrimerosPasos: React.FC<{
   const pasos: { id: PasoId; titulo: string; hecho: boolean }[] = [
     { id: 'gasto', titulo: 'Anota tu primer gasto', hecho: totalGastos > 0 },
     ...(esPersonal ? [{ id: 'presupuesto' as PasoId, titulo: 'Define el presupuesto del mes', hecho: !!resumen?.presupuestoMensual }] : []),
-    { id: 'periodico', titulo: 'Agrega un pago fijo, como la renta', hecho: totalRecurrentes > 0 },
+    // CAMBIO (mig4): en un viaje, evento o salidas no hay pagos fijos; con roomies se pide la renta
+    ...(() => {
+      const paso = esPersonal ? undefined : plantillaDe(uso)?.paso;
+      if (paso === null) return [];
+      return [{ id: 'periodico' as PasoId, titulo: paso ?? 'Agrega un pago fijo, como la renta', hecho: totalRecurrentes > 0 }];
+    })(),
     esPersonal
       ? { id: 'resumen', titulo: 'Revisa tu resumen del mes', hecho: resumenVisto }
       : { id: 'invitar', titulo: 'Invita a alguien al grupo', hecho: (resumen?.totalMiembros ?? 0) > 1 },

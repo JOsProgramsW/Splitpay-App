@@ -8,4 +8,5 @@ export interface MiGrupo {
   totalMiembros: number;
   deudaPendiente: number;
   esPersonal?: boolean; // NUEVO (mig2): "Mis gastos" de una sola persona
+  uso?: string | null; // NUEVO (mig4): para qué es el grupo (plantilla)
 }

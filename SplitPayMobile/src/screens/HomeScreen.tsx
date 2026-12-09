@@ -25,6 +25,7 @@ import { proximosCobros, cuandoSeCobra, programarRecordatorios } from '../utils/
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 import { Hoja } from '../components/Hoja'; // NUEVO (mig4)
 import { PrimerosPasos, PasoId } from '../components/PrimerosPasos'; // NUEVO (mig3)
+import { iconoGrupo } from '../utils/plantillas'; // NUEVO (mig4)
 import { SelectorModo, PedidoGrupo } from '../components/SelectorModo'; // NUEVO (mig3)
 import * as Clipboard from 'expo-clipboard'; // NUEVO (mig4): copiar los datos para pagarle a alguien
 
@@ -345,7 +346,7 @@ Cuando lo reciba, lo marca en la app y aquí queda en ceros.`,
           accessibilityLabel={esPersonal ? 'Mi perfil' : 'Información del grupo'}
         >
           {/* CAMBIO: el grupo se ve como grupo (ícono de personas), no como si fuera tu foto */}
-          {esPersonal ? <Avatar nombre={user?.nombreCompleto ?? '?'} size={44} /> : <IconTile icon="people" tint="blue" size={44} />}
+          {esPersonal ? <Avatar nombre={user?.nombreCompleto ?? '?'} size={44} /> : <IconTile icon={iconoGrupo(grupoActivo?.uso)} tint="blue" size={44} />}
         </Pressy>
       </View>
       <SelectorModo abierta={verGrupos} onCerrar={() => setVerGrupos(false)} pedido={pedidoGrupo} />
@@ -463,6 +464,7 @@ Cuando lo reciba, lo marca en la app y aquí queda en ceros.`,
           totalGastos={totalGastos}
           totalRecurrentes={periodicos.length}
           esPersonal={esPersonal}
+          uso={grupoActivo?.uso}
           usuarioId={user.usuarioId}
           onIr={irAPaso}
         />

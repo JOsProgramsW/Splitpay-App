@@ -11,6 +11,7 @@ export interface GrupoActivo {
   codigoInvitacion: string;
   rol: string;
   esPersonal?: boolean; // NUEVO (mig2): "Mis gastos" (sin grupo)
+  uso?: string | null; // NUEVO (mig4): para qué es el grupo (plantilla)
 }
 
 interface AuthContextType {
@@ -75,6 +76,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       codigoInvitacion: grupo.codigoInvitacion,
       rol: grupo.rol,
       esPersonal: !!grupo.esPersonal,
+      uso: grupo.uso ?? null, // NUEVO (mig4)
     };
     await storage.set('grupo_activo_id', String(grupo.grupoId));
     await storage.set('grupo_activo', JSON.stringify(activo)); // NUEVO (mig2): para recuperar la sesión

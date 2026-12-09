@@ -10,7 +10,8 @@ CREATE TABLE Grupos (
     FechaCreacion DATETIME NOT NULL DEFAULT GETDATE(),
     EsPersonal BIT NOT NULL DEFAULT 0, -- NUEVO v6: "Mis gastos" de una sola persona
     PresupuestoMensual DECIMAL(12,2) NULL, -- NUEVO v7: presupuesto del mes (lo define el admin)
-    Descripcion NVARCHAR(300) NULL -- NUEVO v8: descripción opcional del grupo
+    Descripcion NVARCHAR(300) NULL, -- NUEVO v8: descripción opcional del grupo
+    Uso VARCHAR(20) NULL -- NUEVO v13: para qué es el grupo (Roomies, Viaje, Evento, Pareja, Amigos)
 );
 
 CREATE TABLE Usuarios (

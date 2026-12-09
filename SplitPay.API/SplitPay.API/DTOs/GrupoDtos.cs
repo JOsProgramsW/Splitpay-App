@@ -13,6 +13,7 @@ public class MiGrupoDto
     public int TotalMiembros { get; set; }
     public decimal DeudaPendiente { get; set; }
     public bool EsPersonal { get; set; } // NUEVO (mig2, sin grupo)
+    public string? Uso { get; set; } // NUEVO (mig4): para qué es el grupo
 }
 
 public class CrearGrupoDto
@@ -36,6 +37,13 @@ public class UnirseGrupoDto
 public class PresupuestoDto
 {
     public decimal? Monto { get; set; }
+}
+
+// NUEVO (mig4): cuerpo de PUT /api/Grupos/{id}/uso. null = omitir.
+public class UsoGrupoDto
+{
+    [MaxLength(20)]
+    public string? Uso { get; set; }
 }
 
 public class TransferirAdministracionDto

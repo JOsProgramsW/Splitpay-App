@@ -14,6 +14,7 @@ public interface IGrupoService
     Task<MiGrupoDto> UnirseGrupoAsync(int usuarioId, UnirseGrupoDto dto);
     Task<MiGrupoDto> ObtenerOCrearPersonalAsync(int usuarioId); // NUEVO (mig2, sin grupo)
     Task DefinirPresupuestoAsync(int usuarioId, int grupoId, decimal? monto); // NUEVO (mig3)
+    Task DefinirUsoAsync(int usuarioId, int grupoId, string? uso); // NUEVO (mig4)
     Task ActualizarGrupoAsync(int usuarioId, int grupoId, ActualizarGrupoDto dto); // NUEVO (damc2)
     Task SalirGrupoAsync(int usuarioId, int grupoId); // NUEVO (damc2)
     Task ExpulsarMiembroAsync(int adminId, int grupoId, int miembroId); // NUEVO (damc2)
@@ -177,6 +178,22 @@ public class GrupoService : IGrupoService
         await _context.SaveChangesAsync();
     }
 
+    // NUEVO (mig4): el admin elige para qué es el grupo (o lo deja sin elegir con null)
+    public async Task DefinirUsoAsync(int usuarioId, int grupoId, string? uso)
+    {
+        var membresia = await ObtenerMembresiaAsync(usuarioId, grupoId)
+            ?? throw new UnauthorizedAccessException("No perteneces a este grupo.");
+        var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == grupoId);
+        var error = ReglasUso.Validar(membresia.Rol == "Admin", grupo.EsPersonal, uso);
+        if (error != null)
+        {
+            if (membresia.Rol != "Admin") throw new UnauthorizedAccessException(error);
+            throw new ArgumentException(error);
+        }
+        grupo.Uso = uso;
+        await _context.SaveChangesAsync();
+    }
+
     // NUEVO (damc2): el admin cambia el nombre y la descripción del grupo
     public async Task ActualizarGrupoAsync(int usuarioId, int grupoId, ActualizarGrupoDto dto)
     {
@@ -286,7 +303,8 @@ public class GrupoService : IGrupoService
             Rol = rol,
             TotalMiembros = totalMiembros,
             DeudaPendiente = deuda,
-            EsPersonal = grupo.EsPersonal
+            EsPersonal = grupo.EsPersonal,
+            Uso = grupo.Uso // NUEVO (mig4)
         };
     }
 }

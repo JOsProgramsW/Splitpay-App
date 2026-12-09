@@ -78,6 +78,25 @@ public class GruposController : GrupoControllerBase
         }
     }
 
+    /// <summary>NUEVO (mig4): el admin elige para qué es el grupo (null = omitir).</summary>
+    [HttpPut("{id:int}/uso")]
+    public async Task<IActionResult> Uso(int id, [FromBody] UsoGrupoDto dto)
+    {
+        try
+        {
+            await _grupoService.DefinirUsoAsync(ObtenerUsuarioIdDesdeToken(), id, dto.Uso);
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(403, new { exito = false, mensaje = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { exito = false, mensaje = ex.Message });
+        }
+    }
+
     /// <summary>NUEVO (damc2): el admin cambia el nombre y la descripción del grupo.</summary>
     [HttpPut("{id:int}")]
     public Task<IActionResult> Actualizar(int id, [FromBody] ActualizarGrupoDto dto) =>

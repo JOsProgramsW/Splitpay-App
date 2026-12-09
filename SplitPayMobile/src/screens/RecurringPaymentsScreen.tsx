@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, type, formatMoney, raisedShadow } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
 import { avisar, confirmar } from '../utils/alerta';
+import { plantillaDe, IDEAS_FIJOS } from '../utils/plantillas'; // NUEVO (mig4): ideas según para qué es el grupo
 import { recordatoriosSoportados, recordatoriosActivos, activarRecordatorios, desactivarRecordatorios, programarRecordatorios } from '../utils/recordatorios';
 
 // Pagos periódicos: lista de gastos que se repiten. El admin puede pausarlos (switch),
@@ -146,7 +147,7 @@ export default function RecurringPaymentsScreen() {
               {/* NUEVO (mig2): ideas para empezar; abren el formulario con el concepto ya escrito */}
               <Text style={styles.ideasTitulo}>O empieza con uno de estos</Text>
               <View style={styles.ideas}>
-                {['Renta', 'Luz', 'Internet', 'Agua', 'Celular', 'Netflix', 'Spotify', 'Gimnasio'].map((idea, i) => (
+                {(esPersonal ? IDEAS_FIJOS : plantillaDe(grupoActivo?.uso)?.ideasFijos.length ? plantillaDe(grupoActivo?.uso)!.ideasFijos : IDEAS_FIJOS).map((idea, i) => (
                   <FadeIn key={idea} index={i + 1}>
                     <Pressy onPress={() => navigation.navigate('CreateRecurring', { concepto: idea })} style={styles.idea}>
                       <IconTile {...iconoDeGasto(idea)} size={26} />

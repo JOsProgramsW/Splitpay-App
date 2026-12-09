@@ -17,6 +17,7 @@ import { DateField } from '../components/DateField';
 import { hoyISO, esFechaValida } from '../utils/fechas';
 import { SelectorCategoria } from '../components/SelectorCategoria';
 import { FilaTicket } from '../components/Comprobante'; // NUEVO (mig4)
+import { plantillaDe } from '../utils/plantillas'; // NUEVO (mig4): el ejemplo del concepto según el grupo
 import { Hoja, CampoHoja } from '../components/Hoja';
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
@@ -38,7 +39,7 @@ const Casilla = ({ marcada }: { marcada: boolean }) => (
 //   - Entre: todos los miembros o solo algunos.
 //   Al tocar una fila se abre su lista de opciones debajo, como en Ajustes de iOS.
 export default function CreateExpenseScreen({ navigation, route }: Props) {
-  const { user, esPersonal } = useAuth(); // NUEVO (mig2): en "Mis gastos" no hay a quién dividir
+  const { user, esPersonal, grupoActivo } = useAuth(); // NUEVO (mig2): en "Mis gastos" no hay a quién dividir
   const totalMiembros: number = route.params?.totalMiembros || 1;
 
   const [concepto, setConcepto] = useState('');
@@ -289,7 +290,7 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       </View>
 
       <Section title="Gasto">
-        <Field label="Concepto" placeholder="Ej. Cena en restaurante" value={concepto} onChangeText={setConcepto} />
+        <Field label="Concepto" placeholder={plantillaDe(grupoActivo?.uso)?.ejemploGasto ?? 'Ej. Cena en restaurante'} value={concepto} onChangeText={setConcepto} />
         <Field label="Monto" placeholder="$0.00" keyboardType="decimal-pad" value={conSigno(montoTotal)} onChangeText={(t) => setMontoTotal(soloMonto(t))} />
         <DateField label="Fecha" value={fechaGasto} onChange={setFechaGasto} />
         <Row title="Categoría" value={categoria || 'Automática'} onPress={() => setVerCategoria(true)} />
