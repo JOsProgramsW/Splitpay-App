@@ -48,6 +48,9 @@ const Logo: React.FC = () => (
   </View>
 );
 
+// Cambiar a true cuando Google y Apple estén conectados de verdad
+const REDES_CONECTADAS = false;
+
 // Botones de Google y Apple (por ahora solo diseño: avisan que aún no están conectados)
 const BotonSocial: React.FC<{ marca: 'google' | 'apple' }> = ({ marca }) => {
   const apple = marca === 'apple';
@@ -213,15 +216,20 @@ export default function LoginScreen() {
 
       <Button title={registro ? 'Crear cuenta' : 'Iniciar sesión'} onPress={handleSubmit} loading={loading} />
 
-      <View style={styles.separador}>
-        <View style={styles.linea} />
-        <Text style={styles.separadorTexto}>o</Text>
-        <View style={styles.linea} />
-      </View>
-      <View style={{ gap: 10 }}>
-        <BotonSocial marca="google" />
-        <BotonSocial marca="apple" />
-      </View>
+      {/* CAMBIO: Google y Apple se ocultan mientras no estén conectados (la gente los tocaba primero y no servían) */}
+      {REDES_CONECTADAS ? (
+        <>
+          <View style={styles.separador}>
+            <View style={styles.linea} />
+            <Text style={styles.separadorTexto}>o</Text>
+            <View style={styles.linea} />
+          </View>
+          <View style={{ gap: 10 }}>
+            <BotonSocial marca="google" />
+            <BotonSocial marca="apple" />
+          </View>
+        </>
+      ) : null}
     </View>
   );
 

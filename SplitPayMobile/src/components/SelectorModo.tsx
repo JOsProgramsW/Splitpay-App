@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { MiGrupo } from '../types/grupos';
-import { vibrar, Button, Avatar, IconTile } from './IOS';
+import { vibrar, Button, IconTile } from './IOS';
 import { Hoja, CampoHoja } from './Hoja';
 import { HojaInvitar } from './HojaInvitar';
 import { tokenDeEnlace } from '../utils/invitacion';
@@ -21,9 +21,11 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 // Al crear un grupo sale la hoja para mandar el enlace a tus amigos.
 
 type HojaGrupo = 'crear' | 'unirse' | 'compartir' | null;
+// NUEVO: Inicio puede abrir directo Unirme o Crear (la tarjeta de «¿Te invitaron?»)
+export type PedidoGrupo = { hoja: 'crear' | 'unirse'; n: number } | null;
 
 // CAMBIO (mig4): ya no tiene botón propio; Inicio la abre al tocar el nombre del grupo.
-export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar: () => void }) {
+export function SelectorModo({ abierta, onCerrar, pedido }: { abierta: boolean; onCerrar: () => void; pedido?: PedidoGrupo }) {
   const { grupoActivo, esPersonal, cambiarGrupo } = useAuth();
   const insets = useSafeAreaInsets();
   const { height: alto } = useWindowDimensions();
@@ -48,6 +50,14 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
     setEscanear(false);
     setTimeout(() => setHoja(h), 350);
   };
+
+  useEffect(() => {
+    if (!pedido) return;
+    setTexto('');
+    setDescripcion('');
+    setEscanear(false);
+    setHoja(pedido.hoja);
+  }, [pedido?.n]);
 
   const abrirCamara = async () => {
     const permiso = await pedirCamara();
@@ -83,6 +93,8 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
       await cambiarGrupo(g);
       vibrar('exito');
       setHoja(null);
+      // NUEVO: que quede claro que ya entraste
+      avisar(`Ya estás en ${g.nombreGrupo}`, 'Aquí ves los gastos del grupo y cuánto te toca a ti.');
     } catch (error) {
       avisar('No se pudo unir', mensajeDeError(error, 'Revisa el código o el enlace.'));
     } finally {
@@ -126,7 +138,7 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
       accessibilityState={{ selected: activo, busy: !!cargando }}
       style={({ pressed }) => [styles.opcion, pressed && { opacity: 0.6 }]}
     >
-      {icono === 'person' ? <IconTile icon="wallet" tint="blue" size={38} /> : <Avatar nombre={titulo} size={38} />}
+      {icono === 'person' ? <IconTile icon="wallet" tint="blue" size={38} /> : <IconTile icon="people" tint="blue" size={38} />}
       <View style={{ flex: 1 }}>
         <Text style={styles.opcionTitulo} numberOfLines={1}>{titulo}</Text>
         {subtitulo ? <Text style={styles.opcionSub} numberOfLines={1}>{subtitulo}</Text> : null}
@@ -161,11 +173,14 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
 
               <View style={styles.seccionFila}>
                 <Text style={[styles.seccion, { flex: 1 }]}>GRUPOS</Text>
-                <Pressable onPress={() => abrirHoja('unirse')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Unirme a un grupo" style={({ pressed }) => [styles.icono, pressed && { opacity: 0.5 }]}>
-                  <Ionicons name="qr-code-outline" size={20} color={colors.blue} />
+                {/* CAMBIO: con texto, para que se entienda sin adivinar qué hace cada ícono */}
+                <Pressable onPress={() => abrirHoja('unirse')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Unirme a un grupo" style={({ pressed }) => [styles.pildora, pressed && { opacity: 0.5 }]}>
+                  <Ionicons name="enter-outline" size={17} color={colors.blue} />
+                  <Text style={styles.pildoraTexto}>Unirme</Text>
                 </Pressable>
-                <Pressable onPress={() => abrirHoja('crear')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Nuevo grupo" style={({ pressed }) => [styles.icono, pressed && { opacity: 0.5 }]}>
-                  <Ionicons name="add" size={24} color={colors.blue} />
+                <Pressable onPress={() => abrirHoja('crear')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Crear grupo" style={({ pressed }) => [styles.pildora, pressed && { opacity: 0.5 }]}>
+                  <Ionicons name="add" size={19} color={colors.blue} />
+                  <Text style={styles.pildoraTexto}>Crear</Text>
                 </Pressable>
               </View>
               {compartidos.length > 0 ? (
@@ -186,7 +201,7 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
                   ))}
                 </View>
               ) : (
-                <Text style={styles.vacio}>Crea uno con + o únete con el código QR.</Text>
+                <Text style={styles.vacio}>¿Te invitaron? Toca Unirme y escribe el código que te mandaron.</Text>
               )}
             </ScrollView>
           )}
@@ -209,7 +224,7 @@ export function SelectorModo({ abierta, onCerrar }: { abierta: boolean; onCerrar
             else avisar('Código no válido', 'Escanea una invitación de SplitPay.');
           }} />
         ) : <Button title="Escanear QR" icon="qr-code-outline" variant="tinted" onPress={abrirCamara} />}
-        <CampoHoja etiqueta="Código o enlace" value={texto} onChangeText={setTexto} autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={unirse} returnKeyType="go" />
+        <CampoHoja etiqueta="Código que te mandaron (ej. AB12CD)" value={texto} onChangeText={setTexto} autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={unirse} returnKeyType="go" />
         <Button title="Unirme" onPress={unirse} loading={guardando} disabled={!texto.trim()} />
       </Hoja>
 
@@ -233,7 +248,8 @@ const styles = StyleSheet.create({
   asa: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.fill, marginBottom: 14 },
   seccion: { ...type.footnote, fontWeight: '600', color: colors.secondaryLabel, paddingHorizontal: 16, marginBottom: 6 },
   seccionFila: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 22, marginBottom: 2, paddingRight: 4 },
-  icono: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
+  pildora: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: colors.card },
+  pildoraTexto: { ...type.subhead, color: colors.blue, fontWeight: '600' },
   tarjeta: { backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' },
   vacio: { ...type.footnote, color: colors.secondaryLabel, paddingHorizontal: 16 },
   separador: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: 62 },

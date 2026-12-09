@@ -25,7 +25,7 @@ import { proximosCobros, cuandoSeCobra, programarRecordatorios } from '../utils/
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 import { Hoja } from '../components/Hoja'; // NUEVO (mig4)
 import { PrimerosPasos, PasoId } from '../components/PrimerosPasos'; // NUEVO (mig3)
-import { SelectorModo } from '../components/SelectorModo'; // NUEVO (mig3)
+import { SelectorModo, PedidoGrupo } from '../components/SelectorModo'; // NUEVO (mig3)
 
 // CAMBIO (iOS v2): encabezado con avatar y fecha, tarjeta principal oscura (estilo Wallet),
 // accesos rápidos en cuadrícula con iconos de sistema y entradas animadas.
@@ -57,6 +57,13 @@ export default function HomeScreen() {
   const [periodicos, setPeriodicos] = useState<GastoRecurrente[]>([]); // NUEVO (mig2): para "Próximos cobros"
   const [abriendo, setAbriendo] = useState(false); // NUEVO (mig2): creando "Mis gastos"
   const [verGrupos, setVerGrupos] = useState(false); // NUEVO (mig4): lista de grupos
+  // NUEVO: en Mis gastos, si aún no tienes grupos, una tarjeta para unirte o crear uno
+  const [pedidoGrupo, setPedidoGrupo] = useState<PedidoGrupo>(null);
+  const [sinGrupos, setSinGrupos] = useState(false);
+  useEffect(() => {
+    if (!esPersonal) return setSinGrupos(false);
+    grupoService.misGrupos().then((l) => setSinGrupos(!l.some((g) => !g.esPersonal))).catch(() => setSinGrupos(false));
+  }, [esPersonal, grupoActivo?.grupoId]);
 
   // NUEVO (mig2): tutorial guiado. Se guarda por usuario si ya lo vio.
   const [verTutorial, setVerTutorial] = useState(false);
@@ -323,7 +330,7 @@ export default function HomeScreen() {
           {esPersonal ? <Avatar nombre={user?.nombreCompleto ?? '?'} size={44} /> : <IconTile icon="people" tint="blue" size={44} />}
         </Pressy>
       </View>
-      <SelectorModo abierta={verGrupos} onCerrar={() => setVerGrupos(false)} />
+      <SelectorModo abierta={verGrupos} onCerrar={() => setVerGrupos(false)} pedido={pedidoGrupo} />
 
       {errorDashboard ? (
         <FadeIn style={[styles.bienvenida, softShadow]}>
@@ -375,6 +382,18 @@ export default function HomeScreen() {
           </View>
       </FadeIn>
 
+      {/* NUEVO: ¿te invitaron? Unirse o crear grupo a la vista, sin buscar en menús */}
+      {esPersonal && sinGrupos ? (
+        <FadeIn index={2} style={[styles.invitado, softShadow]}>
+          <Text style={styles.invitadoTitulo}>¿Te invitaron a un grupo?</Text>
+          <Text style={styles.invitadoTexto}>Escribe el código que te mandaron tus amigos, o crea un grupo y mándales el tuyo.</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Unirme" icon="enter-outline" size="medium" style={{ flex: 1 }} onPress={() => setPedidoGrupo((p) => ({ hoja: 'unirse', n: (p?.n ?? 0) + 1 }))} />
+            <Button title="Crear grupo" icon="add" size="medium" variant="tinted" style={{ flex: 1 }} onPress={() => setPedidoGrupo((p) => ({ hoja: 'crear', n: (p?.n ?? 0) + 1 }))} />
+          </View>
+        </FadeIn>
+      ) : null}
+
       {/* NUEVO (mig4): la cuenta con cada persona; tocarla dice qué hacer */}
       {!esPersonal && cuentas.length > 0 ? (
         <Section title="Cuentas" index={2}>
@@ -411,7 +430,7 @@ export default function HomeScreen() {
           </Pressy>
           </View>
           <View style={{ flex: 1 }}>
-          <Pressy onPress={() => navigation.navigate('Groups')} accessibilityLabel={`${resumen.totalMiembros} integrantes. Ver grupo`} style={styles.panoramaCard}>
+          <Pressy onPress={() => navigation.navigate('Groups')} accessibilityLabel={`${plural(resumen.totalMiembros, "integrante")}. Ver grupo`} style={styles.panoramaCard}>
             <View style={styles.panoramaIcon}><Ionicons name="people-outline" size={21} color={colors.blue} /></View>
             <Text style={styles.panoramaValor}>{resumen.totalMiembros}</Text>
             <Text style={styles.panoramaEtiqueta}>{resumen.totalMiembros === 1 ? 'Integrante' : 'Integrantes'}</Text>
@@ -590,6 +609,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
+  invitado: { marginHorizontal: 16, marginBottom: 18, padding: 18, borderRadius: 18, backgroundColor: colors.card, gap: 6 },
+  invitadoTitulo: { ...type.headline, color: colors.label },
+  invitadoTexto: { ...type.subhead, color: colors.secondaryLabel, lineHeight: 21, marginBottom: 8 },
   bienvenidaTitulo: { ...type.title2, color: colors.label, marginTop: 16, textAlign: 'center' },
   bienvenidaTexto: { ...type.subhead, color: colors.secondaryLabel, textAlign: 'center', marginTop: 6, lineHeight: 21 },
   bienvenidaBotones: { alignSelf: 'stretch', gap: 10, marginTop: 22 },

@@ -4,23 +4,21 @@ import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
 import { Hoja } from './Hoja';
-import { Segmented, IconName } from './IOS';
+import { IconName } from './IOS';
 import { colors, type } from '../theme/ios';
 import { grupoService } from '../services/grupoService';
 import { mensajeDeError } from '../utils/alerta';
-import { Duracion, duraciones, enlaceDeInvitacion, horasDe, nombreDuracion, venceEl } from '../utils/invitacion';
+import { Duracion, enlaceDeInvitacion, horasDe } from '../utils/invitacion';
 
-// NUEVO (mig4): invitar con un enlace o un QR que vence cuando la persona quiera (máximo 7 días).
-// Al cambiar la duración se crea un enlace nuevo; el anterior sigue sirviendo hasta que venza.
+// NUEVO (mig4): invitar con un enlace o un QR. CAMBIO: siempre dura 7 días (antes se elegía 1 hora a 7 días).
 // CAMBIO (mig4): en lugar de dos botones, una fila de apps para mandarlo (WhatsApp, Mensajes, Correo,
 // Copiar y Más, que abre el menú del teléfono con todas las apps instaladas). También sale al crear un grupo.
 
 type Props = { visible: boolean; grupoId: number; nombreGrupo: string; codigo: string; onCerrar: () => void; titulo?: string };
 
 export const HojaInvitar: React.FC<Props> = ({ visible, grupoId, nombreGrupo, codigo, onCerrar, titulo = 'Invitar al grupo' }) => {
-  const [duracion, setDuracion] = useState<Duracion>('1d');
+  const duracion: Duracion = '7d'; // CAMBIO: siempre 7 días
   const [enlace, setEnlace] = useState<string | null>(null);
-  const [vence, setVence] = useState('');
   const [error, setError] = useState('');
   const [copiado, setCopiado] = useState(false);
 
@@ -30,7 +28,6 @@ export const HojaInvitar: React.FC<Props> = ({ visible, grupoId, nombreGrupo, co
       setError('');
       const inv = await grupoService.crearInvitacion(grupoId, horasDe[d]);
       setEnlace(enlaceDeInvitacion(inv.token));
-      setVence(venceEl(inv.fechaExpira));
     } catch (e) {
       setError(mensajeDeError(e, 'No se pudo crear el enlace.'));
     }
@@ -39,11 +36,6 @@ export const HojaInvitar: React.FC<Props> = ({ visible, grupoId, nombreGrupo, co
   useEffect(() => {
     if (visible) crear(duracion);
   }, [visible]);
-
-  const cambiarDuracion = (d: Duracion) => {
-    setDuracion(d);
-    crear(d);
-  };
 
   const mensaje = `Únete a "${nombreGrupo}" en SplitPay: ${enlace ?? ''}`;
   const texto = encodeURIComponent(mensaje);
@@ -82,10 +74,10 @@ export const HojaInvitar: React.FC<Props> = ({ visible, grupoId, nombreGrupo, co
         {enlace ? <QRCode value={enlace} size={200} color={colors.label} backgroundColor={colors.card} /> : error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.blue} />}
       </View>
       <Text style={styles.vence} selectable>
-        {enlace ? `Vence ${vence} · ` : ''}Código {codigo}
+        {enlace ? 'El enlace sirve 7 días · ' : ''}Código {codigo}
       </Text>
 
-      <Segmented options={duraciones} value={duracion} onChange={cambiarDuracion} labels={nombreDuracion} />
+      {/* CAMBIO: sin elegir duración; siempre 7 días para que nadie llegue tarde a la invitación */}
 
       <View style={styles.apps}>
         <App icono="logo-whatsapp" nombre="WhatsApp" activo={!!enlace} onPress={() => abrirApp(`https://wa.me/?text=${texto}`)} />
@@ -105,7 +97,7 @@ const App = ({ icono, nombre, activo, onPress }: { icono: IconName; nombre: stri
     onPress={onPress}
     disabled={!activo}
     accessibilityRole="button"
-    accessibilityLabel={`Enviar por ${nombre}`}
+    accessibilityLabel={nombre === 'Copiar' || nombre === 'Copiado' ? 'Copiar el enlace' : nombre === 'Más' ? 'Más opciones para compartir' : `Enviar por ${nombre}`}
     style={({ pressed }) => [styles.app, { opacity: !activo ? 0.35 : pressed ? 0.6 : 1 }]}
   >
     <View style={styles.appCirculo}>
