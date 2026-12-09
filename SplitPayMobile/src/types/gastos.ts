@@ -88,4 +88,5 @@ export interface GrupoResumen {
   teDeben?: number; // NUEVO (mig4)
   debes?: Saldo[]; // NUEVO (mig4): a quién le debes
   deudoresTuyos?: Saldo[]; // NUEVO (mig4): quién te debe
+  cuentas?: Saldo[]; // NUEVO (mig4): neto con cada persona (+ te debe, − le debes)
 }

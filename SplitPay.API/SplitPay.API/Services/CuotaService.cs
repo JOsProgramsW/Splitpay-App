@@ -15,6 +15,7 @@ public interface ICuotaService
     Task<(bool Exito, string Mensaje, string? Estado)> AprobarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin);
     Task<(bool Exito, string Mensaje, string? Estado)> RechazarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin);
     Task<List<CuotaRevisionDto>> ListarEnRevisionAsync(int grupoId, int usuarioId, bool esAdmin);
+    Task<(bool Exito, string Mensaje, string? Estado)> SaldarAsync(int grupoId, int usuarioId, int otroId); // NUEVO (mig4)
 }
 
 public class CuotaService : ICuotaService
@@ -67,6 +68,36 @@ public class CuotaService : ICuotaService
         cuota.FechaPago ??= DateTime.Now; // pago en efectivo / "Ya me pagó": queda la fecha de hoy
         await _context.SaveChangesAsync();
         return (true, mensaje, nuevo);
+    }
+
+    /// <summary>
+    /// NUEVO (mig4): "Ya me pagó". Marca pagado todo lo pendiente entre dos personas del grupo
+    /// (lo que el otro te debía y lo que tú le debías a él), porque ya se arreglaron por fuera.
+    /// Solo lo hace quien recibe el dinero, igual que aprobar un pago.
+    /// </summary>
+    public async Task<(bool, string, string?)> SaldarAsync(int grupoId, int usuarioId, int otroId)
+    {
+        if (otroId == usuarioId) return (false, "No puedes saldar contigo.", "Pendiente");
+        var pendientes = await (from c in _context.CuotasIndividuales
+                                join g in _context.GastosComunes on c.GastoId equals g.GastoId
+                                where g.GrupoId == grupoId && c.EstadoPago != ReglasPago.Pagado
+                                      && ((c.UsuarioId == otroId && g.PagadoPorId == usuarioId)
+                                          || (c.UsuarioId == usuarioId && g.PagadoPorId == otroId))
+                                select c).ToListAsync();
+        if (pendientes.Count == 0) return (false, "No hay nada pendiente con esta persona.", "Pagado");
+
+        var meDebe = pendientes.Where(c => c.UsuarioId == otroId).Sum(c => c.MontoAsignado)
+                   - pendientes.Where(c => c.UsuarioId == usuarioId).Sum(c => c.MontoAsignado);
+        if (meDebe < 0)
+            return (false, "Tú le debes a esta persona. Cuando le pagues, ella lo marca en la app.", "Pendiente");
+
+        foreach (var c in pendientes)
+        {
+            c.EstadoPago = ReglasPago.Pagado;
+            c.FechaPago ??= DateTime.Now;
+        }
+        await _context.SaveChangesAsync();
+        return (true, "Listo, quedaron a mano.", ReglasPago.Pagado);
     }
 
     public async Task<(bool, string, string?)> RechazarAsync(int cuotaId, int grupoId, int usuarioId, bool esAdmin)

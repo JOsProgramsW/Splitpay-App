@@ -11,7 +11,7 @@ import { gastoService } from '../services/gastoService';
 import { cuotaService } from '../services/cuotaService';
 import { GastoResponse, GrupoResumen, Saldo } from '../types/gastos';
 import { ExpenseCard } from '../components/ExpenseCard';
-import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button, useContador, Esqueleto } from '../components/IOS';
+import { Section, Row, Pressy, FadeIn, IconTile, Avatar, Progress, IconName, Button, useContador, Esqueleto, vibrar } from '../components/IOS';
 import { useEsAncho } from '../utils/pantalla';
 import { colors, TintName, type, formatMoney, raisedShadow, softShadow, colorDeModo } from '../theme/ios';
 import { grupoService } from '../services/grupoService';
@@ -22,7 +22,8 @@ import { recurrenteService } from '../services/recurrenteService';
 import { GastoRecurrente } from '../types/recurrentes';
 import { iconoDeGasto } from '../utils/iconos';
 import { proximosCobros, cuandoSeCobra, programarRecordatorios } from '../utils/recordatorios';
-import { avisar, mensajeDeError } from '../utils/alerta';
+import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
+import { Hoja } from '../components/Hoja'; // NUEVO (mig4)
 import { PrimerosPasos, PasoId } from '../components/PrimerosPasos'; // NUEVO (mig3)
 import { SelectorModo } from '../components/SelectorModo'; // NUEVO (mig3)
 
@@ -219,21 +220,32 @@ export default function HomeScreen() {
     },
   ];
 
-  const deuda = resumen?.deudaPendienteIndividual ?? 0;
-  const teDeben = resumen?.teDeben ?? 0; // NUEVO (mig4)
-  // NUEVO (mig4): "A Ana $300 · a Beto $30" o "Beto $300 · Caro $300"
-  const personas = (lista: Saldo[] | undefined, aQuien: boolean) => {
-    const l = lista ?? [];
-    const texto = l
-      .slice(0, 2)
-      .map((x, i) => `${aQuien ? (i === 0 ? 'A ' : 'a ') : ''}${x.nombre.split(' ')[0]} ${formatMoney(x.monto)}`)
-      .join(' · ');
-    return l.length > 2 ? `${texto} y ${l.length - 2} más` : texto;
+  // CAMBIO (mig4): una sola cuenta con cada persona. Si Beto te debe $300 y tú le debes $30,
+  // se ve "Beto te debe $270". El total es lo que te deben menos lo que debes.
+  const cuentas = resumen?.cuentas ?? [];
+  const neto = cuentas.reduce((t, c) => t + c.monto, 0);
+  const [verAyuda, setVerAyuda] = useState(false);
+  const saldarCon = async (c: Saldo) => {
+    const nombre = c.nombre.split(' ')[0];
+    if (c.monto < 0) {
+      avisar(`Le debes ${formatMoney(-c.monto)} a ${nombre}`, `Págale por fuera de la app (efectivo o transferencia). Cuando ${nombre} lo reciba, lo marca en la app y aquí queda en ceros.`);
+      return;
+    }
+    const ok = await confirmar(`¿${nombre} ya te pagó ${formatMoney(c.monto)}?`, 'Se marca como pagado todo lo que había entre ustedes dos en este grupo.', 'Ya me pagó');
+    if (!ok) return;
+    try {
+      const r = await cuotaService.saldar(c.usuarioId);
+      vibrar('exito');
+      avisar('Listo', r.mensaje);
+      cargarDashboard();
+    } catch (error: any) {
+      avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
+    }
   };
   // NUEVO (mig3): saludo según la hora y el monto principal que "cuenta" al aparecer
   const hora = new Date().getHours();
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
-  const montoHero = useContador(esPersonal ? resumen?.gastadoEsteMes ?? 0 : deuda > 0 ? deuda : teDeben);
+  const montoHero = useContador(esPersonal ? resumen?.gastadoEsteMes ?? 0 : Math.abs(neto));
 
   const acciones: { icon: IconName; tint: TintName; titulo: string; sub: string; ir: () => void; soloAdmin?: boolean }[] = [
     // CAMBIO (mig3): Gastos y Nuevo gasto ya están en la barra de pestañas (no se repiten aquí)
@@ -338,40 +350,49 @@ export default function HomeScreen() {
             <>
             {/* CAMBIO (mig4): dice a quién le debes o quién te debe, por nombre */}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={styles.heroLabel}>{deuda > 0 ? 'Debes' : teDeben > 0 ? 'Te deben' : 'Estás al corriente'}</Text>
-              <Pressy
-                onPress={() => avisar('¿Cómo funcionan los grupos?', '1. Ana paga una cena de $300 y la anota en el grupo.\n\n2. Se divide entre tres: a cada persona le tocan $100.\n\n3. Ana ya pagó su parte. Las otras dos personas le deben $100 cada una.\n\nLa app lleva la cuenta; el dinero se entrega por fuera de la app.')}
-                accessibilityLabel="Cómo funcionan los grupos"
-                style={{ padding: 8, margin: -8 }}
-              >
+              <Text style={styles.heroLabel}>{neto > 0 ? 'Te deben en total' : neto < 0 ? 'Debes en total' : 'Estás al corriente'}</Text>
+              <Pressy onPress={() => setVerAyuda(true)} accessibilityLabel="Cómo funcionan los grupos" style={{ padding: 8, margin: -8 }}>
                 <Ionicons name="help-circle-outline" size={24} color="#FFFFFF" />
               </Pressy>
             </View>
             <Text style={styles.heroMonto}>{formatMoney(montoHero)}</Text>
-            {deuda > 0 || teDeben > 0 ? (
-              <Text style={styles.heroSub} numberOfLines={2}>{personas(deuda > 0 ? resumen?.debes : resumen?.deudoresTuyos, deuda > 0)}</Text>
-            ) : (
-              <View style={styles.alCorriente}>
-                <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                <Text style={[styles.heroSub, { color: '#FFFFFF', marginTop: 0 }]}>Sin pagos pendientes</Text>
-              </View>
-            )}
-            {deuda > 0 && teDeben > 0 ? (
-              <View style={styles.heroStats}>
-                <Text style={styles.statLabel}>Te deben</Text>
-                <Text style={styles.statValor}>{formatMoney(teDeben)}</Text>
-                <Text style={[styles.statLabel, { marginTop: 2 }]} numberOfLines={1}>{personas(resumen?.deudoresTuyos, false)}</Text>
-              </View>
-            ) : null}
-            {deuda > 0 || teDeben > 0 ? (
-              <Pressy onPress={() => navigation.navigate('ExpensesList')} accessibilityLabel="Ver gastos y pagos pendientes" style={{ alignSelf: 'flex-start', marginTop: 16, paddingVertical: 6 }}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Ver gastos y pagos ›</Text>
-              </Pressy>
-            ) : null}
+            <Text style={styles.heroSub} numberOfLines={2}>
+              {cuentas.length === 0
+                ? totalGastos === 0
+                  ? 'Anota el primer gasto que pagaste'
+                  : 'Nadie le debe a nadie'
+                : 'Abajo ves la cuenta con cada persona'}
+            </Text>
             </>
             )}
           </View>
       </FadeIn>
+
+      {/* NUEVO (mig4): la cuenta con cada persona; tocarla dice qué hacer */}
+      {!esPersonal && cuentas.length > 0 ? (
+        <Section title="Cuentas" index={2}>
+          {cuentas.map((c) => (
+            <Row
+              key={c.usuarioId}
+              left={<Avatar nombre={c.nombre} size={36} />}
+              title={c.monto > 0 ? `${c.nombre.split(' ')[0]} te debe` : `Le debes a ${c.nombre.split(' ')[0]}`}
+              subtitle={c.monto > 0 ? 'Toca cuando te pague' : 'Págale por fuera de la app'}
+              value={formatMoney(Math.abs(c.monto))}
+              valueColor={c.monto > 0 ? colors.green : colors.orange}
+              onPress={() => saldarCon(c)}
+            />
+          ))}
+        </Section>
+      ) : null}
+
+      {/* NUEVO (mig4): cómo funcionan los grupos, solo al tocar el "?" */}
+      <Hoja visible={verAyuda} titulo="Cómo funciona" onCerrar={() => setVerAyuda(false)}>
+        <Section>
+          <Row icon="card" tint="blue" title="1. Alguien paga la cuenta" subtitle="El hotel, la cena, la renta…" chevron={false} />
+          <Row icon="add-circle" tint="blue" title="2. Lo anota en el grupo" subtitle="Se divide entre los que fueron" chevron={false} />
+          <Row icon="checkmark-circle" tint="green" title="3. Cada quien le paga su parte" subtitle="Por fuera de la app; aquí se lleva la cuenta" chevron={false} />
+        </Section>
+      </Hoja>
 
       {!esPersonal && resumen ? (
         <View style={styles.panorama}>
@@ -436,13 +457,13 @@ export default function HomeScreen() {
 
       {/* NUEVO (mig2): recordatorio dentro de la app de los pagos periódicos que vienen */}
       {proximos.length > 0 ? (
-        <Section title="Próximos cobros" index={6}>
+        <Section title="Próximos pagos" index={6}>
           {proximos.map((r) => (
             <Row
               key={r.recurrenteId}
               left={<IconTile {...iconoDeGasto(r.concepto)} size={34} />}
               title={r.concepto}
-              subtitle={`Se cobra ${cuandoSeCobra(r.proximaFecha)} · ${r.frecuencia.toLowerCase()}`}
+              subtitle={`Toca ${cuandoSeCobra(r.proximaFecha)} · ${r.frecuencia.toLowerCase()}`}
               value={formatMoney(r.montoTotal)}
               onPress={() => navigation.navigate('Recurring')}
             />

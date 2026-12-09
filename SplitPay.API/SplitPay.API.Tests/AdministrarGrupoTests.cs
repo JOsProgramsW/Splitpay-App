@@ -132,3 +132,25 @@ public class SaldosTests
         Assert.Equal(new List<(int, decimal)> { (1, 150m) }, debes);
     }
 }
+
+// NUEVO (mig4): una sola cuenta con cada persona
+public class CuentasTests
+{
+    [Fact]
+    public void Lo_que_se_deben_los_dos_se_resta()
+    {
+        // Ana (1) pagó el hotel: Beto (2) le debe 300. Beto pagó la cena: Ana le debe 30.
+        var cuotas = new List<(int, int, decimal, string)> { (2, 1, 300m, "Pendiente"), (1, 2, 30m, "Pendiente"), (3, 1, 300m, "Pendiente") };
+        var cuentas = ReglasGrupo.Cuentas(cuotas, 1);
+        Assert.Contains((2, 270m), cuentas);
+        Assert.Contains((3, 300m), cuentas);
+        Assert.Equal(new List<(int, decimal)> { (1, -270m) }, ReglasGrupo.Cuentas(cuotas, 2));
+    }
+
+    [Fact]
+    public void Si_quedan_a_mano_no_aparece()
+    {
+        var cuotas = new List<(int, int, decimal, string)> { (2, 1, 50m, "Pendiente"), (1, 2, 50m, "Pendiente") };
+        Assert.Empty(ReglasGrupo.Cuentas(cuotas, 1));
+    }
+}

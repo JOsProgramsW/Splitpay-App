@@ -22,6 +22,12 @@ export const cuotaService = {
     return response.data.comprobante;
   },
 
+  // NUEVO (mig4): "Ya me pagó" con una persona: queda en ceros todo lo pendiente entre los dos
+  saldar: async (otroId: number): Promise<RespuestaPago> => {
+    const response = await apiClient.post<RespuestaPago>(`/Cuotas/saldar/${otroId}`);
+    return response.data;
+  },
+
   // Solo admin: confirma el pago (queda "Pagado")
   aprobarPago: async (cuotaId: number): Promise<RespuestaPago> => {
     const response = await apiClient.post<RespuestaPago>(`/Cuotas/${cuotaId}/aprobar`);

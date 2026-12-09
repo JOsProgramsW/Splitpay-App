@@ -72,4 +72,20 @@ public static class ReglasGrupo
             .OrderByDescending(x => x.Item2).ToList();
         return (debes, teDeben);
     }
+
+    /// <summary>
+    /// NUEVO (mig4): la cuenta neta con cada persona. Si Beto te debe $300 y tú le debes $30,
+    /// queda una sola línea: Beto te debe $270. Positivo = esa persona te debe; negativo = tú le debes.
+    /// </summary>
+    public static List<(int UsuarioId, decimal Monto)> Cuentas(
+        IEnumerable<(int deudorId, int cobradorId, decimal monto, string estado)> cuotas, int usuarioId)
+    {
+        var (debes, teDeben) = Saldos(cuotas, usuarioId);
+        return teDeben.Select(x => (x.UsuarioId, x.Monto))
+            .Concat(debes.Select(x => (x.UsuarioId, -x.Monto)))
+            .GroupBy(x => x.UsuarioId)
+            .Select(g => (g.Key, g.Sum(x => x.Item2)))
+            .Where(x => x.Item2 != 0)
+            .OrderByDescending(x => Math.Abs(x.Item2)).ToList();
+    }
 }

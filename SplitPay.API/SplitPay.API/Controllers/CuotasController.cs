@@ -67,6 +67,17 @@ public class CuotasController : GrupoControllerBase
         return Resultado(await _cuotaService.AprobarAsync(id, membresia.GrupoId, usuarioId, membresia.Rol == "Admin"));
     }
 
+    // NUEVO (mig4): "Ya me pagó" con una persona: deja en ceros lo que había entre los dos
+    [HttpPost("saldar/{otroId:int}")]
+    public async Task<IActionResult> Saldar(int otroId)
+    {
+        var usuarioId = ObtenerUsuarioIdDesdeToken();
+        var membresia = await _grupoService.ObtenerMembresiaAsync(usuarioId, ObtenerGrupoIdSolicitado());
+        if (membresia == null) return SinAcceso();
+
+        return Resultado(await _cuotaService.SaldarAsync(membresia.GrupoId, usuarioId, otroId));
+    }
+
     [HttpPost("{id:int}/rechazar")]
     public async Task<IActionResult> Rechazar(int id)
     {

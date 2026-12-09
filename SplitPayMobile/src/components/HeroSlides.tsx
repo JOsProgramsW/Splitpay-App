@@ -18,7 +18,7 @@ export const SLIDES = [
     foto: '1582298538104-fe2e74c27f59',
     ajuste: '&bri=-10', // la foto original es muy clara
     titulo: 'El depa, al corriente cada mes',
-    texto: 'Renta, luz e internet se cobran solos. Nadie tiene que perseguir a nadie.',
+    texto: 'Renta, luz e internet con recordatorio cada mes, y se ve quién ya pagó su parte.',
   },
   {
     foto: '1761986758241-77549539536a',

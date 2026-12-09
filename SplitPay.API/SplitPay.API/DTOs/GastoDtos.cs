@@ -115,4 +115,5 @@ public class GrupoResumenDto
     public decimal TeDeben { get; set; }                 // NUEVO (mig4): lo que te deben a ti
     public List<SaldoDto> Debes { get; set; } = new();   // NUEVO (mig4): a quién le debes
     public List<SaldoDto> DeudoresTuyos { get; set; } = new(); // NUEVO (mig4): quién te debe
+    public List<SaldoDto> Cuentas { get; set; } = new(); // NUEVO (mig4): neto con cada persona (+ te debe, − le debes)
 }

@@ -62,6 +62,7 @@ public class GastoService : IGastoService
             TeDeben = teDeben.Sum(x => x.Monto),
             Debes = aDto(debes),
             DeudoresTuyos = aDto(teDeben),
+            Cuentas = aDto(ReglasGrupo.Cuentas(deudas, usuarioId)),
             Miembros = miembros.Select(m => new MiembroGrupoDto
             {
                 UsuarioId = m.UsuarioId,
