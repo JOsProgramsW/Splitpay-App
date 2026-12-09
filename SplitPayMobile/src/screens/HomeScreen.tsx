@@ -59,7 +59,6 @@ export default function HomeScreen() {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const heroRef = useRef<React.ComponentRef<typeof View>>(null);
   const gridRef = useRef<React.ComponentRef<typeof View>>(null);
-  const grupoRef = useRef<React.ComponentRef<typeof View>>(null);
   const modoRef = useRef<React.ComponentRef<typeof View>>(null); // NUEVO (mig3): selector de modo
 
   // NUEVO (mig3): al cambiar a Mis gastos o a otro grupo, un aviso flotante del color del modo dice dónde quedaste.
@@ -81,7 +80,7 @@ export default function HomeScreen() {
     }
     grupoAnterior.current = id;
   }, [grupoActivo?.grupoId]);
-  const posY = useRef({ grid: 0, grupo: 0 }); // dónde está cada parte dentro de la lista
+  const posY = useRef({ grid: 0 }); // dónde está cada parte dentro de la lista
   const claveTutorial = `tutorial_visto_${user?.usuarioId}`;
 
   const cargarDashboard = async () => {
@@ -193,8 +192,8 @@ export default function HomeScreen() {
       icon: esPersonal ? 'person' : 'people',
       titulo: 'Dónde estás',
       texto: esPersonal
-        ? 'Estás en Mis gastos: solo tú, en color índigo. Tócalo para pasar a un grupo, crear uno o unirte con un código. Tus gastos personales no se mezclan.'
-        : 'Estás en un grupo: gastos compartidos, en color azul. Tócalo para pasar a Mis gastos o a otro grupo.',
+        ? 'Arriba dice dónde estás: Mis gastos, solo tú. Con el botón de la derecha pasas a un grupo, creas uno o te unes con un código.'
+        : 'Arriba dice en qué grupo estás; tócalo para ver a los miembros e invitar. Con el botón de la derecha pasas a Mis gastos o a otro grupo.',
     },
     {
       // CAMBIO (mig3): este paso ahora ilumina la barra de pestañas de abajo
@@ -269,16 +268,31 @@ export default function HomeScreen() {
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 30 }}
       refreshControl={<RefreshControl {...refresco} tintColor={colors.blue} />}
     >
-      {/* Encabezado */}
-      <FadeIn style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.fecha}>{hoy.toUpperCase()}</Text>
-          <Text style={styles.saludo}>{saludo}, {user?.nombreCompleto?.split(' ')[0]}</Text>
+      {/* CAMBIO (mig4): el encabezado dice en qué grupo estás (como un chat de WhatsApp) en lugar del saludo.
+          Al tocarlo se abre la información del grupo (miembros, invitar, salir). A la derecha se cambia de grupo. */}
+      <View style={styles.header}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+        <Pressy
+          onPress={esPersonal ? undefined : () => navigation.navigate('Groups')}
+          style={styles.grupoBoton}
+          escala={0.98}
+          accessibilityLabel={esPersonal ? 'Mis gastos, solo tú' : `${grupoActivo.nombreGrupo}. Toca para ver el grupo`}
+        >
+          {esPersonal ? (
+            <IconTile icon="person" tint="blue" size={48} />
+          ) : (
+            <Avatar nombre={grupoActivo.nombreGrupo} size={48} />
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.grupoNombre} numberOfLines={1}>{esPersonal ? 'Mis gastos' : grupoActivo.nombreGrupo}</Text>
+            <Text style={styles.grupoDetalle} numberOfLines={1}>
+              {esPersonal ? 'Solo tú' : resumen ? `Grupo · ${plural(resumen.totalMiembros, 'miembro')}` : 'Grupo'}
+            </Text>
+          </View>
+        </Pressy>
         </View>
-        {/* CAMBIO (mig3): en lugar de la foto (Mi perfil ya está en la barra) va una bolita del color del modo:
-            dónde estás (Mis gastos o un grupo) y cambiar en un toque */}
-        <SelectorModo ref={modoRef} onAgregarGrupo={() => navigation.navigate('Groups')} />
-      </FadeIn>
+        <SelectorModo ref={modoRef} />
+      </View>
 
       {/* Tarjeta principal */}
       <FadeIn index={1} style={[styles.heroWrap, raisedShadow]}>
@@ -331,7 +345,7 @@ export default function HomeScreen() {
       {/* NUEVO (mig3): Primeros pasos (solo quien puede hacerlos: el admin, o tú en Mis gastos) */}
       {esAdmin && user ? (
         <PrimerosPasos
-          resumen={cargando ? null : resumen}
+          resumen={resumen /* CAMBIO (mig4): ya no se oculta mientras recarga, así las tarjetas de abajo no brincan */}
           totalGastos={totalGastos}
           totalRecurrentes={periodicos.length}
           esPersonal={esPersonal}
@@ -386,21 +400,6 @@ export default function HomeScreen() {
         </Section>
       ) : null}
 
-      {/* Una sola fila: miembros y código del grupo. CAMBIO (mig3): cambiar de grupo o a Mis gastos
-          se hace con el selector de arriba, así que en Mis gastos ya no hace falta esta sección */}
-      {!esPersonal ? (
-      <View ref={grupoRef} collapsable={false} style={styles.grupoWrap} onLayout={(e) => (posY.current.grupo = e.nativeEvent.layout.y)}>
-      <Section title="Grupo" index={6} style={{ marginHorizontal: 0, marginBottom: 0 }}>{/* CAMBIO (mig4): sin texto de pie, la fila ya lo dice */}
-        <Row
-          left={<Avatar nombre={grupoActivo?.nombreGrupo ?? '?'} size={36} tint="blue" />}
-          title={grupoActivo?.nombreGrupo ?? 'Mi grupo'}
-          subtitle={`${nombreRol(grupoActivo?.rol)} · ${plural(resumen?.totalMiembros ?? 0, 'miembro')}`}
-          onPress={() => navigation.navigate('Groups')}
-        />
-      </Section>
-      </View>
-      ) : null}
-
       {ultimosGastos.length > 0 ? (
         <Section title="Últimos movimientos" index={7}>
           {ultimosGastos.map((g) => (
@@ -438,7 +437,10 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, marginBottom: 16 },
+  grupoBoton: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  grupoNombre: { ...type.title2, color: colors.label },
+  grupoDetalle: { ...type.subhead, color: colors.secondaryLabel, marginTop: 1 },
   fecha: { fontSize: 13, fontWeight: '600', color: colors.secondaryLabel, letterSpacing: 0.3 },
   saludo: { ...type.largeTitle, color: colors.label, marginTop: 2 },
   cambio: { position: 'absolute', alignSelf: 'center', maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 999 },

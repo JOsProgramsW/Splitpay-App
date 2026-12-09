@@ -5,7 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { grupoService } from '../services/grupoService';
 import { MiGrupo } from '../types/grupos';
-import { Brillo, Pressy, vibrar } from './IOS';
+import { Brillo, Pressy, vibrar, Button } from './IOS';
+import { Hoja, CampoHoja } from './Hoja';
+import { HojaInvitar } from './HojaInvitar';
+import { tokenDeEnlace } from '../utils/invitacion';
 import { colors, colorDeModo, raisedShadow, type } from '../theme/ios';
 import { nombreRol, plural } from '../utils/textos';
 import { avisar, mensajeDeError } from '../utils/alerta';
@@ -13,14 +16,63 @@ import { avisar, mensajeDeError } from '../utils/alerta';
 // NUEVO (mig3): que siempre se note si estás en "Mis gastos" (solo tú) o en un grupo, y cambiar en un toque.
 // Una bolita del color del modo (índigo con una persona = personal, azul con varias = grupo), en el lugar
 // donde estaba la foto, abre una hoja con Mis gastos y tus grupos.
+// CAMBIO (mig4): aquí viven Nuevo grupo y Unirme a un grupo (ya no en la información del grupo).
+// Al crear un grupo sale la hoja para mandar el enlace a tus amigos.
 
-export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { onAgregarGrupo: () => void }>(({ onAgregarGrupo }, ref) => {
+type HojaGrupo = 'crear' | 'unirse' | 'compartir' | null;
+
+export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, {}>((_props, ref) => {
   const { grupoActivo, esPersonal, cambiarGrupo } = useAuth();
   const insets = useSafeAreaInsets();
   const [abierta, setAbierta] = useState(false);
   const [grupos, setGrupos] = useState<MiGrupo[] | null>(null);
   const [cambiando, setCambiando] = useState<number | null>(null);
   const subir = useRef(new Animated.Value(400)).current;
+  const [hoja, setHoja] = useState<HojaGrupo>(null);
+  const [texto, setTexto] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [nuevo, setNuevo] = useState<MiGrupo | null>(null); // grupo recién creado, para compartir su enlace
+
+  // Una hoja se abre cuando la otra ya se cerró (en iOS dos ventanas a la vez no se muestran bien)
+  const abrirHoja = (h: HojaGrupo) => {
+    setAbierta(false);
+    setHoja(null);
+    setTexto('');
+    setTimeout(() => setHoja(h), 350);
+  };
+
+  const crear = async () => {
+    if (!texto.trim()) return;
+    try {
+      setGuardando(true);
+      const g = await grupoService.crearGrupo(texto.trim());
+      await cambiarGrupo(g);
+      vibrar('exito');
+      setNuevo(g);
+      abrirHoja('compartir');
+    } catch (error) {
+      avisar('No se pudo crear', mensajeDeError(error, 'Intenta de nuevo.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  // Acepta el código o un enlace de invitación pegado
+  const unirse = async () => {
+    if (!texto.trim()) return;
+    try {
+      setGuardando(true);
+      const token = tokenDeEnlace(texto);
+      const g = token ? await grupoService.unirseEnlace(token) : await grupoService.unirse(texto.trim());
+      await cambiarGrupo(g);
+      vibrar('exito');
+      setHoja(null);
+    } catch (error) {
+      avisar('No se pudo unir', mensajeDeError(error, 'Revisa el código o el enlace.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
 
   useEffect(() => {
     if (!abierta) return;
@@ -73,10 +125,10 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
   return (
     <>
       <View ref={ref} collapsable={false}>
-        <Pressy onPress={() => setAbierta(true)} accessibilityLabel={`Estás en ${esPersonal ? 'Mis gastos' : grupoActivo?.nombreGrupo}. Toca para cambiar.`}>
-          <View style={[styles.bolita, { backgroundColor: color }]}>
-            <Brillo />
-            <Ionicons name={esPersonal ? 'person' : 'people'} size={esPersonal ? 20 : 22} color="#FFFFFF" />
+        {/* CAMBIO (mig4): el encabezado ya dice dónde estás; este botón solo cambia de grupo */}
+        <Pressy onPress={() => setAbierta(true)} accessibilityLabel="Cambiar de grupo" hitSlop={6}>
+          <View style={styles.bolita}>
+            <Ionicons name="swap-horizontal" size={22} color={colors.blue} />
           </View>
         </Pressy>
       </View>
@@ -85,8 +137,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
         <Pressable style={styles.fondo} onPress={cerrar} accessibilityLabel="Cerrar" />
         <Animated.View style={[styles.hoja, raisedShadow, { paddingBottom: insets.bottom + 16, transform: [{ translateY: subir }] }]}>
           <View style={styles.asa} />
-          <Text style={styles.hojaTitulo}>¿Dónde quieres estar?</Text>
-          <Text style={styles.hojaSub}>Tus gastos personales y los de cada grupo van por separado.</Text>
+          <Text style={styles.hojaTitulo}>Tus grupos</Text>
 
           {grupos === null ? (
             <ActivityIndicator style={{ marginVertical: 24 }} color={colors.blue} />
@@ -97,7 +148,7 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
                 icono="person"
                 tinte={colorDeModo(true)}
                 titulo="Mis gastos"
-                subtitulo={personal ? 'Solo tú · tus gastos personales' : 'Solo tú · para llevar tus propias cuentas'}
+                subtitulo="Solo tú"
                 onPress={() => (personal ? elegir(personal) : elegir('personal'))}
                 cargando={cambiando === (personal?.grupoId ?? -1)}
               />
@@ -113,37 +164,56 @@ export const SelectorModo = React.forwardRef<React.ComponentRef<typeof View>, { 
                   cargando={cambiando === g.grupoId}
                 />
               ))}
-              <Pressable
-                onPress={() => {
-                  cerrar();
-                  onAgregarGrupo();
-                }}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.agregar, pressed && { opacity: 0.6 }]}
-              >
+              <View style={styles.separador} />
+              <Pressable onPress={() => abrirHoja('crear')} accessibilityRole="button" style={({ pressed }) => [styles.agregar, pressed && { opacity: 0.6 }]}>
                 <Ionicons name="add-circle" size={22} color={colors.blue} />
-                <Text style={styles.agregarTexto}>Crear un grupo o unirme con un código</Text>
+                <Text style={styles.agregarTexto}>Nuevo grupo</Text>
+              </Pressable>
+              <Pressable onPress={() => abrirHoja('unirse')} accessibilityRole="button" style={({ pressed }) => [styles.agregar, pressed && { opacity: 0.6 }]}>
+                <Ionicons name="qr-code-outline" size={22} color={colors.blue} />
+                <Text style={styles.agregarTexto}>Unirme a un grupo</Text>
               </Pressable>
             </View>
           )}
         </Animated.View>
       </Modal>
+
+      <Hoja visible={hoja === 'crear'} titulo="Nuevo grupo" onCerrar={() => setHoja(null)}>
+        <CampoHoja etiqueta="Nombre del grupo" value={texto} onChangeText={setTexto} maxLength={100} autoFocus onSubmitEditing={crear} returnKeyType="done" />
+        <Button title="Crear" onPress={crear} loading={guardando} disabled={!texto.trim()} />
+      </Hoja>
+
+      <Hoja visible={hoja === 'unirse'} titulo="Unirme a un grupo" onCerrar={() => setHoja(null)}>
+        <CampoHoja etiqueta="Código o enlace" value={texto} onChangeText={setTexto} autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={unirse} returnKeyType="go" />
+        <Button title="Unirme" onPress={unirse} loading={guardando} disabled={!texto.trim()} />
+      </Hoja>
+
+      {nuevo ? (
+        <HojaInvitar
+          visible={hoja === 'compartir'}
+          titulo="Invita a tus amigos"
+          grupoId={nuevo.grupoId}
+          nombreGrupo={nuevo.nombreGrupo}
+          codigo={nuevo.codigoInvitacion}
+          onCerrar={() => setHoja(null)}
+        />
+      ) : null}
     </>
   );
 });
 SelectorModo.displayName = 'SelectorModo';
 
 const styles = StyleSheet.create({
-  bolita: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  bolita: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blue + '14' },
   fondo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
   hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8, maxWidth: 560, alignSelf: 'center', width: '100%' },
   asa: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.fill, marginBottom: 14 },
   hojaTitulo: { ...type.title3, color: colors.label, paddingHorizontal: 4 },
-  hojaSub: { ...type.subhead, color: colors.secondaryLabel, marginTop: 4, paddingHorizontal: 4 },
+  separador: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginHorizontal: 12, marginVertical: 4 },
   opcion: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14 },
   opcionIcono: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   opcionTitulo: { ...type.body, color: colors.label, fontWeight: '600' },
   opcionSub: { ...type.footnote, color: colors.secondaryLabel, marginTop: 1 },
-  agregar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 14, marginTop: 4 },
+  agregar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 20 },
   agregarTexto: { ...type.body, color: colors.blue },
 });

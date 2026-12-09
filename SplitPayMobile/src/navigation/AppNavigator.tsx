@@ -22,6 +22,7 @@ import NombreScreen from '../screens/NombreScreen';
 import ResumenScreen from '../screens/ResumenScreen'; // NUEVO (mig3)
 import { Pressy } from '../components/IOS';
 import { EnlaceInvitacion } from '../components/EnlaceInvitacion'; // NUEVO (mig4)
+import { BotonEncabezado } from './BotonEncabezado'; // NUEVO (mig4)
 
 const navegacion = createNavigationContainerRef<any>(); // NUEVO (mig4): para ir al grupo al abrir un enlace
 
@@ -63,11 +64,7 @@ const pantallaEncima: NativeStackNavigationOptions = {
 
 // NUEVO (mig4): "atrás" es solo la flecha, sin texto, y se toca fácil (44 pt)
 function BotonAtras({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="Atrás" style={styles.atras}>
-      <Ionicons name="chevron-back" size={28} color={colors.blue} />
-    </Pressable>
-  );
+  return <BotonEncabezado icono="chevron-back" etiqueta="Atrás" onPress={onPress} lado="izquierda" tamano={28} />;
 }
 
 // Formularios: se abren como hoja modal (sheet) igual que en las apps nativas de iOS
@@ -173,7 +170,7 @@ export default function AppNavigator() {
             {/* CAMBIO (mig3): Inicio, Gastos, Resumen y Perfil ahora son pestañas */}
             <Stack.Screen name="Tabs" component={Pestanas} options={{ headerShown: false, title: 'Inicio' }} />
             <Stack.Screen name="CreateExpense" component={CreateExpenseScreen} options={{ ...modalSheet, title: 'Nuevo gasto' }} />
-            <Stack.Screen name="Groups" component={GroupsScreen} options={{ ...pantallaEncima, title: 'Mis grupos' }} />
+            <Stack.Screen name="Groups" component={GroupsScreen} options={{ ...pantallaEncima, title: 'Info. del grupo' }} />
             <Stack.Screen name="Recurring" component={RecurringPaymentsScreen} options={{ ...pantallaEncima, title: 'Pagos periódicos' }} />
             <Stack.Screen name="CreateRecurring" component={CreateRecurringScreen} options={{ ...modalSheet, title: 'Nuevo pago periódico' }} />
             <Stack.Screen name="Statement" component={AccountStatementScreen} options={{ ...pantallaEncima, title: 'Estado de cuenta' }} />
@@ -201,7 +198,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.separator,
     ...(Platform.OS === 'web' ? { height: 62, paddingBottom: 8 } : null),
   },
-  atras: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: Platform.OS === 'web' ? 4 : -10 },
   masLugar: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mas: {
     width: 52,

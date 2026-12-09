@@ -1,5 +1,5 @@
 import { useRefresco } from '../utils/refresco';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useLayoutEffect } from 'react';
 import { View, Text, StyleSheet, RefreshControl, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -9,25 +9,26 @@ import { gastoService } from '../services/gastoService';
 import { MiGrupo } from '../types/grupos';
 import { MiembroGrupo } from '../types/gastos';
 import { Section, Row, Button, Avatar, FadeIn, IconTile } from '../components/IOS';
+import { BotonEncabezado } from '../navigation/BotonEncabezado';
 import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado no tapa los campos
 import { Hoja, CampoHoja } from '../components/Hoja';
 import { HojaInvitar } from '../components/HojaInvitar';
 import { colors, type, formatMoney } from '../theme/ios';
 import { avisar, confirmar, elegirOpcion, mensajeDeError } from '../utils/alerta';
-import { nombreRol, plural } from '../utils/textos';
-import { tokenDeEnlace } from '../utils/invitacion';
+import { plural } from '../utils/textos';
 
-// Multigrupo: ver todos mis grupos, cambiar el grupo activo, crear uno nuevo o unirme con código.
+// Información del grupo activo (antes "Mis grupos").
 // NUEVO (mig2): "Mis gastos" (sin grupo) aparece como una opción más; ahí no hay código ni miembros.
 // NUEVO (damc2): editar el grupo, salir, expulsar y pasar la administración.
 // CAMBIO (mig4): se ve como la información de un grupo en WhatsApp:
 //   1. Encabezado: foto, nombre con lápiz (admin), "Grupo · n miembros" y descripción.
-//   2. Miembros: primero "Invitar con enlace o QR" y luego cada persona.
-//   3. Otros grupos, Nuevo grupo y Unirme a un grupo (cada uno abre una hoja desde abajo).
-//   4. "Salir del grupo", solo y al final.
+//   2. Miembros, cada uno con su deuda y la etiqueta Admin.
+//   3. "Salir del grupo", solo y al final.
+//   Invitar es el ícono de arriba a la derecha (como la flecha de atrás). Cambiar de grupo, crear uno
+//   o unirse se hace con el botón de Inicio, así que aquí ya no aparecen otros grupos.
 //   Al tocar un miembro, el admin ve qué puede hacer; antes de salir o expulsar se avisa si hay deuda,
 //   y si eres el único admin primero eliges quién se queda a cargo.
-type HojaAbierta = 'crear' | 'unirse' | 'editar' | 'invitar' | null;
+type HojaAbierta = 'editar' | 'invitar' | null;
 
 export default function GroupsScreen() {
   const { user, grupoActivo, cambiarGrupo } = useAuth();
@@ -38,7 +39,6 @@ export default function GroupsScreen() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [hoja, setHoja] = useState<HojaAbierta>(null); // NUEVO (mig4)
-  const [texto, setTexto] = useState(''); // nombre del grupo nuevo, o código / enlace
   const [nombreEditar, setNombreEditar] = useState('');
   const [descripcionEditar, setDescripcionEditar] = useState('');
 
@@ -55,6 +55,7 @@ export default function GroupsScreen() {
       if (grupoActivo && !enLista) {
         await cambiarGrupo(lista.find((g) => g.esPersonal) ?? (await grupoService.personal()));
         setMiembros([]);
+        navigation.navigate('Tabs', { screen: 'Home' });
         avisar('Ya no estás en este grupo', `El administrador te sacó de "${grupoActivo.nombreGrupo}". Ahora estás en Mis gastos.`);
         return;
       }
@@ -86,65 +87,21 @@ export default function GroupsScreen() {
   );
 
   const actual = grupos.find((g) => g.grupoId === grupoActivo?.grupoId);
-  const otros = grupos.filter((g) => g.grupoId !== grupoActivo?.grupoId);
-  const tienePersonal = grupos.some((g) => g.esPersonal);
+  const personalActivo = !!grupoActivo?.esPersonal;
+
+  // NUEVO (mig4): invitar con un ícono arriba a la derecha
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: personalActivo ? undefined : () => <BotonEncabezado icono="person-add-outline" etiqueta="Invitar con enlace o QR" onPress={() => setHoja('invitar')} />,
+    });
+  }, [navigation, personalActivo]);
 
   const abrir = (h: HojaAbierta) => {
-    setTexto('');
     if (h === 'editar' && grupoActivo) {
       setNombreEditar(grupoActivo.nombreGrupo);
       setDescripcionEditar(grupoActivo.descripcion ?? '');
     }
     setHoja(h);
-  };
-
-  // NUEVO (mig2): abre (o crea la primera vez) "Mis gastos"
-  const abrirPersonal = async () => {
-    try {
-      setGuardando(true);
-      await irAlGrupo(await grupoService.personal());
-    } catch (error) {
-      avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  // CAMBIO (mig4): al elegir, crear o unirse a un grupo se va a su pantalla principal
-  const irAlGrupo = async (g: MiGrupo) => {
-    await cambiarGrupo(g);
-    navigation.navigate('Tabs', { screen: 'Home' });
-  };
-
-  // CAMBIO (mig4): se crea desde una hoja y lleva directo al grupo nuevo
-  const crear = async () => {
-    if (!texto.trim()) return;
-    try {
-      setGuardando(true);
-      const g = await grupoService.crearGrupo(texto.trim());
-      setHoja(null);
-      await irAlGrupo(g);
-    } catch (error) {
-      avisar('No se pudo crear', mensajeDeError(error, 'Intenta de nuevo.'));
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  // CAMBIO (mig4): acepta el código o un enlace de invitación pegado
-  const unirse = async () => {
-    if (!texto.trim()) return;
-    try {
-      setGuardando(true);
-      const token = tokenDeEnlace(texto);
-      const g = token ? await grupoService.unirseEnlace(token) : await grupoService.unirse(texto.trim());
-      setHoja(null);
-      await irAlGrupo(g);
-    } catch (error) {
-      avisar('No se pudo unir', mensajeDeError(error, 'Revisa el código o el enlace.'));
-    } finally {
-      setGuardando(false);
-    }
   };
 
   // NUEVO (damc2, CAMBIO mig4: se abre con el lápiz, en una hoja)
@@ -241,13 +198,12 @@ export default function GroupsScreen() {
       await grupoService.salir(grupoActivo.grupoId);
       // Al cambiar de grupo la pantalla se vuelve a cargar sola
       await cambiarGrupo(grupos.find((g) => g.esPersonal) ?? (await grupoService.personal()));
-      avisar('Saliste del grupo', 'Ahora estás en Mis gastos.');
+      // CAMBIO (mig4): esta pantalla es del grupo, así que se regresa a Inicio (ahí sale "Estás en Mis gastos")
+      navigation.navigate('Tabs', { screen: 'Home' });
     } catch (error) {
       avisar('No se pudo salir', mensajeDeError(error, 'Intenta de nuevo.'));
     }
   };
-
-  const personalActivo = !!grupoActivo?.esPersonal;
 
   return (
     <FormScroll
@@ -282,15 +238,9 @@ export default function GroupsScreen() {
             ) : null}
           </FadeIn>
 
-          {/* 2. Miembros: primero invitar, luego cada persona */}
+          {/* 2. Miembros */}
           {!personalActivo ? (
             <Section title={plural(miembros.length || actual?.totalMiembros || 1, 'miembro')} index={1}>
-              <Row
-                left={<View style={styles.circulo}><Ionicons name="link" size={20} color="#FFFFFF" /></View>}
-                title="Invitar con enlace o QR"
-                onPress={() => setHoja('invitar')}
-                chevron={false}
-              />
               {miembros.map((m) => {
                 const tocable = esAdmin && m.usuarioId !== user?.usuarioId && m.rol !== 'Admin';
                 const deuda = m.deudaPendiente ?? 0;
@@ -312,45 +262,14 @@ export default function GroupsScreen() {
         </>
       ) : null}
 
-      {/* 3. Otros grupos */}
-      {otros.length > 0 ? (
-        <Section title="Otros grupos" index={2}>
-          {otros.map((g) => (
-            <Row
-              key={g.grupoId}
-              left={g.esPersonal ? <IconTile icon="person" tint="blue" size={40} /> : <Avatar nombre={g.nombreGrupo} size={40} />}
-              title={g.nombreGrupo}
-              subtitle={g.esPersonal ? 'Solo tú' : g.deudaPendiente > 0 ? `Debes ${formatMoney(g.deudaPendiente)}` : nombreRol(g.rol)}
-              onPress={() => irAlGrupo(g)}
-            />
-          ))}
-        </Section>
-      ) : null}
-
-      <Section index={3}>
-        <Row icon="add" tint="blue" title="Nuevo grupo" onPress={() => abrir('crear')} chevron={false} />
-        <Row icon="qr-code-outline" tint="blue" title="Unirme a un grupo" onPress={() => abrir('unirse')} chevron={false} />
-        {!cargando && !tienePersonal ? <Row icon="person" tint="blue" title="Llevar solo mis gastos" onPress={abrirPersonal} chevron={false} /> : null}
-      </Section>
-
-      {/* 4. Salir, solo y al final */}
+      {/* 3. Salir, solo y al final */}
       {grupoActivo && !personalActivo ? (
-        <Section index={4}>
+        <Section index={2}>
           <Row icon="log-out-outline" tint="red" title="Salir del grupo" destructive chevron={false} onPress={salirDelGrupo} hint="Pide confirmación antes de salir" />
         </Section>
       ) : null}
 
       {/* NUEVO (mig4): hojas que suben desde abajo */}
-      <Hoja visible={hoja === 'crear'} titulo="Nuevo grupo" onCerrar={() => setHoja(null)}>
-        <CampoHoja etiqueta="Nombre del grupo" value={texto} onChangeText={setTexto} maxLength={100} autoFocus onSubmitEditing={crear} returnKeyType="done" />
-        <Button title="Crear" onPress={crear} loading={guardando} disabled={!texto.trim()} />
-      </Hoja>
-
-      <Hoja visible={hoja === 'unirse'} titulo="Unirme a un grupo" onCerrar={() => setHoja(null)}>
-        <CampoHoja etiqueta="Código o enlace" value={texto} onChangeText={setTexto} autoCapitalize="none" autoCorrect={false} autoFocus onSubmitEditing={unirse} returnKeyType="go" />
-        <Button title="Unirme" onPress={unirse} loading={guardando} disabled={!texto.trim()} />
-      </Hoja>
-
       <Hoja visible={hoja === 'editar'} titulo="Editar grupo" onCerrar={() => setHoja(null)}>
         <CampoHoja etiqueta="Nombre del grupo" value={nombreEditar} onChangeText={setNombreEditar} maxLength={100} />
         <CampoHoja etiqueta="Descripción (opcional)" value={descripcionEditar} onChangeText={setDescripcionEditar} maxLength={300} multiline style={{ minHeight: 80, textAlignVertical: 'top' }} />
@@ -378,6 +297,5 @@ const styles = StyleSheet.create({
   lapiz: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.tertiaryFill, alignItems: 'center', justifyContent: 'center' },
   detalle: { ...type.subhead, color: colors.secondaryLabel, marginTop: 4 },
   descripcion: { ...type.subhead, color: colors.label, textAlign: 'center', marginTop: 10 },
-  circulo: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
   admin: { ...type.caption, color: colors.blue, backgroundColor: colors.blue + '1A', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
 });
