@@ -9,7 +9,8 @@ CREATE TABLE Grupos (
     CodigoInvitacion VARCHAR(10) NOT NULL UNIQUE,
     FechaCreacion DATETIME NOT NULL DEFAULT GETDATE(),
     EsPersonal BIT NOT NULL DEFAULT 0, -- NUEVO v6: "Mis gastos" de una sola persona
-    PresupuestoMensual DECIMAL(12,2) NULL -- NUEVO v7: presupuesto del mes (lo define el admin)
+    PresupuestoMensual DECIMAL(12,2) NULL, -- NUEVO v7: presupuesto del mes (lo define el admin)
+    Descripcion NVARCHAR(300) NULL -- NUEVO v8: descripción opcional del grupo
 );
 
 CREATE TABLE Usuarios (
@@ -77,4 +78,14 @@ CREATE TABLE GastosRecurrentes (
     Frecuencia VARCHAR(20) NOT NULL CHECK (Frecuencia IN ('Semanal', 'Quincenal', 'Mensual')),
     ProximaFecha DATETIME NOT NULL,
     Activo BIT NOT NULL DEFAULT 1
+);
+
+-- ===== NUEVO v9 (mig4): enlaces de invitación que vencen (máximo 7 días) =====
+CREATE TABLE InvitacionesGrupo (
+    InvitacionId INT PRIMARY KEY IDENTITY(1,1),
+    GrupoId INT NOT NULL FOREIGN KEY REFERENCES Grupos(GrupoId),
+    Token VARCHAR(32) NOT NULL UNIQUE,
+    CreadoPorId INT NOT NULL FOREIGN KEY REFERENCES Usuarios(UsuarioId),
+    FechaCreacion DATETIME NOT NULL DEFAULT GETDATE(),
+    FechaExpira DATETIME NOT NULL
 );

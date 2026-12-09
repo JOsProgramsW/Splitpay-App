@@ -98,6 +98,26 @@ public class GruposController : GrupoControllerBase
         }
     }
 
+    /// <summary>NUEVO (mig4): crea un enlace (o QR) para unirse que vence en 1 a 168 horas.</summary>
+    [HttpPost("{id:int}/invitaciones")]
+    public async Task<IActionResult> CrearInvitacion(int id, [FromBody] CrearInvitacionDto dto)
+    {
+        InvitacionDto? invitacion = null;
+        var resultado = await Ejecutar(async () =>
+            invitacion = await _grupoService.CrearInvitacionAsync(ObtenerUsuarioIdDesdeToken(), id, dto.Horas));
+        return invitacion != null ? Ok(invitacion) : resultado;
+    }
+
+    /// <summary>NUEVO (mig4): se une a un grupo con el token de un enlace o QR.</summary>
+    [HttpPost("unirse-enlace")]
+    public async Task<IActionResult> UnirseEnlace([FromBody] UnirseEnlaceDto dto)
+    {
+        MiGrupoDto? grupo = null;
+        var resultado = await Ejecutar(async () =>
+            grupo = await _grupoService.UnirsePorEnlaceAsync(ObtenerUsuarioIdDesdeToken(), dto.Token));
+        return grupo != null ? Ok(grupo) : resultado;
+    }
+
     /// <summary>NUEVO (damc2): la persona sale del grupo.</summary>
     [HttpPost("{id:int}/salir")]
     public Task<IActionResult> Salir(int id) =>

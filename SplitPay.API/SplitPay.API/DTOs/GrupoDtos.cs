@@ -49,3 +49,24 @@ public class ActualizarGrupoDto
     [MaxLength(300)]
     public string? Descripcion { get; set; }
 }
+
+// NUEVO (mig4): cuerpo de POST /api/Grupos/{id}/invitaciones. De 1 a 168 horas (7 días).
+public class CrearInvitacionDto
+{
+    public int Horas { get; set; } = 24;
+}
+
+// NUEVO (mig4): el enlace creado
+public class InvitacionDto
+{
+    public string Token { get; set; } = string.Empty;
+    public DateTime FechaExpira { get; set; }
+}
+
+// NUEVO (mig4): cuerpo de POST /api/Grupos/unirse-enlace
+public class UnirseEnlaceDto
+{
+    [Required(ErrorMessage = "Falta el enlace.")]
+    [MaxLength(32)]
+    public string Token { get; set; } = string.Empty;
+}

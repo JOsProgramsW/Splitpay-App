@@ -34,6 +34,19 @@ public static class ReglasGrupo
         return null;
     }
 
+    public const int HorasMaximas = 168; // NUEVO (mig4): un enlace dura como máximo 7 días
+
+    /// <summary>NUEVO (mig4): cuánto puede durar un enlace de invitación.</summary>
+    public static string? ValidarHoras(int horas)
+    {
+        if (horas < 1) return "El enlace debe durar al menos 1 hora.";
+        if (horas > HorasMaximas) return "El enlace puede durar como máximo 7 días.";
+        return null;
+    }
+
+    /// <summary>NUEVO (mig4): un enlace sirve hasta su fecha de vencimiento.</summary>
+    public static bool EnlaceVigente(DateTime fechaExpira, DateTime ahora) => ahora < fechaExpira;
+
     /// <summary>Lo que una persona aún debe: sus cuotas que no están pagadas.</summary>
     public static decimal Deuda(IEnumerable<(int usuarioId, decimal monto, string estado)> cuotas, int usuarioId)
     {

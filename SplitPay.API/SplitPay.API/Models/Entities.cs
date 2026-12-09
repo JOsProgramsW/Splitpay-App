@@ -8,8 +8,7 @@ public class Grupo
     [Key] public int GrupoId { get; set; }
     [Required, MaxLength(100)] public string NombreGrupo { get; set; } = string.Empty;
     
-    [MaxLength(300)]
-public string? Descripcion { get; set; }
+    [MaxLength(300)] public string? Descripcion { get; set; } // NUEVO (damc2)
     [Required, MaxLength(10)] public string CodigoInvitacion { get; set; } = string.Empty;
     public DateTime FechaCreacion { get; set; } = DateTime.Now;
     // NUEVO (mig2, sin grupo): "Mis gastos" de una sola persona. No se puede invitar a nadie.
@@ -103,4 +102,16 @@ public class GastoRecurrente
     [Required, MaxLength(20)] public string Frecuencia { get; set; } = "Mensual"; // "Semanal", "Quincenal" o "Mensual"
     public DateTime ProximaFecha { get; set; }
     public bool Activo { get; set; } = true;
+}
+
+// NUEVO (mig4): enlace o QR para unirse a un grupo. Deja de servir en FechaExpira (máximo 7 días).
+[Table("InvitacionesGrupo")]
+public class InvitacionGrupo
+{
+    [Key] public int InvitacionId { get; set; }
+    public int GrupoId { get; set; }
+    [Required, MaxLength(32)] public string Token { get; set; } = string.Empty;
+    public int CreadoPorId { get; set; }
+    public DateTime FechaCreacion { get; set; } = DateTime.Now;
+    public DateTime FechaExpira { get; set; }
 }

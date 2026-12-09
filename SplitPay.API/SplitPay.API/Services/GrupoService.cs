@@ -18,6 +18,8 @@ public interface IGrupoService
     Task SalirGrupoAsync(int usuarioId, int grupoId); // NUEVO (damc2)
     Task ExpulsarMiembroAsync(int adminId, int grupoId, int miembroId); // NUEVO (damc2)
     Task TransferirAdministracionAsync(int adminId, int grupoId, int nuevoAdminId); // NUEVO (damc2)
+    Task<InvitacionDto> CrearInvitacionAsync(int usuarioId, int grupoId, int horas); // NUEVO (mig4)
+    Task<MiGrupoDto> UnirsePorEnlaceAsync(int usuarioId, string token); // NUEVO (mig4)
 }
 
 public class GrupoService : IGrupoService
@@ -82,6 +84,46 @@ public class GrupoService : IGrupoService
         var grupo = await _context.Grupos.FirstOrDefaultAsync(g => g.CodigoInvitacion == codigo && !g.EsPersonal)
             ?? throw new InvalidOperationException("Código de invitación inválido.");
 
+        return await AgregarMiembroAsync(usuarioId, grupo);
+    }
+
+    // NUEVO (mig4): lo mismo que con el código, pero con el token de un enlace o QR que no haya vencido
+    public async Task<MiGrupoDto> UnirsePorEnlaceAsync(int usuarioId, string token)
+    {
+        var invitacion = await _context.InvitacionesGrupo.FirstOrDefaultAsync(i => i.Token == token.Trim());
+        if (invitacion == null || !ReglasGrupo.EnlaceVigente(invitacion.FechaExpira, DateTime.Now))
+            throw new InvalidOperationException("Este enlace ya venció o no existe. Pide uno nuevo.");
+
+        var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == invitacion.GrupoId);
+        return await AgregarMiembroAsync(usuarioId, grupo);
+    }
+
+    // NUEVO (mig4): cualquier miembro puede crear un enlace que dure de 1 hora a 7 días
+    public async Task<InvitacionDto> CrearInvitacionAsync(int usuarioId, int grupoId, int horas)
+    {
+        _ = await ObtenerMembresiaAsync(usuarioId, grupoId)
+            ?? throw new UnauthorizedAccessException("No perteneces a este grupo.");
+        var grupo = await _context.Grupos.FirstAsync(g => g.GrupoId == grupoId);
+        if (grupo.EsPersonal) throw new InvalidOperationException("A Mis gastos no se puede invitar a nadie.");
+
+        var error = ReglasGrupo.ValidarHoras(horas);
+        if (error != null) throw new ArgumentException(error);
+
+        var invitacion = new InvitacionGrupo
+        {
+            GrupoId = grupoId,
+            Token = Guid.NewGuid().ToString("N"),
+            CreadoPorId = usuarioId,
+            FechaExpira = DateTime.Now.AddHours(horas)
+        };
+        _context.InvitacionesGrupo.Add(invitacion);
+        await _context.SaveChangesAsync();
+        return new InvitacionDto { Token = invitacion.Token, FechaExpira = invitacion.FechaExpira };
+    }
+
+    // CAMBIO (mig4): lo comparten "unirse con código" y "unirse con enlace"
+    private async Task<MiGrupoDto> AgregarMiembroAsync(int usuarioId, Grupo grupo)
+    {
         if (await ObtenerMembresiaAsync(usuarioId, grupo.GrupoId) != null)
             throw new InvalidOperationException("Ya perteneces a este grupo.");
 

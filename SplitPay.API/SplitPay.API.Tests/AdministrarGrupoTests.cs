@@ -65,3 +65,34 @@ public class AdministrarGrupoTests
         Assert.Equal(0m, ReglasGrupo.Deuda(cuotas, 3));
     }
 }
+
+// NUEVO (mig4): enlaces de invitación que vencen
+public class InvitacionesTests
+{
+    [Theory]
+    [InlineData(1)]
+    [InlineData(24)]
+    [InlineData(168)]
+    public void De_una_hora_a_siete_dias_se_puede(int horas)
+    {
+        Assert.Null(ReglasGrupo.ValidarHoras(horas));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    [InlineData(169)]
+    public void Fuera_de_rango_se_rechaza(int horas)
+    {
+        Assert.NotNull(ReglasGrupo.ValidarHoras(horas));
+    }
+
+    [Fact]
+    public void El_enlace_sirve_hasta_que_vence()
+    {
+        var vence = new DateTime(2026, 12, 9, 18, 0, 0);
+        Assert.True(ReglasGrupo.EnlaceVigente(vence, vence.AddMinutes(-1)));
+        Assert.False(ReglasGrupo.EnlaceVigente(vence, vence));
+        Assert.False(ReglasGrupo.EnlaceVigente(vence, vence.AddDays(1)));
+    }
+}

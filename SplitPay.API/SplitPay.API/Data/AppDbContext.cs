@@ -15,4 +15,5 @@ public class AppDbContext : DbContext
     // NUEVO
     public DbSet<UsuarioGrupo> UsuarioGrupos { get; set; }
     public DbSet<GastoRecurrente> GastosRecurrentes { get; set; }
+    public DbSet<InvitacionGrupo> InvitacionesGrupo { get; set; } // NUEVO (mig4)
 }
