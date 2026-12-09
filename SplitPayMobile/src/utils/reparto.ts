@@ -42,3 +42,7 @@ export function leerMonto(texto: string): number | null {
   if (!isFinite(n) || n <= 0 || n > 9999999.99) return null;
   return Math.round(n * 100) / 100;
 }
+
+// NUEVO: los campos de monto muestran "$" en cuanto se escribe algo y guardan solo los números
+export const soloMonto = (texto: string) => texto.replace(/[^0-9.,]/g, '');
+export const conSigno = (texto: string) => (texto ? `$${texto}` : '');

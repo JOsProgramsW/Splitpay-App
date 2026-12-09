@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
@@ -11,10 +11,12 @@ import { FormScroll } from '../components/Teclado'; // NUEVO (mig3): el teclado 
 import { AnilloPresupuesto } from '../components/AnilloPresupuesto';
 import { colors, formatMoney, softShadow, type } from '../theme/ios';
 import { resumenDelMes, nombreMes, parsearMonto } from '../utils/resumenMes';
+import { conSigno, soloMonto } from '../utils/reparto';
 import { useRefresco } from '../utils/refresco';
 import { storage } from '../utils/storage';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
 import { EstadoVacio } from '../components/EstadoVacio';
+import { Hoja, CampoHoja } from '../components/Hoja'; // NUEVO: el presupuesto se escribe en una hoja
 
 // NUEVO (mig3): Resumen del mes.
 // En qué se fue el dinero (por categoría), cómo vas contra el presupuesto y contra el mes pasado.
@@ -221,59 +223,60 @@ export default function ResumenScreen() {
               : 'Es el mismo para todo el grupo. Se avisa al llegar al 80 % y si se pasan.'
           }
         >
-          {editando ? (
-            <View>
-              <Field
-                label="Monto"
-                placeholder="$0.00"
-                value={texto}
-                onChangeText={setTexto}
-                keyboardType="decimal-pad"
-                autoFocus
-                returnKeyType="done"
-                onSubmitEditing={() => montoValido && guardarPresupuesto(montoValido)}
-              />
-              <View style={styles.botones}>
-                <Button title="Cancelar" variant="gray" size="medium" onPress={() => setEditando(false)} />
-                <Button
-                  title="Guardar"
-                  size="medium"
-                  disabled={!montoValido}
-                  loading={guardando}
-                  onPress={() => montoValido && guardarPresupuesto(montoValido)}
-                />
-              </View>
-            </View>
-          ) : (
-            <Row
-              icon="flag"
-              tint="blue"
-              title={presupuesto ? 'Presupuesto del mes' : 'Define un presupuesto'}
-              value={presupuesto ? formatMoney(presupuesto) : undefined}
-              onPress={() => {
-                setTexto(presupuesto ? String(presupuesto) : '');
-                setEditando(true);
-              }}
-            />
-          )}
-          {presupuesto && !editando ? (
-            <Row
-              title="Quitar presupuesto"
-              destructive
-              chevron={false}
-              onPress={async () => {
-                if (await confirmar('¿Quitar el presupuesto?', 'Ya no se mostrará el anillo ni los avisos del 80 %.', 'Quitar', true))
-                  guardarPresupuesto(null);
-              }}
-            />
-          ) : null}
+          {/* CAMBIO: el monto se escribe en una hoja que sube; el bote de basura lo quita */}
+          <Row
+            icon="flag"
+            tint="blue"
+            title={presupuesto ? 'Presupuesto del mes' : 'Define un presupuesto'}
+            onPress={() => {
+              setTexto(presupuesto ? String(presupuesto) : '');
+              setEditando(true);
+            }}
+            chevron={!presupuesto}
+            right={
+              presupuesto ? (
+                <View style={styles.presupuestoDerecha}>
+                  <Text style={styles.presupuestoMonto}>{formatMoney(presupuesto)}</Text>
+                  <Pressable
+                    onPress={async () => {
+                      if (await confirmar('¿Quitar el presupuesto?', 'Ya no se mostrará el anillo ni los avisos del 80 %.', 'Quitar', true))
+                        guardarPresupuesto(null);
+                    }}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Quitar presupuesto"
+                    style={({ pressed }) => [styles.quitar, pressed && { opacity: 0.5 }]}
+                  >
+                    <Ionicons name="trash-outline" size={19} color={colors.red} />
+                  </Pressable>
+                </View>
+              ) : undefined
+            }
+          />
         </Section>
       ) : null}
+      <Hoja visible={editando} titulo={presupuesto ? 'Cambiar presupuesto' : 'Presupuesto del mes'} onCerrar={() => setEditando(false)}>
+        <Text style={styles.hojaTexto}>¿Cuánto quieres gastar como máximo este mes? Te avisamos al llegar al 80 %.</Text>
+        <CampoHoja
+          etiqueta="$0.00"
+          value={conSigno(texto)}
+          onChangeText={(t) => setTexto(soloMonto(t))}
+          keyboardType="decimal-pad"
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={() => montoValido && guardarPresupuesto(montoValido)}
+        />
+        <Button title="Guardar" disabled={!montoValido} loading={guardando} onPress={() => montoValido && guardarPresupuesto(montoValido)} />
+      </Hoja>
     </FormScroll>
   );
 }
 
 const styles = StyleSheet.create({
+  presupuestoDerecha: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  presupuestoMonto: { ...type.body, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] },
+  quitar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.red + '1A' },
+  hojaTexto: { ...type.subhead, color: colors.secondaryLabel, lineHeight: 20 },
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   selector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, marginTop: 4, marginBottom: 12 },
   flecha: { padding: 8 },

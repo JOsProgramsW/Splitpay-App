@@ -13,7 +13,7 @@ import { SelectorModo } from '../components/SelectorModo';
 // NUEVO (mig2): perfil propio. Se abre al tocar tu foto en Inicio.
 // Muestra quién eres, un resumen de todos tus grupos y aquí vive "Cerrar sesión".
 export default function ProfileScreen() {
-  const { user, grupoActivo, signOut } = useAuth();
+  const { user, grupoActivo, signOut, esPersonal } = useAuth();
   const [verGrupos, setVerGrupos] = useState(false);
   const navigation = useNavigation<any>();
   // CAMBIO: sin «Actividad reciente»; esos gastos ya están en Inicio y en Gastos
@@ -57,6 +57,8 @@ export default function ProfileScreen() {
         </Section>
       ) : null}
 
+      {/* CAMBIO: en Mis gastos nadie te debe, así que no se muestra */}
+      {!esPersonal ? (
       <Section index={3} footer="Solo lo ven las personas que te deben, para que sepan a dónde mandarte el dinero.">
         <Row
           icon="card"
@@ -69,6 +71,7 @@ export default function ProfileScreen() {
           }}
         />
       </Section>
+      ) : null}
 
       <Section title="Ajustes" index={5}>
           {grupoActivo ? <Row icon="notifications-outline" tint="blue" title="Recordatorios de pagos" onPress={() => navigation.navigate('Recurring')} /> : null}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { gastoService } from '../services/gastoService';
@@ -11,12 +11,13 @@ import { iconoDeGasto } from '../utils/iconos';
 import { gastadoEnMes, nombreMes, umbralCruzado } from '../utils/resumenMes';
 import { colors, type, formatMoney } from '../theme/ios';
 import { avisar, mensajeDeError } from '../utils/alerta';
-import { leerMonto, repartir } from '../utils/reparto'; // NUEVO (mig3): monto por persona
+import { leerMonto, repartir, conSigno, soloMonto } from '../utils/reparto'; // NUEVO (mig3): monto por persona
 import { HojaMonto } from '../components/HojaMonto'; // NUEVO (mig3)
 import { DateField } from '../components/DateField';
 import { hoyISO, esFechaValida } from '../utils/fechas';
 import { SelectorCategoria } from '../components/SelectorCategoria';
-import { AdjuntarComprobante, textosTicket } from '../components/Comprobante'; // NUEVO (mig4)
+import { FotoTicket } from '../components/Comprobante'; // NUEVO (mig4)
+import { Hoja, CampoHoja } from '../components/Hoja';
 
 type Props = NativeStackScreenProps<any, 'CreateExpense'>;
 
@@ -56,7 +57,8 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
   const [errorMiembros, setErrorMiembros] = useState(false);
   const [pagadoPorId, setPagadoPorId] = useState<number | null>(user?.usuarioId ?? null); // CAMBIO (mig4): por defecto tú
   const [participantes, setParticipantes] = useState<number[]>([]);
-  const [abierto, setAbierto] = useState<'pago' | 'entre' | null>(null);
+  const [abierto, setAbierto] = useState<'pago' | null>(null);
+  const [verNotas, setVerNotas] = useState(false); // NUEVO (mig4): notas y foto en una hoja
   // NUEVO (mig3): montos fijados por persona (usuarioId → monto) y de quién está abierta la hoja "…"
   const [fijos, setFijos] = useState<Record<number, number>>({});
   const [hojaDe, setHojaDe] = useState<number | null>(null);
@@ -234,55 +236,47 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
       ))
     );
   }
+  // CAMBIO (mig4): una sola lista. Cada persona con su casilla (está o no en la cuenta) y lo que le toca;
+  // tocar el monto lo cambia. Antes había "Dividir entre" y además "Así queda la cuenta" con lo mismo.
   filasCuenta.push(
-    <Row
-      key="entre"
-      title="Dividir entre"
-      value={(entreTodos ? `Todos (${cuantos})` : `${cuantos} ${cuantos === 1 ? 'persona' : 'personas'}`) + (hayFijos ? ' · montos propios' : '')}
-      onPress={() => setAbierto(abierto === 'entre' ? null : 'entre')}
-    />
+    ...miembros.map((m) => {
+      const marcado = participantes.includes(m.usuarioId);
+      const fijo = fijos[m.usuarioId];
+      return (
+        <Row
+          key={`entre-${m.usuarioId}`}
+          title={nombre(m.usuarioId)}
+          subtitle={m.usuarioId === pagadoPorId ? 'Pagó la cuenta' : fijo !== undefined ? 'Monto propio' : undefined}
+          left={<Casilla marcada={marcado} />}
+          marcada={marcado}
+          right={
+            marcado ? (
+              <Pressable
+                onPress={() => setHojaDe(m.usuarioId)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Cambiar cuánto le toca a ${m.nombreCompleto}`}
+                style={({ pressed }) => [styles.montoPersona, pressed && { opacity: 0.5 }]}
+              >
+                <Text style={[styles.parte, fijo !== undefined && styles.parteFija]}>{formatMoney(reparto.montos[m.usuarioId] ?? 0)}</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.fuera}>No entra</Text>
+            )
+          }
+          chevron={false}
+          onPress={() => alternarParticipante(m.usuarioId)}
+        />
+      );
+    })
   );
-  if (abierto === 'entre') {
-    filasCuenta.push(
-      // CAMBIO (mig3): casilla en lugar de palomita, cuánto le toca y el botón "…" con más opciones
-      ...miembros.map((m) => {
-        const marcado = participantes.includes(m.usuarioId);
-        const fijo = fijos[m.usuarioId];
-        return (
-          <Row
-            key={`entre-${m.usuarioId}`}
-            title={nombre(m.usuarioId)}
-            subtitle={fijo !== undefined ? 'Monto propio' : undefined}
-            left={<Casilla marcada={marcado} />}
-            marcada={marcado}
-            right={
-              <View style={styles.derecha}>
-                <Text style={[styles.parte, fijo !== undefined && styles.parteFija]}>
-                  {marcado ? formatMoney(reparto.montos[m.usuarioId] ?? 0) : '—'}
-                </Text>
-                <Pressable
-                  onPress={() => setHojaDe(m.usuarioId)}
-                  hitSlop={8}
-                  style={({ pressed }) => [styles.mas, pressed && { opacity: 0.5 }]}
-                  accessibilityLabel={`Cambiar monto de ${m.nombreCompleto}`}
-                >
-                  <Ionicons name="ellipsis-horizontal-circle" size={26} color={colors.blue} />
-                </Pressable>
-              </View>
-            }
-            chevron={false}
-            onPress={() => alternarParticipante(m.usuarioId)}
-          />
-        );
-      })
-    );
-  }
 
   const nombreSimple = (id: number) => miembros.find((x) => x.usuarioId === id)?.nombreCompleto ?? 'Usuario';
   // CAMBIO (mig4): más corto
-  const pieCuenta = !pagadoPorId || pagadoPorId === user?.usuarioId
-    ? 'Cada quien te paga su parte a ti.'
-    : `Cada quien le paga su parte a ${nombreSimple(pagadoPorId).split(' ')[0]}.`;
+  const pieCuenta =
+    (!pagadoPorId || pagadoPorId === user?.usuarioId
+      ? 'Cada quien te paga su parte a ti.'
+      : `Cada quien le paga su parte a ${nombreSimple(pagadoPorId).split(' ')[0]}.`) + ' Toca un monto para cambiarlo.';
 
   return (
     <View style={{ flex: 1 }}>
@@ -296,16 +290,18 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 
       <Section title="Gasto">
         <Field label="Concepto" placeholder="Ej. Cena en restaurante" value={concepto} onChangeText={setConcepto} />
-        <Field label="Monto" placeholder="$0.00" keyboardType="decimal-pad" value={montoTotal} onChangeText={setMontoTotal} />
+        <Field label="Monto" placeholder="$0.00" keyboardType="decimal-pad" value={conSigno(montoTotal)} onChangeText={(t) => setMontoTotal(soloMonto(t))} />
         <DateField label="Fecha" value={fechaGasto} onChange={setFechaGasto} />
         <Row title="Categoría" value={categoria || 'Automática'} onPress={() => setVerCategoria(true)} />
-        <Field label="Notas" placeholder="Opcional" multiline value={descripcion} onChangeText={setDescripcion} />
+        {/* CAMBIO (mig4): notas y foto del ticket en una hoja; aquí se ve lo que ya pusiste */}
+        <Row
+          title="Notas y foto"
+          subtitle={descripcion.trim() || undefined}
+          value={!descripcion.trim() && !ticket ? 'Opcional' : undefined}
+          right={ticket ? <Image source={{ uri: ticket }} style={styles.miniatura} /> : undefined}
+          onPress={() => setVerNotas(true)}
+        />
       </Section>
-
-      {/* NUEVO (mig4): foto del ticket, para que nadie dude del monto */}
-      <View style={styles.ticket}>
-        <AdjuntarComprobante valor={ticket} onCambiar={setTicket} textos={textosTicket} />
-      </View>
 
       {!esPersonal && errorMiembros ? (
         <Section footer="Necesitamos cargar a los miembros para repartir este gasto.">
@@ -320,61 +316,22 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
         </Section>
       ) : null}
 
-      {!esPersonal ? (
-      <Section
-        title="Así queda la cuenta"
-        index={2}
-        footer={
-          hayFijos
-            ? 'Quien tiene monto propio paga eso; lo demás se reparte en partes iguales.'
-            : 'Toca a una persona para cambiar cuánto le toca.'
-        }
-      >
-        {/* NUEVO (mig3): con montos propios se ve lo de cada quien en lugar de una sola cuota */}
-        {miembros.length > 0 ? (
-          <View style={styles.varia}>
-            <Text style={styles.variaTitulo}>{pagadoPorId ? `${nombreSimple(pagadoPorId).split(' ')[0]} pagó la cuenta` : 'Reparto'}</Text>
-            {/* CAMBIO: cada persona se toca aquí mismo para cambiar cuánto le toca (antes había que buscar los tres puntos) */}
-            {enOrden.map((id) => (
-              <Pressable
-                key={id}
-                onPress={() => setHojaDe(id)}
-                accessibilityRole="button"
-                accessibilityLabel={`Cambiar cuánto le toca a ${nombreSimple(id)}`}
-                style={({ pressed }) => [styles.variaFila, pressed && { opacity: 0.5 }]}
-              >
-                <Text style={styles.variaNombre} numberOfLines={1}>{nombre(id)}{id === pagadoPorId ? ' · ya pagó' : ''}</Text>
-                <Text style={[styles.variaMonto, fijos[id] !== undefined && { color: colors.blue }]}>
-                  {formatMoney(reparto.montos[id] ?? 0)}
-                </Text>
-                <Ionicons name="pencil" size={15} color={colors.blue} />
-              </Pressable>
-            ))}
-            {errorReparto ? (
-              <View style={styles.error}>
-                <Ionicons name="alert-circle" size={18} color={colors.red} />
-                <Text style={styles.errorTexto}>{errorReparto}</Text>
-              </View>
-            ) : null}
-          </View>
-        ) : (
-        <View style={styles.preview}>
-          <Text style={styles.previewMonto}>{formatMoney(cuotaEstimada)}</Text>
-          <Text style={styles.previewDetalle}>por persona</Text>
-          <View style={styles.personas}>
-            {Array.from({ length: Math.min(cuantos, 8) }).map((_, i) => (
-              <View key={i} style={[styles.persona, { marginLeft: i === 0 ? 0 : -8 }]} />
-            ))}
-          </View>
+      {errorReparto ? (
+        <View style={styles.error}>
+          <Ionicons name="alert-circle" size={18} color={colors.red} />
+          <Text style={styles.errorTexto}>{errorReparto}</Text>
         </View>
-        )}
-      </Section>
       ) : null}
 
       <View style={{ paddingHorizontal: 16 }}>
         <Button title="Guardar gasto" onPress={handleGuardar} loading={guardando} />
       </View>
     </FormScroll>
+    <Hoja visible={verNotas} titulo="Notas y foto" onCerrar={() => setVerNotas(false)}>
+      <CampoHoja etiqueta="Notas (opcional)" value={descripcion} onChangeText={setDescripcion} multiline maxLength={300} style={styles.notas} />
+      <FotoTicket valor={ticket} onCambiar={setTicket} />
+      <Button title="Listo" onPress={() => setVerNotas(false)} />
+    </Hoja>
     <SelectorCategoria visible={verCategoria} valor={categoria} onElegir={setCategoria} onCerrar={() => setVerCategoria(false)} />
     <HojaMonto
       visible={hojaDe !== null}
@@ -410,24 +367,14 @@ export default function CreateExpenseScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   cabecera: { alignItems: 'center', marginBottom: 22, gap: 10 },
-  ticket: { marginHorizontal: 16, marginTop: -8, marginBottom: 22 },
   cabeceraTitulo: { ...type.title2, color: colors.label, paddingHorizontal: 30 },
   sangria: { width: 28 },
-  preview: { alignItems: 'center', paddingVertical: 18 },
-  previewMonto: { fontSize: 38, fontWeight: '800', letterSpacing: -1, color: colors.blue, fontVariant: ['tabular-nums'] },
-  personas: { flexDirection: 'row', marginTop: 12 },
-  persona: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.fill, borderWidth: 2, borderColor: '#FFFFFF' },
-  previewDetalle: { ...type.footnote, color: colors.secondaryLabel, marginTop: 2 },
-  // NUEVO (mig3): monto por persona
-  derecha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  parte: { ...type.subhead, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] },
-  parteFija: { color: colors.blue, fontWeight: '700' },
-  mas: { padding: 2 },
-  varia: { paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
-  variaTitulo: { ...type.headline, color: colors.label, marginBottom: 2 },
-  variaFila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  variaNombre: { ...type.body, color: colors.label, flex: 1 },
-  variaMonto: { ...type.body, color: colors.label, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  error: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 },
+  miniatura: { width: 30, height: 30, borderRadius: 6, backgroundColor: colors.fill },
+  notas: { minHeight: 90, textAlignVertical: 'top' },
+  parte: { ...type.body, color: colors.label, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  parteFija: { color: colors.blue },
+  montoPersona: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.tertiaryFill },
+  fuera: { ...type.subhead, color: colors.tertiaryLabel },
+  error: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginHorizontal: 20, marginTop: -10, marginBottom: 18 },
   errorTexto: { ...type.subhead, color: colors.red, flex: 1 },
 });

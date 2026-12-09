@@ -12,7 +12,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { colors, type, formatMoney, softShadow, radius } from '../theme/ios';
 import { iconoDeGasto } from '../utils/iconos';
 import { avisar, confirmar, mensajeDeError } from '../utils/alerta';
-import { AdjuntarComprobante, VerComprobante, VerTicket, elegirComprobante } from '../components/Comprobante';
+import { AdjuntarComprobante, VerComprobante, FotoTicket } from '../components/Comprobante';
 import { DateField } from '../components/DateField';
 import { aISO, esFechaValida } from '../utils/fechas';
 import { leerMonto } from '../utils/reparto';
@@ -42,7 +42,7 @@ export default function ExpenseDetailScreen() {
   const [nota, setNota] = useState('');
   const [comprobante, setComprobante] = useState<string | null>(null); // NUEVO (mig2)
   const [verComprobante, setVerComprobante] = useState<number | null>(null); // cuota cuya foto se está viendo
-  const [verTicket, setVerTicket] = useState(false); // NUEVO (mig4)
+  const [fotoTicket, setFotoTicket] = useState<string | null>(null); // NUEVO (mig4)
   const [subiendoTicket, setSubiendoTicket] = useState(false);
   const [ocupado, setOcupado] = useState<number | null>(null); // cuota que se está procesando
   const rechazando = useRef<number | null>(null); // NUEVO (mig3): para vibrar distinto al rechazar
@@ -63,6 +63,8 @@ export default function ExpenseDetailScreen() {
       setMontoEditado(String(data.montoTotal));
       setFechaEditada(aISO(new Date(data.fechaGasto)));
       setCategoria(data.categoria ?? '');
+      if (data.tieneTicket) gastoService.ticket(data.gastoId).then(setFotoTicket).catch(() => setFotoTicket(null));
+      else setFotoTicket(null);
     } catch (error) {
       avisar('Error', mensajeDeError(error, 'No se pudo cargar el gasto.'));
       navigation.goBack();
@@ -153,27 +155,19 @@ export default function ExpenseDetailScreen() {
   const esRevisor = gasto.pagadoPorId ? gasto.pagadoPorId === user?.usuarioId : esAdmin;
   // NUEVO (mig4): la foto del ticket la pone quien anotó o pagó el gasto, o el admin
   const puedeTicket = esAdmin || esPersonal || gasto.creadoPorId === user?.usuarioId || gasto.pagadoPorId === user?.usuarioId;
-  const ponerTicket = async () => {
+  // La foto nueva se guarda al momento; quitarla pide confirmación
+  const cambiarTicket = async (foto: string | null) => {
+    if (!foto && !(await confirmar('Quitar foto del ticket', 'La foto se borra de este gasto.', 'Quitar', true))) return;
     try {
       setSubiendoTicket(true);
-      const foto = await elegirComprobante();
-      if (!foto) return;
-      await gastoService.guardarTicket(gasto.gastoId, foto);
-      vibrar('exito');
-      cargar();
-    } catch (error) {
-      avisar('No se pudo', mensajeDeError(error, 'No se pudo guardar la foto.'));
-    } finally {
-      setSubiendoTicket(false);
-    }
-  };
-  const quitarTicket = async () => {
-    if (!(await confirmar('Quitar foto del ticket', 'La foto se borra de este gasto.', 'Quitar', true))) return;
-    try {
-      await gastoService.quitarTicket(gasto.gastoId);
-      cargar();
+      if (foto) await gastoService.guardarTicket(gasto.gastoId, foto);
+      else await gastoService.quitarTicket(gasto.gastoId);
+      setFotoTicket(foto);
+      vibrar(foto ? 'exito' : 'aviso');
     } catch (error) {
       avisar('No se pudo', mensajeDeError(error, 'Intenta de nuevo.'));
+    } finally {
+      setSubiendoTicket(false);
     }
   };
   const quienCobra = gasto.pagadoPorId ? gasto.pagadoPor ?? 'quien pagó' : 'el administrador';
@@ -229,16 +223,15 @@ export default function ExpenseDetailScreen() {
         ) : null}
       </FadeIn>
 
-      {/* NUEVO (mig4): foto del ticket */}
-      {gasto.tieneTicket ? (
-        <Section>
-          <Row icon="receipt" tint="blue" title="Ver foto del ticket" onPress={() => setVerTicket(true)} />
-          {puedeTicket ? <Row title="Quitar foto" destructive chevron={false} onPress={quitarTicket} /> : null}
-        </Section>
-      ) : puedeTicket ? (
-        <Section>
-          <Row icon="camera" tint="blue" title={subiendoTicket ? 'Guardando foto…' : 'Agregar foto del ticket'} onPress={subiendoTicket ? undefined : ponerTicket} />
-        </Section>
+      {/* NUEVO (mig4): foto del ticket. Tocarla la abre; la X la quita; la cámara la agrega */}
+      {gasto.tieneTicket || puedeTicket ? (
+        <View style={styles.ticket}>
+          {gasto.tieneTicket && !fotoTicket ? (
+            <View style={styles.ticketCargando} />
+          ) : (
+            <FotoTicket valor={fotoTicket} onCambiar={cambiarTicket} editable={puedeTicket} ocupado={subiendoTicket} />
+          )}
+        </View>
       ) : null}
 
       {/* Mi cuota (en "Mis gastos" no hay partes que pagar) */}
@@ -378,13 +371,14 @@ export default function ExpenseDetailScreen() {
       ) : null}
 
       <VerComprobante cuotaId={verComprobante} onCerrar={() => setVerComprobante(null)} />
-      <VerTicket gastoId={verTicket ? gasto.gastoId : null} onCerrar={() => setVerTicket(false)} />
       <SelectorCategoria visible={verCategoria} valor={categoria} onElegir={setCategoria} onCerrar={() => setVerCategoria(false)} />
     </FormScroll>
   );
 }
 
 const styles = StyleSheet.create({
+  ticket: { alignItems: 'center', marginTop: -6, marginBottom: 22 },
+  ticketCargando: { width: 96, height: 96, borderRadius: 14, backgroundColor: colors.fill },
   container: { flex: 1, backgroundColor: colors.groupedBackground },
   cabecera: {
     margin: 16,
