@@ -22,7 +22,7 @@ import { recurrenteService } from '../services/recurrenteService';
 import { GastoRecurrente } from '../types/recurrentes';
 import { iconoDeGasto } from '../utils/iconos';
 import { proximosCobros, cuandoSeCobra, programarRecordatorios } from '../utils/recordatorios';
-import { mensajeDeError } from '../utils/alerta';
+import { avisar, mensajeDeError } from '../utils/alerta';
 import { PrimerosPasos, PasoId } from '../components/PrimerosPasos'; // NUEVO (mig3)
 import { SelectorModo } from '../components/SelectorModo'; // NUEVO (mig3)
 
@@ -314,7 +314,16 @@ export default function HomeScreen() {
             ) : (
             <>
             {/* CAMBIO (mig4): dice a quién le debes o quién te debe, por nombre */}
-            <Text style={styles.heroLabel}>{deuda > 0 ? 'Debes' : teDeben > 0 ? 'Te deben' : 'Estás al corriente'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.heroLabel}>{deuda > 0 ? 'Debes' : teDeben > 0 ? 'Te deben' : 'Estás al corriente'}</Text>
+              <Pressy
+                onPress={() => avisar('¿Cómo funcionan los grupos?', 'Sirven para dividir gastos con otras personas.\n\nPor ejemplo, si Ana paga $300 de una cena entre tres, a cada quien le tocan $100. Ana ya pagó su parte, así que las otras dos personas le deben $100 cada una.\n\nLa app lleva la cuenta de quién debe y quién ya pagó; el dinero se entrega por fuera de la app.')}
+                accessibilityLabel="Cómo funcionan los grupos"
+                style={{ padding: 8, margin: -8 }}
+              >
+                <Ionicons name="help-circle-outline" size={24} color="#FFFFFF" />
+              </Pressy>
+            </View>
             <Text style={styles.heroMonto}>{formatMoney(montoHero)}</Text>
             {deuda > 0 || teDeben > 0 ? (
               <Text style={styles.heroSub} numberOfLines={2}>{personas(deuda > 0 ? resumen?.debes : resumen?.deudoresTuyos, deuda > 0)}</Text>
